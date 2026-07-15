@@ -8,7 +8,8 @@ namespace MinePortal.ViewModels;
 
 public sealed partial class SettingsViewModel(
     ISettingsService settingsService,
-    IJavaService javaService) : PageViewModelBase("Settings"), IInitializableViewModel
+    IJavaService javaService,
+    IJavaRuntimeInstaller javaRuntimeInstaller) : PageViewModelBase("Settings"), IInitializableViewModel
 {
     [ObservableProperty]
     private LauncherSettings _settings = new();
@@ -22,6 +23,9 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     private string _javaDetectionSummary = "Java installations have not been scanned yet.";
 
+    [ObservableProperty]
+    private bool _isInstallingJavaRuntime;
+
     public ObservableCollection<string> Themes { get; } = ["Dark", "Light", "System"];
 
     public ObservableCollection<string> Languages { get; } = ["English", "Deutsch", "Español", "Français"];
@@ -32,7 +36,41 @@ public sealed partial class SettingsViewModel(
     private async Task InitializeAsync()
     {
         Settings = await settingsService.LoadAsync();
+        await RefreshJavaInstallationsAsync();
+    }
 
+    [RelayCommand(CanExecute = nameof(CanInstallJavaRuntime))]
+    private async Task InstallJavaRuntimeAsync()
+    {
+        IsInstallingJavaRuntime = true;
+        StatusMessage = "Installing recommended Java runtime. Progress is available on the Downloads page.";
+
+        try
+        {
+            await javaRuntimeInstaller.InstallRecommendedRuntimeAsync();
+            await RefreshJavaInstallationsAsync();
+            StatusMessage = SelectedJavaInstallation is null
+                ? "Java runtime installation completed, but no Java executable was detected. Check the Downloads page for errors."
+                : $"Java runtime installed: {SelectedJavaInstallation.Version}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Java runtime installation failed: {exception.Message}";
+        }
+        finally
+        {
+            IsInstallingJavaRuntime = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshJavaAsync()
+    {
+        await RefreshJavaInstallationsAsync();
+    }
+
+    private async Task RefreshJavaInstallationsAsync()
+    {
         JavaInstallations.Clear();
         foreach (var installation in await javaService.FindInstallationsAsync())
         {
@@ -52,6 +90,11 @@ public sealed partial class SettingsViewModel(
             : "Launcher settings are loaded.";
     }
 
+    private bool CanInstallJavaRuntime()
+    {
+        return !IsInstallingJavaRuntime;
+    }
+
     [RelayCommand]
     private async Task SaveAsync()
     {
@@ -62,5 +105,10 @@ public sealed partial class SettingsViewModel(
 
         await settingsService.SaveAsync(Settings);
         StatusMessage = "Settings saved.";
+    }
+
+    partial void OnIsInstallingJavaRuntimeChanged(bool value)
+    {
+        InstallJavaRuntimeCommand.NotifyCanExecuteChanged();
     }
 }

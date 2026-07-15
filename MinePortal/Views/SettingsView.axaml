@@ -50,6 +50,13 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                         <TextBox Text="{Binding Settings.JavaExecutablePath}" PlaceholderText="Java executable path" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Command="{Binding InstallJavaRuntimeCommand}"
+                                    Classes="primary"
+                                    Content="Install runtime" />
+                            <Button Command="{Binding RefreshJavaCommand}"
+                                    Content="Rescan" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </Grid>

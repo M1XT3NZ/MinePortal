@@ -37,6 +37,13 @@ public interface IJavaService
     Task<IReadOnlyList<JavaInstallation>> FindInstallationsAsync(CancellationToken cancellationToken = default);
 }
 
+public interface IJavaRuntimeInstaller
+{
+    Task InstallRecommendedRuntimeAsync(CancellationToken cancellationToken = default);
+
+    Task InstallRuntimeForVersionAsync(string versionId, CancellationToken cancellationToken = default);
+}
+
 public interface IDownloadService
 {
     event EventHandler? QueueChanged;

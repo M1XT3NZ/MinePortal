@@ -1,5 +1,6 @@
 using CmlLib.Core;
 using CmlLib.Core.Auth;
+using CmlLib.Core.FileExtractors;
 using CmlLib.Core.Installers;
 using CmlLib.Core.ProcessBuilder;
 using MinePortal.Helpers;
@@ -13,7 +14,7 @@ public sealed class CmlibMinecraftLauncherService(
     ISettingsService settingsService,
     IAuthenticationService authenticationService,
     ILauncherDownloadReporter downloadReporter,
-    IAppDataPaths appDataPaths) : IMinecraftService, ILauncherService
+    IAppDataPaths appDataPaths) : IMinecraftService, ILauncherService, IJavaRuntimeInstaller
 {
     public async Task<IReadOnlyList<MinePortalMinecraftVersion>> GetAvailableVersionsAsync(CancellationToken cancellationToken = default)
     {
@@ -75,6 +76,59 @@ public sealed class CmlibMinecraftLauncherService(
         {
             await versions.GetAndSaveVersionAsync(versionId, launcher.MinecraftPath, cancellationToken);
             downloadReporter.CompleteOperation(operationId, $"Minecraft {versionId} metadata saved.");
+        }
+        catch (Exception exception)
+        {
+            downloadReporter.FailOperation(operationId, exception.Message);
+            throw;
+        }
+    }
+
+    public async Task InstallRecommendedRuntimeAsync(CancellationToken cancellationToken = default)
+    {
+        var launcher = await CreateLauncherAsync(cancellationToken);
+        var versions = await launcher.GetAllVersionsAsync(cancellationToken);
+        var latestReleaseName = versions.LatestReleaseName
+                                ?? versions.FirstOrDefault(version => string.Equals(version.Type, "release", StringComparison.OrdinalIgnoreCase))?.Name
+                                ?? versions.FirstOrDefault()?.Name;
+
+        if (string.IsNullOrWhiteSpace(latestReleaseName))
+        {
+            throw new InvalidOperationException("No Minecraft version is available for Java runtime installation.");
+        }
+
+        await InstallRuntimeForVersionAsync(latestReleaseName, cancellationToken);
+    }
+
+    public async Task InstallRuntimeForVersionAsync(string versionId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(versionId))
+        {
+            throw new ArgumentException("Version id is required.", nameof(versionId));
+        }
+
+        var launcher = await CreateLauncherAsync(cancellationToken);
+        var operationId = downloadReporter.StartOperation(
+            $"Java runtime {versionId}",
+            $"Installing Java runtime required by Minecraft {versionId}.");
+
+        try
+        {
+            var version = await launcher.GetVersionAsync(versionId, cancellationToken);
+            var extractor = new JavaFileExtractor(httpClient, launcher.JavaPathResolver);
+            var files = await extractor.Extract(
+                launcher.MinecraftPath,
+                version,
+                launcher.RulesContext,
+                cancellationToken);
+
+            await launcher.GameInstaller.Install(
+                files,
+                CreateFileProgress(operationId),
+                CreateByteProgress(operationId),
+                cancellationToken);
+
+            downloadReporter.CompleteOperation(operationId, $"Java runtime for Minecraft {versionId} installed.");
         }
         catch (Exception exception)
         {

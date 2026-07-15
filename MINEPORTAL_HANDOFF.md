@@ -94,6 +94,7 @@ Implemented:
   - Window size
 - Live in-memory download/progress queue for CmlLib metadata, install, and launch preparation operations
 - Cross-platform Java detection from `JAVA_HOME`, `PATH`, and common install directories
+- Java runtime installation flow for the latest Minecraft release through CmlLib Java runtime extraction
 - Mock service implementations remain for CurseForge and authentication
 
 Validation command:
@@ -298,7 +299,7 @@ IDownloadService
 
 ## 5. Implement Java detection
 
-Status: Implemented for detection; runtime installation is not implemented.
+Status: Implemented for detection and first runtime installation flow.
 
 Implemented:
 
@@ -309,11 +310,12 @@ Implemented:
 - Recommend the highest detected Java, preferring Java 21 and then Java 17.
 - Allow custom Java executable.
 - Settings page reports when no Java runtime is detected and preserves manual Java path entry.
+- Settings page can install the recommended runtime and rescan Java installations.
 
 Still needed:
 
-- Runtime installation/download flow.
 - Minecraft-version-specific Java requirement validation.
+- Runtime installation UX polish and cancellation.
 
 Service:
 
@@ -384,7 +386,6 @@ Still needed:
 - Import/export instance
 - File picker for game directory and Java executable
 - Validation/error display improvements
-- Install progress surfaced in Downloads page
 
 Relevant files:
 
@@ -518,10 +519,11 @@ Recommended next task:
 
 Test actual Vanilla launching end-to-end from the Play page using a newly created Vanilla instance.
 
-Current local blocker:
+Current local note:
 
 - `java -version` fails with “Unable to locate a Java Runtime.”
-- Install/configure Java before running the actual Minecraft launch test, or implement Java runtime installation.
+- Java runtime installation is now implemented from Settings.
+- Before launching Minecraft locally, use Settings → Install runtime, then confirm Java is detected or manually configure Java.
 
 Goal:
 
