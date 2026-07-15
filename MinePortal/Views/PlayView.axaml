@@ -1,0 +1,70 @@
+<views:InitializableUserControl xmlns="https://github.com/avaloniaui"
+                                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                xmlns:models="using:MinePortal.Models"
+                                xmlns:views="using:MinePortal.Views"
+                                xmlns:vm="using:MinePortal.ViewModels"
+                                x:Class="MinePortal.Views.PlayView"
+                                x:DataType="vm:PlayViewModel">
+    <Grid RowDefinitions="Auto,*" ColumnDefinitions="1.1*,*" RowSpacing="18" ColumnSpacing="18">
+        <Border Grid.ColumnSpan="2" Classes="card">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Ready to play" FontSize="30" FontWeight="Bold" />
+                    <TextBlock Text="{Binding GameStatus}" Classes="secondary" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Command="{Binding LaunchCommand}"
+                        Classes="primary"
+                        MinWidth="190"
+                        MinHeight="54"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="Play" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Classes="card">
+            <StackPanel Spacing="14">
+                <TextBlock Text="Installed instances" FontSize="18" FontWeight="SemiBold" />
+                <ListBox ItemsSource="{Binding Instances}"
+                         SelectedItem="{Binding SelectedInstance}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:MinecraftInstance">
+                            <Border CornerRadius="14" Padding="12" Margin="0,3">
+                                <Grid ColumnDefinitions="44,*,Auto">
+                                    <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="▣" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding MinecraftVersion, StringFormat='Minecraft {0}'}" Classes="muted" FontSize="12" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding Type}" Classes="secondary" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="1" Classes="card">
+            <StackPanel Spacing="16">
+                <TextBlock Text="Launch options" FontSize="18" FontWeight="SemiBold" />
+                <TextBox Text="{Binding LaunchOptions}" PlaceholderText="JVM and launcher arguments" />
+                <Border CornerRadius="16" Padding="16" Background="{DynamicResource PanelBackgroundBrush}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Selected instance" Classes="muted" />
+                        <TextBlock Text="{Binding SelectedInstance.Name, TargetNullValue='None'}"
+                                   FontSize="22"
+                                   FontWeight="Bold" />
+                        <TextBlock Text="{Binding SelectedInstance.ModLoaderVersion, TargetNullValue='Vanilla profile'}"
+                                   Classes="secondary" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Grid>
+</views:InitializableUserControl>

@@ -1,0 +1,551 @@
+# MinePortal handoff and remaining work
+
+This file exists so a new Codex/chat session can resume the MinePortal project without needing the original prompt.
+
+## Current project goal
+
+Build MinePortal: a modern cross-platform desktop Minecraft launcher using:
+
+- C#
+- .NET 9
+- Avalonia UI
+- CommunityToolkit.Mvvm
+- MVVM architecture
+- Dependency injection
+
+The launcher should eventually support Vanilla Minecraft and CurseForge modpacks from one interface, with an architecture that can later support:
+
+- Fabric
+- Forge
+- NeoForge
+- Quilt
+- Modrinth
+- Resource packs
+- Shader packs
+- Screenshots
+- Multiplayer servers
+- Auto-updates
+- Plugins
+
+---
+
+# Minecraft launcher engine decision
+
+MinePortal will use:
+
+## CmlLib.Core
+
+CmlLib.Core will be used as the Minecraft launcher engine instead of implementing Minecraft launching logic from scratch.
+
+Responsibilities handled by CmlLib.Core:
+
+- Minecraft version management
+- Version installation
+- Minecraft launching
+- Launch argument generation
+- Java process launching
+- Authentication/session integration
+- Mod loader support where available
+
+MinePortal should not directly depend on CmlLib.Core from Views or ViewModels.
+
+CmlLib.Core should be wrapped behind MinePortal service interfaces.
+
+Architecture:
+
+Avalonia UI
+|
+ViewModels
+|
+MinePortal Services
+|
+IMinecraftLauncherService
+|
+CmlLib.Core
+|
+Minecraft
+
+This keeps MinePortal flexible and allows replacing the launcher engine in the future if required.
+
+---
+
+# Current implementation status
+
+The initial production-oriented shell has been created.
+
+Implemented:
+
+- Avalonia MVVM structure
+- Dependency injection
+- Navigation system
+- JSON-backed local persistence
+- Settings storage
+- Instance metadata storage
+- CmlLib.Core package integration
+- CmlLib-backed Minecraft version listing
+- CmlLib-backed version metadata JSON download
+- CmlLib-backed Vanilla install/build/launch path through `ILauncherService`
+- Vanilla instance create/edit workflow backed by the real CmlLib version list
+- Per-instance persisted launch settings:
+  - Game directory
+  - Min/max RAM
+  - Java executable
+  - JVM arguments
+  - Window size
+- Live in-memory download/progress queue for CmlLib metadata, install, and launch preparation operations
+- Mock service implementations remain for CurseForge, authentication, and Java detection
+
+Validation command:
+
+dotnet build MinePortal.sln
+
+Last known result:
+
+Build succeeded.
+0 Warning(s)
+0 Error(s)
+
+Additional smoke test:
+
+- Temporary data directory: `/tmp/mineportal-data-smoke`
+- Fetched Mojang/CmlLib version metadata successfully.
+- Downloaded and saved latest version JSON successfully.
+- Last observed smoke output:
+
+versions=901; latest=26.2; installed=False
+metadata-saved=True
+
+Latest smoke test for create/edit flow:
+
+created=Smoke Vanilla; version=26.2; dir=True
+updated=Smoke Vanilla Updated; ram=4096; args=-XX:+UseZGC
+
+---
+
+# New service implementation plan
+
+## CmlLib Minecraft launcher service
+
+Implemented:
+
+Services/CmlibMinecraftLauncherService.cs
+
+Implementation:
+
+IMinecraftService
+|
+ILauncherService
+|
+CmlibMinecraftLauncherService
+|
+|
+CmlLib.Core
+
+Responsibilities:
+
+- List Minecraft versions
+- Download/save version metadata JSON
+- Install Minecraft versions
+- Launch Minecraft instances
+- Apply Java settings
+- Apply memory settings
+- Use the current MinePortal account username as an offline CmlLib session until real Microsoft auth is implemented
+
+---
+
+# Current architecture notes
+
+Navigation swaps ViewModels through INavigationService.
+
+Views contain no business logic.
+
+Page data loading uses:
+
+- IInitializableViewModel
+- InitializableUserControl
+
+Services are registered through DI.
+
+Account changes are surfaced through:
+
+IAuthenticationService.CurrentAccountChanged
+
+so the main shell can update the account display.
+
+---
+
+# Remaining work by priority
+
+## 1. Integrate CmlLib.Core
+
+Status: Implemented.
+
+Completed:
+
+- Add CmlLib.Core NuGet package.
+- Create CmlibMinecraftLauncherService.
+- Register service in dependency injection.
+- Replace mock launcher implementation.
+- Connect Play page to CmlLib-backed launch service.
+- Add version metadata JSON download support.
+
+Still needed:
+
+- Test an actual Vanilla launch from the UI on a machine with Java/runtime access.
+- Replace offline launch session with real Microsoft session once authentication is implemented.
+
+Relevant files:
+
+- `MinePortal/Services/CmlibMinecraftLauncherService.cs`
+- `MinePortal/Services/ServiceInterfaces.cs`
+- `MinePortal/App.axaml.cs`
+- `MinePortal/MinePortal.csproj`
+
+---
+
+## 2. Implement Minecraft instance management
+
+Status: Partially implemented; Vanilla create/edit is implemented.
+
+MinePortal owns instance management.
+
+CmlLib.Core handles launching.
+
+Example structure:
+
+MinePortal/
+└── Instances/
+├── Vanilla-1.21.8/
+│   ├── saves/
+│   ├── mods/
+│   ├── config/
+│   └── instance.json
+│
+└── BetterMC/
+├── saves/
+├── mods/
+├── config/
+└── instance.json
+
+Instance model:
+
+MinecraftInstance:
+
+- Name
+- Version
+- Loader
+- GameDirectory
+- Memory
+- JavaPath
+
+Implemented now:
+
+- Instances page loads CmlLib-backed Minecraft versions.
+- Create opens an inline Vanilla instance editor.
+- Edit loads selected instance into the same editor.
+- Saving downloads/saves selected Minecraft version metadata through CmlLib.
+- Instance metadata is persisted via JSON-backed `InstanceService`.
+- Per-instance launch settings are persisted on `MinecraftInstance`.
+
+Still needed:
+
+- Full folder creation/import/export workflows.
+- Confirmation dialogs for destructive operations.
+- Better version filtering/search in the create/edit form.
+- Per-instance mod/resource-pack folders and UI.
+
+---
+
+## 3. Implement Minecraft metadata
+
+Status: Mostly implemented through CmlLib.Core.
+
+Implemented:
+
+- Version listing through `MinecraftLauncher.GetAllVersionsAsync`.
+- Installed-version detection by checking local version JSON.
+- Metadata JSON download through `VersionMetadataCollection.GetAndSaveVersionAsync`.
+- Metadata/install/launch-preparation progress is surfaced through `IDownloadService`.
+- Version selection is connected to the Vanilla create/edit workflow.
+
+Still needed:
+
+- Continue improving progress grouping/details for large CmlLib installs.
+
+Service:
+
+IMinecraftService
+
+---
+
+## 4. Implement real download manager
+
+Status: Partially implemented.
+
+Implemented:
+
+- `DownloadService` maintains an observable in-memory queue.
+- `IDownloadService.QueueChanged` notifies active UI.
+- Downloads page refreshes live on queue changes.
+- CmlLib metadata, install, and launch-preparation operations report task and byte progress.
+
+Still needed:
+
+- Cancellation
+- Error reporting
+- Logging
+- Checksum verification
+- Persisted history if desired
+- Better grouping for multi-file Minecraft installs
+
+Used by:
+
+- Minecraft installation
+- CurseForge installation
+- Updates
+
+Service:
+
+IDownloadService
+
+---
+
+## 5. Implement Java detection
+
+Current Java service returns hardcoded paths.
+
+Tasks:
+
+- Detect Java on Windows, macOS, and Linux.
+- Run java -version safely.
+- Validate Minecraft requirements.
+- Allow custom Java executable.
+
+Service:
+
+IJavaService
+
+---
+
+## 6. Implement Microsoft authentication
+
+Current authentication service is mock-only.
+
+Tasks:
+
+- Microsoft OAuth login
+- Xbox Live authentication
+- XSTS authentication
+- Minecraft services authentication
+- Verify ownership
+- Fetch player profile
+- Store tokens securely
+
+Service:
+
+IAuthenticationService
+
+---
+
+## 7. Implement launch pipeline
+
+CmlLib.Core handles the core Minecraft launch process.
+
+MinePortal responsibilities:
+
+- Select instance
+- Apply settings
+- Configure memory
+- Configure Java
+- Track process lifecycle
+- Display logs/errors
+
+Service:
+
+ILauncherService
+
+---
+
+## 8. Implement Vanilla instance creation/editing
+
+Status: First functional workflow implemented.
+
+Implemented:
+
+- Inline create/edit panel on the Instances page
+- Minecraft version selection from CmlLib-backed metadata
+- Configure:
+    - RAM
+    - Java
+    - Game directory
+    - Resolution
+    - JVM arguments
+- Save selected version metadata through CmlLib before persisting
+- Duplicate instance
+- Delete instance
+
+Still needed:
+
+- Modal/route polish if desired
+- Import/export instance
+- File picker for game directory and Java executable
+- Validation/error display improvements
+- Install progress surfaced in Downloads page
+
+Relevant files:
+
+- InstancesViewModel
+- InstancesView.axaml
+- MinecraftInstance
+- MinecraftInstanceConfiguration
+- PersistentLauncherServices.cs
+
+---
+
+## 9. Implement CurseForge integration
+
+Current Modpacks page uses mock data.
+
+Tasks:
+
+- Add CurseForge API client.
+- Search modpacks.
+- Browse categories.
+- Download manifests.
+- Resolve files.
+- Install modpacks.
+- Update modpacks.
+
+Important:
+
+CurseForge logic should remain separate from Minecraft launching logic.
+
+Flow:
+
+CurseForge
+|
+Modpack Manifest
+|
+MinePortal Instance
+|
+CmlLib.Core Launch
+
+Service:
+
+ICurseForgeService
+
+---
+
+## 10. Improve UI polish and responsiveness
+
+Current UI is functional and styled.
+
+Future improvements:
+
+- Responsive layouts
+- Page animations
+- Better cards
+- Better empty states
+- Real icons/assets
+- Loading indicators
+- Error banners
+
+Relevant:
+
+- App.axaml
+- Views/*.axaml
+- Assets/
+
+---
+
+## 11. Add logging and diagnostics
+
+Tasks:
+
+- Structured logging
+- Persist launcher logs
+- UI log viewer
+- Crash/error reporting
+- Failed launch diagnostics
+
+---
+
+## 12. Add tests
+
+Tasks:
+
+- Service unit tests
+- ViewModel tests
+- Serialization tests
+- Instance management tests
+- Launch argument tests
+
+---
+
+# Future feature backlog
+
+- Fabric support
+- Forge support
+- NeoForge support
+- Quilt support
+- Modrinth support
+- Resource packs
+- Shader packs
+- Screenshots browser
+- Multiplayer server management
+- Automatic launcher updates
+- Plugin system
+- Import Prism Launcher/MultiMC instances
+- Per-instance mod/resource-pack management
+- Offline mode where legally/technically appropriate
+
+---
+
+# Development rules to preserve
+
+- Keep business logic out of Views.
+- Prefer service interfaces for external systems.
+- Keep UI state in ViewModels.
+- Keep models simple and serializable.
+- Do not tie CurseForge logic into generic Minecraft instance logic.
+- Keep future mod loader support extensible through models/services.
+- Keep CmlLib.Core isolated behind services.
+- Run:
+
+dotnet build MinePortal.sln
+
+after meaningful changes.
+
+---
+
+# Good next step
+
+Recommended next task:
+
+Test actual Vanilla launching end-to-end from the Play page using a newly created Vanilla instance.
+
+Current local blocker:
+
+- `java -version` fails with “Unable to locate a Java Runtime.”
+- Install/configure Java before running the actual Minecraft launch test, or complete the real Java detection/runtime installation task first.
+
+Goal:
+
+MinePortal
+|
+Select Minecraft version
+|
+Create instance
+|
+Download/save version metadata through CmlLib.Core
+|
+Persist instance metadata
+|
+Launch Minecraft
+
+After that:
+
+1. Add Microsoft authentication.
+2. Add CurseForge installation pipeline.
+3. Add Fabric/Forge/NeoForge support.
+4. Add persisted logs/diagnostics for launch failures.

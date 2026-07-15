@@ -1,0 +1,74 @@
+<views:InitializableUserControl xmlns="https://github.com/avaloniaui"
+                                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                xmlns:models="using:MinePortal.Models"
+                                xmlns:views="using:MinePortal.Views"
+                                xmlns:vm="using:MinePortal.ViewModels"
+                                x:Class="MinePortal.Views.SettingsView"
+                                x:DataType="vm:SettingsViewModel">
+    <ScrollViewer>
+        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="18">
+            <Border Classes="card">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel>
+                        <TextBlock Text="Settings" FontSize="30" FontWeight="Bold" />
+                        <TextBlock Text="{Binding StatusMessage}" Classes="secondary" />
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Command="{Binding SaveCommand}"
+                            Classes="primary"
+                            Content="Save settings"
+                            VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="18">
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Performance" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Minimum RAM (MB)" Classes="muted" />
+                        <NumericUpDown Value="{Binding Settings.MinimumRamMb}" Minimum="512" Maximum="65536" Increment="512" />
+                        <TextBlock Text="Maximum RAM (MB)" Classes="muted" />
+                        <NumericUpDown Value="{Binding Settings.MaximumRamMb}" Minimum="1024" Maximum="65536" Increment="512" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Java" FontSize="18" FontWeight="SemiBold" />
+                        <ComboBox ItemsSource="{Binding JavaInstallations}"
+                                  SelectedItem="{Binding SelectedJavaInstallation}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:JavaInstallation">
+                                    <TextBlock Text="{Binding Version}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBox Text="{Binding Settings.JavaExecutablePath}" PlaceholderText="Java executable path" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="18">
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Directories and updates" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Minecraft directory" Classes="muted" />
+                        <TextBox Text="{Binding Settings.MinecraftDirectory}" />
+                        <CheckBox IsChecked="{Binding Settings.EnableAutomaticUpdates}" Content="Enable automatic updates" />
+                        <CheckBox IsChecked="{Binding Settings.CloseLauncherAfterGameStarts}" Content="Close launcher after game starts" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Appearance and language" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Theme" Classes="muted" />
+                        <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Settings.Theme}" />
+                        <TextBlock Text="Language" Classes="muted" />
+                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Settings.Language}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</views:InitializableUserControl>

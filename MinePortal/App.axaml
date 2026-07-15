@@ -1,15 +1,88 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MinePortal.App"
+             xmlns:converters="using:MinePortal.Converters"
              xmlns:local="using:MinePortal"
-             RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+             RequestedThemeVariant="Dark">
 
     <Application.DataTemplates>
         <local:ViewLocator />
     </Application.DataTemplates>
 
+    <Application.Resources>
+        <ResourceDictionary>
+            <converters:BooleanToSelectionBrushConverter x:Key="NavSelectionBrushConverter" />
+            <converters:BooleanToOpacityConverter x:Key="BooleanToOpacityConverter" />
+
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#10131A" />
+                    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#171B24" />
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#202633" />
+                    <SolidColorBrush x:Key="CardHoverBrush" Color="#283142" />
+                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#141821" />
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F5F7FB" />
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#AAB3C2" />
+                    <SolidColorBrush x:Key="MutedTextBrush" Color="#798397" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#4F8CFF" />
+                    <SolidColorBrush x:Key="AccentStrongBrush" Color="#70E08D" />
+                    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#303848" />
+                    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#151A23" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#EEF2F7" />
+                    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#F8FAFD" />
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardHoverBrush" Color="#EEF4FF" />
+                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#F6F8FB" />
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#111827" />
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#475569" />
+                    <SolidColorBrush x:Key="MutedTextBrush" Color="#64748B" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="AccentStrongBrush" Color="#16A34A" />
+                    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#D8E0EA" />
+                    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#FFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontFamily" Value="Inter" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.secondary">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="20" />
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="14,10" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="TextBox, ComboBox, NumericUpDown">
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+        </Style>
     </Application.Styles>
 </Application>

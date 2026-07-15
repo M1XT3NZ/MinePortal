@@ -1,22 +1,130 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MinePortal.ViewModels"
+        xmlns:models="using:MinePortal.Models"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="1240" d:DesignHeight="760"
         x:Class="MinePortal.Views.MainWindow"
-        x:DataType="vm:MainViewModel"
+        x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="MinePortal">
+        Title="MinePortal"
+        Width="1240"
+        Height="760"
+        MinWidth="1040"
+        MinHeight="680"
+        Background="{DynamicResource AppBackgroundBrush}">
 
-    <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
-        <vm:MainViewModel />
-    </Design.DataContext>
+    <Grid ColumnDefinitions="260,*">
+        <Border Grid.Column="0"
+                Background="{DynamicResource SidebarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,0,1,0"
+                Padding="20">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <StackPanel Spacing="14">
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <Border Width="44"
+                                Height="44"
+                                CornerRadius="14"
+                                Background="{DynamicResource AccentBrush}">
+                            <TextBlock Text="MP"
+                                       FontWeight="Black"
+                                       Foreground="White"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel>
+                            <TextBlock Text="MinePortal" FontSize="20" FontWeight="Bold" />
+                            <TextBlock Text="Minecraft launcher" Classes="muted" FontSize="12" />
+                        </StackPanel>
+                    </StackPanel>
 
-    <TextBox Text="{Binding Greeting}"
-             HorizontalAlignment="Center"
-             VerticalAlignment="Center" />
+                    <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,8" />
+
+                    <ItemsControl ItemsSource="{Binding NavigationItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NavigationItemViewModel">
+                                <Button Command="{Binding NavigateCommand}"
+                                        Classes="ghost"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="0"
+                                        Margin="0,3">
+                                    <Border CornerRadius="14"
+                                            Padding="12,10"
+                                            Background="{Binding IsSelected, Converter={StaticResource NavSelectionBrushConverter}}">
+                                        <Grid ColumnDefinitions="30,*">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding Icon}"
+                                                       FontSize="17"
+                                                       HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Title}"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <Border Grid.Row="2"
+                        Classes="card"
+                        Padding="14"
+                        CornerRadius="16">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Active account" Classes="muted" FontSize="12" />
+                        <TextBlock Text="{Binding AccountDisplayName}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" RowDefinitions="76,*">
+            <Border Grid.Row="0"
+                    Padding="28,18"
+                    Background="{DynamicResource AppBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <StackPanel>
+                        <TextBlock Text="{Binding CurrentViewModel.Title}" FontSize="24" FontWeight="Bold" />
+                        <TextBlock Text="Vanilla, CurseForge, accounts, downloads, and settings in one place."
+                                   Classes="secondary"
+                                   FontSize="13" />
+                    </StackPanel>
+
+                    <Border Grid.Column="1"
+                            Classes="card"
+                            CornerRadius="16"
+                            Padding="12,8"
+                            Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource AccentStrongBrush}">
+                                <TextBlock Text="●" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="{Binding AccountDisplayName}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <Button Grid.Column="2"
+                            Command="{Binding ToggleThemeCommand}"
+                            Classes="ghost">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Theme" />
+                            <TextBlock Text="{Binding ThemeLabel}" Classes="secondary" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <ContentControl Grid.Row="1"
+                            Content="{Binding CurrentViewModel}"
+                            Margin="28" />
+        </Grid>
+    </Grid>
 
 </Window>

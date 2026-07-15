@@ -1,0 +1,130 @@
+<views:InitializableUserControl xmlns="https://github.com/avaloniaui"
+                                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                xmlns:models="using:MinePortal.Models"
+                                xmlns:views="using:MinePortal.Views"
+                                xmlns:vm="using:MinePortal.ViewModels"
+                                x:Class="MinePortal.Views.InstancesView"
+                                x:DataType="vm:InstancesViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="18">
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel>
+                    <TextBlock Text="Instances" FontSize="30" FontWeight="Bold" />
+                    <TextBlock Text="{Binding StatusMessage}" Classes="secondary" />
+                </StackPanel>
+                <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                    <Button Command="{Binding CreateCommand}" Classes="primary" Content="Create" Margin="4" />
+                    <Button Command="{Binding EditCommand}" Content="Edit" Margin="4" />
+                    <Button Command="{Binding DeleteCommand}" Content="Delete" Margin="4" />
+                    <Button Command="{Binding DuplicateCommand}" Content="Duplicate" Margin="4" />
+                    <Button Command="{Binding ImportExportCommand}" Content="Import / Export" Margin="4" />
+                </WrapPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="1.15*,0.85*" ColumnSpacing="18">
+            <Border Classes="card">
+                <ListBox ItemsSource="{Binding Instances}"
+                         SelectedItem="{Binding SelectedInstance}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:MinecraftInstance">
+                            <Border CornerRadius="16"
+                                    Padding="16"
+                                    Margin="0,5"
+                                    Background="{DynamicResource PanelBackgroundBrush}">
+                                <Grid ColumnDefinitions="48,2*,*,Auto" ColumnSpacing="12">
+                                    <Border Width="42" Height="42" CornerRadius="12" Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="⛏" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding ModLoaderVersion, TargetNullValue='Vanilla'}" Classes="muted" FontSize="12" />
+                                        <TextBlock Text="{Binding GameDirectory}" Classes="muted" FontSize="11" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding MinecraftVersion}" />
+                                        <TextBlock Text="{Binding Type}" Classes="secondary" FontSize="12" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding MaximumRamMb, StringFormat='{}{0} MB'}" Classes="secondary" />
+                                        <TextBlock Text="{Binding HasUpdate, StringFormat='Update: {0}'}" Classes="muted" FontSize="11" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border Grid.Column="1" Classes="card">
+                <ScrollViewer>
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="{Binding EditorTitle}" FontSize="22" FontWeight="Bold" />
+                        <TextBlock Text="Create or edit a Vanilla profile. Version metadata is saved through CmlLib before the instance is persisted."
+                                   Classes="secondary"
+                                   TextWrapping="Wrap" />
+
+                        <TextBlock Text="Instance name" Classes="muted" />
+                        <TextBox Text="{Binding InstanceName}" PlaceholderText="Survival 1.21" />
+
+                        <TextBlock Text="Minecraft version" Classes="muted" />
+                        <ComboBox ItemsSource="{Binding AvailableVersions}"
+                                  SelectedItem="{Binding SelectedMinecraftVersion}"
+                                  MaxDropDownHeight="320"
+                                  HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:MinecraftVersion">
+                                    <Grid ColumnDefinitions="*,Auto" MinWidth="280">
+                                        <TextBlock Text="{Binding Id}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Type}"
+                                                   Classes="muted"
+                                                   Margin="12,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <TextBlock Text="Game directory" Classes="muted" />
+                        <TextBox Text="{Binding GameDirectory}" PlaceholderText="Leave empty for the default instance folder" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Minimum RAM (MB)" Classes="muted" />
+                                <NumericUpDown Value="{Binding MinimumRamMb}" Minimum="512" Maximum="65536" Increment="512" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Text="Maximum RAM (MB)" Classes="muted" />
+                                <NumericUpDown Value="{Binding MaximumRamMb}" Minimum="1024" Maximum="65536" Increment="512" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Java executable" Classes="muted" />
+                        <TextBox Text="{Binding JavaExecutablePath}" PlaceholderText="Leave empty to use global Java setting" />
+
+                        <TextBlock Text="JVM arguments" Classes="muted" />
+                        <TextBox Text="{Binding JvmArguments}" PlaceholderText="-XX:+UseG1GC" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Window width" Classes="muted" />
+                                <NumericUpDown Value="{Binding ScreenWidth}" Minimum="854" Maximum="7680" Increment="16" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Text="Window height" Classes="muted" />
+                                <NumericUpDown Value="{Binding ScreenHeight}" Minimum="480" Maximum="4320" Increment="16" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Command="{Binding SaveCommand}" Classes="primary" Content="Save instance" />
+                            <Button Command="{Binding CancelEditCommand}" Content="Cancel" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</views:InitializableUserControl>

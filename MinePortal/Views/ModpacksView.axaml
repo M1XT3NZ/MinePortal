@@ -1,0 +1,74 @@
+<views:InitializableUserControl xmlns="https://github.com/avaloniaui"
+                                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                xmlns:models="using:MinePortal.Models"
+                                xmlns:views="using:MinePortal.Views"
+                                xmlns:vm="using:MinePortal.ViewModels"
+                                x:Class="MinePortal.Views.ModpacksView"
+                                x:DataType="vm:ModpacksViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="18">
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,220,140,Auto" ColumnSpacing="12">
+                <StackPanel>
+                    <TextBlock Text="CurseForge modpacks" FontSize="30" FontWeight="Bold" />
+                    <TextBlock Text="{Binding StatusMessage}" Classes="secondary" />
+                </StackPanel>
+                <TextBox Grid.Column="1" Text="{Binding SearchQuery}" PlaceholderText="Search modpacks" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="2"
+                          ItemsSource="{Binding Categories}"
+                          SelectedItem="{Binding SelectedCategory}"
+                          VerticalAlignment="Center" />
+                <Button Grid.Column="3"
+                        Command="{Binding SearchCommand}"
+                        Classes="primary"
+                        Content="Search"
+                        VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="1.4*,*" ColumnSpacing="18">
+            <Border Classes="card">
+                <ListBox ItemsSource="{Binding Modpacks}"
+                         SelectedItem="{Binding SelectedModpack}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:Modpack">
+                            <Border CornerRadius="16"
+                                    Padding="16"
+                                    Margin="0,5"
+                                    Background="{DynamicResource PanelBackgroundBrush}">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Category}" Classes="muted" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding Summary}" Classes="secondary" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding DownloadCount, StringFormat='{}{0:N0} downloads'}" Classes="muted" FontSize="12" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border Grid.Column="1" Classes="card">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="Selected modpack" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding SelectedModpack.Name, TargetNullValue='Select a modpack'}"
+                               FontSize="24"
+                               FontWeight="Bold"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding SelectedModpack.Summary, TargetNullValue='Browse CurseForge results from the unified launcher UI.'}"
+                               Classes="secondary"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding SelectedModpack.MinecraftVersion, StringFormat='Minecraft {0}', TargetNullValue=''}"
+                               Classes="muted" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Command="{Binding InstallCommand}" Classes="primary" Content="Install" />
+                        <Button Command="{Binding UpdateCommand}" Content="Update" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</views:InitializableUserControl>

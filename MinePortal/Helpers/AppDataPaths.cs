@@ -1,0 +1,60 @@
+namespace MinePortal.Helpers;
+
+public interface IAppDataPaths
+{
+    string RootDirectory { get; }
+
+    string ConfigDirectory { get; }
+
+    string InstancesDirectory { get; }
+
+    string MinecraftDirectory { get; }
+
+    string SettingsFilePath { get; }
+
+    string InstancesFilePath { get; }
+}
+
+public sealed class AppDataPaths : IAppDataPaths
+{
+    public AppDataPaths()
+    {
+        RootDirectory = ResolveRootDirectory();
+        ConfigDirectory = Path.Combine(RootDirectory, "config");
+        InstancesDirectory = Path.Combine(RootDirectory, "instances");
+        MinecraftDirectory = Path.Combine(RootDirectory, "minecraft");
+        SettingsFilePath = Path.Combine(ConfigDirectory, "settings.json");
+        InstancesFilePath = Path.Combine(InstancesDirectory, "instances.json");
+    }
+
+    public string RootDirectory { get; }
+
+    public string ConfigDirectory { get; }
+
+    public string InstancesDirectory { get; }
+
+    public string MinecraftDirectory { get; }
+
+    public string SettingsFilePath { get; }
+
+    public string InstancesFilePath { get; }
+
+    private static string ResolveRootDirectory()
+    {
+        var overrideDirectory = Environment.GetEnvironmentVariable("MINEPORTAL_DATA_DIR");
+        if (!string.IsNullOrWhiteSpace(overrideDirectory))
+        {
+            return Path.GetFullPath(overrideDirectory);
+        }
+
+        var applicationData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        if (!string.IsNullOrWhiteSpace(applicationData))
+        {
+            return Path.Combine(applicationData, Constants.ApplicationName);
+        }
+
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Constants.DefaultMinecraftDirectoryName);
+    }
+}

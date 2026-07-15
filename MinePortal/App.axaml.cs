@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Microsoft.Extensions.DependencyInjection;
+using MinePortal.Helpers;
+using MinePortal.Services;
 using MinePortal.ViewModels;
 using MinePortal.Views;
 
@@ -8,6 +11,8 @@ namespace MinePortal;
 
 public partial class App : Application
 {
+    private ServiceProvider? _serviceProvider;
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -15,14 +20,53 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        _serviceProvider = ConfigureServices();
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new MainViewModel(),
+                DataContext = _serviceProvider.GetRequiredService<MainWindowViewModel>(),
             };
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static ServiceProvider ConfigureServices()
+    {
+        var services = new ServiceCollection();
+
+        services.AddSingleton<IAppDataPaths, AppDataPaths>();
+        services.AddSingleton<IJsonFileStore, JsonFileStore>();
+        services.AddSingleton(_ =>
+        {
+            var httpClient = new HttpClient();
+            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("MinePortal/0.1.0");
+            return httpClient;
+        });
+        services.AddSingleton<CmlibMinecraftLauncherService>();
+        services.AddSingleton<INavigationService, NavigationService>();
+        services.AddSingleton<IMinecraftService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
+        services.AddSingleton<ICurseForgeService, CurseForgeService>();
+        services.AddSingleton<IAuthenticationService, AuthenticationService>();
+        services.AddSingleton<ILauncherService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
+        services.AddSingleton<IJavaService, JavaService>();
+        services.AddSingleton<DownloadService>();
+        services.AddSingleton<IDownloadService>(provider => provider.GetRequiredService<DownloadService>());
+        services.AddSingleton<ILauncherDownloadReporter>(provider => provider.GetRequiredService<DownloadService>());
+        services.AddSingleton<IInstanceService, InstanceService>();
+        services.AddSingleton<ISettingsService, SettingsService>();
+
+        services.AddSingleton<MainWindowViewModel>();
+        services.AddTransient<HomeViewModel>();
+        services.AddTransient<PlayViewModel>();
+        services.AddTransient<InstancesViewModel>();
+        services.AddTransient<ModpacksViewModel>();
+        services.AddTransient<DownloadsViewModel>();
+        services.AddTransient<AccountsViewModel>();
+        services.AddTransient<SettingsViewModel>();
+
+        return services.BuildServiceProvider();
     }
 }

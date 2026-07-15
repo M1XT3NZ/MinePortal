@@ -1,0 +1,80 @@
+using MinePortal.Models;
+
+namespace MinePortal.Services;
+
+public interface IMinecraftService
+{
+    Task<IReadOnlyList<MinecraftVersion>> GetAvailableVersionsAsync(CancellationToken cancellationToken = default);
+
+    Task DownloadVersionMetadataAsync(string versionId, CancellationToken cancellationToken = default);
+
+    Task InstallVersionAsync(string versionId, CancellationToken cancellationToken = default);
+}
+
+public interface ICurseForgeService
+{
+    Task<IReadOnlyList<Modpack>> SearchModpacksAsync(string query, string? category, CancellationToken cancellationToken = default);
+}
+
+public interface IAuthenticationService
+{
+    event EventHandler<Account?>? CurrentAccountChanged;
+
+    Task<Account?> GetCurrentAccountAsync(CancellationToken cancellationToken = default);
+
+    Task<Account> LoginWithMicrosoftAsync(CancellationToken cancellationToken = default);
+
+    Task LogoutAsync(CancellationToken cancellationToken = default);
+}
+
+public interface ILauncherService
+{
+    Task LaunchAsync(MinecraftInstance instance, LauncherSettings settings, CancellationToken cancellationToken = default);
+}
+
+public interface IJavaService
+{
+    Task<IReadOnlyList<JavaInstallation>> FindInstallationsAsync(CancellationToken cancellationToken = default);
+}
+
+public interface IDownloadService
+{
+    event EventHandler? QueueChanged;
+
+    Task<IReadOnlyList<DownloadTask>> GetQueueAsync(CancellationToken cancellationToken = default);
+}
+
+public interface ILauncherDownloadReporter
+{
+    string StartOperation(string name, string logMessage);
+
+    void ReportTaskProgress(string operationId, string name, int progressedTasks, int totalTasks, string logMessage);
+
+    void ReportByteProgress(string operationId, long progressedBytes, long totalBytes);
+
+    void CompleteOperation(string operationId, string logMessage);
+
+    void FailOperation(string operationId, string logMessage);
+}
+
+public interface IInstanceService
+{
+    Task<IReadOnlyList<MinecraftInstance>> GetInstancesAsync(CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> CreateVanillaInstanceAsync(string name, string version, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> CreateVanillaInstanceAsync(MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> UpdateInstanceAsync(string instanceId, MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default);
+
+    Task DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> DuplicateInstanceAsync(string instanceId, CancellationToken cancellationToken = default);
+}
+
+public interface ISettingsService
+{
+    Task<LauncherSettings> LoadAsync(CancellationToken cancellationToken = default);
+
+    Task SaveAsync(LauncherSettings settings, CancellationToken cancellationToken = default);
+}
