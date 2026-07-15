@@ -35,11 +35,17 @@
                 <Border Grid.Column="1" Classes="card">
                     <StackPanel Spacing="14">
                         <TextBlock Text="Java" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding JavaDetectionSummary}"
+                                   Classes="secondary"
+                                   TextWrapping="Wrap" />
                         <ComboBox ItemsSource="{Binding JavaInstallations}"
                                   SelectedItem="{Binding SelectedJavaInstallation}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:JavaInstallation">
-                                    <TextBlock Text="{Binding Version}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Path}" Classes="muted" FontSize="11" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>

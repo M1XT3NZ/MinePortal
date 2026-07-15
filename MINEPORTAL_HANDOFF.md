@@ -93,7 +93,8 @@ Implemented:
   - JVM arguments
   - Window size
 - Live in-memory download/progress queue for CmlLib metadata, install, and launch preparation operations
-- Mock service implementations remain for CurseForge, authentication, and Java detection
+- Cross-platform Java detection from `JAVA_HOME`, `PATH`, and common install directories
+- Mock service implementations remain for CurseForge and authentication
 
 Validation command:
 
@@ -104,21 +105,6 @@ Last known result:
 Build succeeded.
 0 Warning(s)
 0 Error(s)
-
-Additional smoke test:
-
-- Temporary data directory: `/tmp/mineportal-data-smoke`
-- Fetched Mojang/CmlLib version metadata successfully.
-- Downloaded and saved latest version JSON successfully.
-- Last observed smoke output:
-
-versions=901; latest=26.2; installed=False
-metadata-saved=True
-
-Latest smoke test for create/edit flow:
-
-created=Smoke Vanilla; version=26.2; dir=True
-updated=Smoke Vanilla Updated; ram=4096; args=-XX:+UseZGC
 
 ---
 
@@ -312,14 +298,22 @@ IDownloadService
 
 ## 5. Implement Java detection
 
-Current Java service returns hardcoded paths.
+Status: Implemented for detection; runtime installation is not implemented.
 
-Tasks:
+Implemented:
 
 - Detect Java on Windows, macOS, and Linux.
+- Detect MinePortal/CmlLib-managed bundled runtime folders.
 - Run java -version safely.
-- Validate Minecraft requirements.
+- Parse Java major version.
+- Recommend the highest detected Java, preferring Java 21 and then Java 17.
 - Allow custom Java executable.
+- Settings page reports when no Java runtime is detected and preserves manual Java path entry.
+
+Still needed:
+
+- Runtime installation/download flow.
+- Minecraft-version-specific Java requirement validation.
 
 Service:
 
@@ -527,7 +521,7 @@ Test actual Vanilla launching end-to-end from the Play page using a newly create
 Current local blocker:
 
 - `java -version` fails with “Unable to locate a Java Runtime.”
-- Install/configure Java before running the actual Minecraft launch test, or complete the real Java detection/runtime installation task first.
+- Install/configure Java before running the actual Minecraft launch test, or implement Java runtime installation.
 
 Goal:
 

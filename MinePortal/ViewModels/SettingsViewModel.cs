@@ -19,6 +19,9 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     private string _statusMessage = "Launcher settings are loaded.";
 
+    [ObservableProperty]
+    private string _javaDetectionSummary = "Java installations have not been scanned yet.";
+
     public ObservableCollection<string> Themes { get; } = ["Dark", "Light", "System"];
 
     public ObservableCollection<string> Languages { get; } = ["English", "Deutsch", "Español", "Français"];
@@ -36,7 +39,17 @@ public sealed partial class SettingsViewModel(
             JavaInstallations.Add(installation);
         }
 
-        SelectedJavaInstallation = JavaInstallations.FirstOrDefault(java => java.IsRecommended) ?? JavaInstallations.FirstOrDefault();
+        SelectedJavaInstallation = JavaInstallations.FirstOrDefault(java => java.Path == Settings.JavaExecutablePath)
+                                   ?? JavaInstallations.FirstOrDefault(java => java.IsRecommended)
+                                   ?? JavaInstallations.FirstOrDefault();
+
+        JavaDetectionSummary = JavaInstallations.Count == 0
+            ? "No Java runtime was detected. Set a Java executable path manually or install Java before launching Minecraft."
+            : $"{JavaInstallations.Count} Java installation(s) detected.";
+
+        StatusMessage = JavaInstallations.Count == 0
+            ? "Settings loaded. Java is not currently detected."
+            : "Launcher settings are loaded.";
     }
 
     [RelayCommand]

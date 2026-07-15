@@ -53,17 +53,3 @@ public sealed class AuthenticationService : IAuthenticationService
         return Task.CompletedTask;
     }
 }
-
-public sealed class JavaService : IJavaService
-{
-    public Task<IReadOnlyList<JavaInstallation>> FindInstallationsAsync(CancellationToken cancellationToken = default)
-    {
-        IReadOnlyList<JavaInstallation> installations =
-        [
-            new("/usr/bin/java", "Java 21", 21, false, true),
-            new("/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/bin/java", "Java 17", 17, false, false)
-        ];
-
-        return Task.FromResult(installations);
-    }
-}
