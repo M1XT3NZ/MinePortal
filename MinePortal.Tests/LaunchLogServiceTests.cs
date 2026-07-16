@@ -57,6 +57,26 @@ public sealed class LaunchLogServiceTests : IDisposable
         Assert.Contains("line 9", text);
     }
 
+    [Fact]
+    public async Task ReadLastLinesAsync_ReturnsRequestedTail()
+    {
+        var instance = CreateInstance();
+        var logsDirectory = Path.Combine(_tempDirectory, "logs");
+        Directory.CreateDirectory(logsDirectory);
+        await File.WriteAllLinesAsync(
+            Path.Combine(logsDirectory, "mineportal-launch-20260716-120000-Test.log"),
+            ["line 1", "line 2", "line 3", "line 4"]);
+
+        var service = new LaunchLogService();
+
+        var text = await service.ReadLastLinesAsync(instance, 2);
+
+        Assert.DoesNotContain("line 1", text);
+        Assert.DoesNotContain("line 2", text);
+        Assert.Contains("line 3", text);
+        Assert.Contains("line 4", text);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDirectory))

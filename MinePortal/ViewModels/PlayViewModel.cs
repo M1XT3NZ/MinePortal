@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Models;
@@ -22,13 +23,25 @@ public sealed partial class PlayViewModel(
     private string _gameStatus = "Select an instance to play.";
 
     [ObservableProperty]
-    private string _latestLaunchLogPath = "No launch log yet.";
+    private bool _hasCrashReport;
+
+    [ObservableProperty]
+    private string _crashTitle = "Minecraft closed unexpectedly.";
+
+    [ObservableProperty]
+    private string _crashMessage = "Open the launch log or copy the likely error section for troubleshooting.";
+
+    [ObservableProperty]
+    private string _crashLogPath = "No launch log yet.";
+
+    private bool _isSubscribedToLaunchEvents;
 
     public ObservableCollection<MinecraftInstance> Instances { get; } = [];
 
     [RelayCommand]
     private async Task InitializeAsync()
     {
+        SubscribeToLaunchEvents();
         Instances.Clear();
         foreach (var instance in await instanceService.GetInstancesAsync())
         {
@@ -48,15 +61,19 @@ public sealed partial class PlayViewModel(
 
         try
         {
+            HasCrashReport = false;
+            CrashLogPath = "No launch log yet.";
             GameStatus = $"Preparing {SelectedInstance.Name}...";
             await launcherService.LaunchAsync(SelectedInstance, await settingsService.LoadAsync());
             GameStatus = $"{SelectedInstance.Name} process started.";
-            await RefreshLatestLaunchLogAsync(SelectedInstance);
         }
         catch (Exception exception)
         {
             GameStatus = $"Launch failed: {exception.Message}";
-            await RefreshLatestLaunchLogAsync(SelectedInstance);
+            CrashTitle = "Launch failed.";
+            CrashMessage = exception.Message;
+            await RefreshCrashLogAsync(SelectedInstance);
+            HasCrashReport = true;
         }
     }
 
@@ -113,21 +130,57 @@ public sealed partial class PlayViewModel(
     partial void OnSelectedInstanceChanged(MinecraftInstance? value)
     {
         GameStatus = value is null ? "Select an instance to play." : $"{value.Name} selected.";
+        HasCrashReport = false;
+        CrashLogPath = "No launch log yet.";
         LaunchCommand.NotifyCanExecuteChanged();
         OpenLatestLogCommand.NotifyCanExecuteChanged();
         CopyLikelyErrorCommand.NotifyCanExecuteChanged();
-        _ = RefreshLatestLaunchLogAsync(value);
     }
 
-    private async Task RefreshLatestLaunchLogAsync(MinecraftInstance? instance)
+    private void SubscribeToLaunchEvents()
+    {
+        if (_isSubscribedToLaunchEvents)
+        {
+            return;
+        }
+
+        launcherService.LaunchProcessExited += OnLaunchProcessExited;
+        _isSubscribedToLaunchEvents = true;
+    }
+
+    private void OnLaunchProcessExited(object? sender, LaunchProcessResult result)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (SelectedInstance?.Id != result.InstanceId)
+            {
+                return;
+            }
+
+            CrashLogPath = result.LogPath;
+            if (result.ExitCode == 0)
+            {
+                HasCrashReport = false;
+                GameStatus = $"{result.InstanceName} closed.";
+                return;
+            }
+
+            CrashTitle = $"{result.InstanceName} crashed.";
+            CrashMessage = $"Minecraft exited with code {result.ExitCode}.";
+            HasCrashReport = true;
+            GameStatus = CrashMessage;
+        });
+    }
+
+    private async Task RefreshCrashLogAsync(MinecraftInstance? instance)
     {
         if (instance is null)
         {
-            LatestLaunchLogPath = "No launch log yet.";
+            CrashLogPath = "No launch log yet.";
             return;
         }
 
         var log = await launchLogService.GetLatestLogAsync(instance);
-        LatestLaunchLogPath = log?.Path ?? "No launch log yet.";
+        CrashLogPath = log?.Path ?? "No launch log yet.";
     }
 }

@@ -193,6 +193,53 @@ public sealed class InstanceService(
         }
     }
 
+    public async Task<MinecraftInstance> UpdateCurseForgeMetadataAsync(
+        string instanceId,
+        int curseForgeFileId,
+        string curseForgeManifestName,
+        int curseForgeRequiredFileCount,
+        string? minecraftVersion,
+        string? modLoaderVersion,
+        bool hasUpdate,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var index = store.Instances.FindIndex(instance => instance.Id == instanceId);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Instance '{instanceId}' was not found.");
+            }
+
+            var existing = store.Instances[index];
+            var updated = existing with
+            {
+                MinecraftVersion = string.IsNullOrWhiteSpace(minecraftVersion)
+                    ? existing.MinecraftVersion
+                    : minecraftVersion.Trim(),
+                ModLoaderVersion = string.IsNullOrWhiteSpace(modLoaderVersion)
+                    ? existing.ModLoaderVersion
+                    : modLoaderVersion.Trim(),
+                CurseForgeFileId = Math.Max(0, curseForgeFileId),
+                CurseForgeManifestName = string.IsNullOrWhiteSpace(curseForgeManifestName)
+                    ? existing.CurseForgeManifestName
+                    : curseForgeManifestName.Trim(),
+                CurseForgeRequiredFileCount = Math.Max(0, curseForgeRequiredFileCount),
+                HasUpdate = hasUpdate
+            };
+
+            store.Instances[index] = updated;
+            await SaveStoreAsync(store, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);

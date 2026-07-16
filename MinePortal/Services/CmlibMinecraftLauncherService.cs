@@ -18,8 +18,10 @@ public sealed class CmlibMinecraftLauncherService(
     IAuthenticationService authenticationService,
     ICurseForgeService curseForgeService,
     ILauncherDownloadReporter downloadReporter,
-    IAppDataPaths appDataPaths) : IMinecraftService, ILauncherService, IJavaRuntimeInstaller
+    IAppDataPaths appDataPaths) : IMinecraftService, ILauncherService, IJavaRuntimeInstaller, IModLoaderPreparationService
 {
+    public event EventHandler<LaunchProcessResult>? LaunchProcessExited;
+
     public async Task<IReadOnlyList<MinePortalMinecraftVersion>> GetAvailableVersionsAsync(CancellationToken cancellationToken = default)
     {
         var launcher = await CreateLauncherAsync(cancellationToken);
@@ -192,6 +194,43 @@ public sealed class CmlibMinecraftLauncherService(
                 launcher.MinecraftPath.BasePath,
                 operationId);
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} process started. Log: {launchLogPath}");
+        }
+        catch (Exception exception)
+        {
+            downloadReporter.FailOperation(operationId, exception.Message);
+            throw;
+        }
+    }
+
+    public async Task PrepareModLoaderAsync(
+        MinecraftInstance instance,
+        LauncherSettings settings,
+        CancellationToken cancellationToken = default)
+    {
+        if (instance.Type is InstanceType.Vanilla)
+        {
+            return;
+        }
+
+        var launcher = CreateLauncher(NormalizeMinecraftDirectory(instance.GameDirectory, settings.MinecraftDirectory));
+        var javaPath = string.IsNullOrWhiteSpace(instance.JavaExecutablePath)
+            ? string.IsNullOrWhiteSpace(settings.JavaExecutablePath) ? null : settings.JavaExecutablePath
+            : instance.JavaExecutablePath;
+        var operationId = downloadReporter.StartOperation(
+            $"Prepare loader {instance.Name}",
+            $"Preparing loader artifacts for {instance.Name}.");
+
+        try
+        {
+            var launchVersionId = await ResolveLaunchVersionIdAsync(
+                launcher,
+                instance,
+                javaPath,
+                operationId,
+                cancellationToken);
+            downloadReporter.CompleteOperation(
+                operationId,
+                $"{instance.Name} loader artifacts are ready for {launchVersionId}.");
         }
         catch (Exception exception)
         {
@@ -834,6 +873,7 @@ public sealed class CmlibMinecraftLauncherService(
         };
         process.Exited += (_, _) =>
         {
+            var exitCode = process.ExitCode;
             lock (writerGate)
             {
                 if (writerClosed)
@@ -843,11 +883,14 @@ public sealed class CmlibMinecraftLauncherService(
 
                 writer.WriteLine();
                 writer.WriteLine($"Exited: {DateTimeOffset.Now:O}");
-                writer.WriteLine($"Exit code: {process.ExitCode}");
+                writer.WriteLine($"Exit code: {exitCode}");
                 writerClosed = true;
                 writer.Dispose();
             }
 
+            LaunchProcessExited?.Invoke(
+                this,
+                new LaunchProcessResult(instance.Id, instance.Name, exitCode, logPath));
             process.Dispose();
         };
 

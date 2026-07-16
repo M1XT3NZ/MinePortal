@@ -53,6 +53,13 @@ Last relevant commits:
 - `56da826 Fix CurseForge modloader installation`
 - `24fd15d Harden CurseForge loader launch handling`
 - `b636c58 Refresh MinePortal handoff`
+- `81b37d4 Add diagnostics and CurseForge maintenance actions`
+
+Current working changes:
+
+- CurseForge update installation is implemented but not yet committed.
+- CurseForge repair now prepares modloader artifacts immediately after file repair.
+- Tests were expanded for launch-log tail reads and CurseForge metadata persistence.
 
 Last validation:
 
@@ -60,7 +67,7 @@ Last validation:
 dotnet test MinePortal.sln -warnaserror
 ```
 
-Result: build and tests succeeded with 0 warnings/errors. Current test count: 4.
+Result: build and tests succeeded with 0 warnings/errors. Current test count: 6.
 
 ## Implemented features
 
@@ -113,8 +120,8 @@ Implemented:
   - slug
   - manifest name
   - required file count
-- Instances page can check CurseForge updates, repair CurseForge instances, open latest launch logs, and copy likely launch errors.
-- Play page can open latest launch logs and copy likely launch errors for the selected instance.
+- Instances page can check/install CurseForge updates and repair CurseForge instances through collapsed "More instance actions"; routine log controls are intentionally not shown there.
+- Play page shows launch diagnostics only when a launch fails or the Minecraft process exits non-zero. The crash panel exposes Open crash log and Copy error actions.
 
 Key files:
 
@@ -128,11 +135,14 @@ Key files:
 Implemented:
 
 - `ILaunchLogService` discovers latest MinePortal launch logs.
-- UI commands can open logs and copy likely error sections.
+- Crash UI can open logs and copy likely error sections when the game crashes or launch fails.
+- Routine log controls should stay out of the default UI; most users do not need them unless something breaks.
 - `MinePortal.Tests` xUnit project targets `net9.0`.
 - Tests currently cover:
   - latest launch log discovery
+  - launch log tail extraction
   - likely-error extraction
+  - CurseForge metadata persistence updates
   - old instance JSON compatibility after adding CurseForge metadata fields
   - CurseForge metadata serialization round trip
 
@@ -212,10 +222,21 @@ Implemented in [CurseForgeService.cs](MinePortal/Services/CurseForgeService.cs):
 - fallback CDN URL construction when API download URL is forbidden/missing
 - installed CurseForge instance creation
 - update detection for installed CurseForge instances using persisted project/file metadata
+- update installation for installed CurseForge instances:
+  - finds the latest compatible file
+  - snapshots current modpack/config content under `backups/mineportal-update-YYYYMMDD-HHMMSS`
+  - downloads and extracts the new modpack archive
+  - writes `mineportal-curseforge-manifest.json`
+  - writes `mineportal-curseforge-files.json`
+  - removes only previously tracked CurseForge-managed mod jars that are no longer in the new manifest
+  - leaves user-added/untracked mods alone
+  - updates persisted CurseForge file ID, manifest name, required-file count, Minecraft version, loader version, and `HasUpdate`
 - repair action for installed CurseForge instances:
   - restores or creates `mineportal-curseforge-manifest.json`
   - re-extracts overrides when the snapshot must be restored from the modpack archive
   - re-downloads required manifest files
+  - refreshes `mineportal-curseforge-files.json`
+  - prepares loader artifacts immediately after repair through `IModLoaderPreparationService`
 
 Loader handling:
 
@@ -259,10 +280,21 @@ Test actual launch from UI for:
 
 Record failures in launch logs and adjust loader detection/repair based on concrete logs.
 
-### 2. Expand tests
+### 2. CurseForge update smoke test
 
-Add service-level tests for:
+Run an installed CurseForge pack with `HasUpdate = true` through Instances → Install update, then verify:
 
+- backup folder is created
+- manifest and managed-files snapshots are updated
+- old tracked managed jars are removed only when absent from the new manifest
+- instance `CurseForgeFileId` changes to the latest compatible file
+- the updated pack still launches
+
+### 3. Expand tests
+
+Next useful service-level tests:
+
+- CurseForge managed-files snapshot cleanup behavior
 - CurseForge modloader DTO mapping
 - Forge completeness detection
 - NeoForge completeness detection
@@ -270,25 +302,14 @@ Add service-level tests for:
 - update-check filtering logic
 - repair manifest snapshot read/write behavior
 
-### 3. Add CurseForge update installation
+### 4. UX polish
 
-Update detection exists, but applying an update does not.
+Still basic:
 
-Suggested flow:
-
-- download latest compatible modpack archive
-- snapshot current instance before mutating
-- apply overrides and required file changes
-- update persisted `CurseForgeFileId`
-- clear `HasUpdate`
-
-### 4. Improve CurseForge repair
-
-Current repair re-downloads required files and restores manifest snapshots. Loader artifacts are still checked/repaired during launch preparation.
-
-Potential improvement:
-
-- expose a dedicated loader-prepare/repair service that avoids a `CurseForgeService` ↔ `ILauncherService` dependency cycle.
+- cancellable downloads/repairs/updates
+- richer error banners instead of status-line-only errors
+- file pickers for import/export and path selection
+- persisted download history
 
 ## Medium-priority backlog
 

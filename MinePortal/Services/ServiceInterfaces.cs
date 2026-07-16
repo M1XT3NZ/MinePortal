@@ -19,6 +19,8 @@ public interface ICurseForgeService
 
     Task<MinecraftInstance> CheckForUpdatesAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
 
+    Task<MinecraftInstance> InstallUpdateAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+
     Task<MinecraftInstance> RepairInstanceAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<MinecraftModLoaderIndex>> GetMinecraftModLoadersAsync(
@@ -46,7 +48,14 @@ public interface IAuthenticationService
 
 public interface ILauncherService
 {
+    event EventHandler<LaunchProcessResult>? LaunchProcessExited;
+
     Task LaunchAsync(MinecraftInstance instance, LauncherSettings settings, CancellationToken cancellationToken = default);
+}
+
+public interface IModLoaderPreparationService
+{
+    Task PrepareModLoaderAsync(MinecraftInstance instance, LauncherSettings settings, CancellationToken cancellationToken = default);
 }
 
 public interface IJavaService
@@ -117,6 +126,16 @@ public interface IInstanceService
     Task<MinecraftInstance> UpdateInstanceAsync(string instanceId, MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> SetInstanceUpdateStateAsync(string instanceId, bool hasUpdate, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> UpdateCurseForgeMetadataAsync(
+        string instanceId,
+        int curseForgeFileId,
+        string curseForgeManifestName,
+        int curseForgeRequiredFileCount,
+        string? minecraftVersion,
+        string? modLoaderVersion,
+        bool hasUpdate,
+        CancellationToken cancellationToken = default);
 
     Task DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken = default);
 
