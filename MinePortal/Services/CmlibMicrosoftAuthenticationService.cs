@@ -1,7 +1,7 @@
-using System.Runtime.InteropServices;
 using CmlLib.Core.Auth;
 using CmlLib.Core.Auth.Microsoft;
 using Microsoft.Identity.Client;
+using Microsoft.Identity.Client.Extensibility;
 using MinePortal.Helpers;
 using MinePortal.Models;
 using XboxAuthNet.Game;
@@ -62,10 +62,9 @@ public sealed class CmlibMicrosoftAuthenticationService(IAppDataPaths appDataPat
         var app = await CreateMsalApplicationAsync();
         var authenticator = loginHandler.CreateAuthenticatorWithNewAccount();
 
-        authenticator.AddMsalOAuth(app, msal =>
-            RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-                ? msal.EmbeddedWebView()
-                : msal.SystemBrowser());
+        authenticator.AddMsalOAuth(
+            app,
+            msal => msal.Interactive(builder => builder.WithCustomWebUi(new MinePortalMsalWebUi())));
         authenticator.AddXboxAuthForJE(xbox => xbox.Basic());
         authenticator.AddForceJEAuthenticator();
 

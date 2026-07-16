@@ -34,7 +34,7 @@
         <Border Grid.Column="1" Classes="card">
             <StackPanel Spacing="12">
                 <TextBlock Text="Account capabilities" FontSize="18" FontWeight="SemiBold" />
-                <TextBlock Text="• Microsoft login through CmlLib and MSAL" Classes="secondary" TextWrapping="Wrap" />
+                <TextBlock Text="• MinePortal-owned Microsoft login window" Classes="secondary" TextWrapping="Wrap" />
                 <TextBlock Text="• Xbox Live, XSTS, and Minecraft Services token exchange" Classes="secondary" TextWrapping="Wrap" />
                 <TextBlock Text="• Java Edition ownership/profile check before launch" Classes="secondary" TextWrapping="Wrap" />
                 <TextBlock Text="• Local account cache for silent restore" Classes="secondary" TextWrapping="Wrap" />

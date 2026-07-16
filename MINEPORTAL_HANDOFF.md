@@ -332,8 +332,10 @@ Implemented:
 
 - `CmlLib.Core.Auth.Microsoft` package added.
 - `XboxAuthNet.Game.Msal` package added for cross-platform Microsoft OAuth support.
+- `Avalonia.Controls.WebView` package added for MinePortal-owned login UI.
 - `CmlibMicrosoftAuthenticationService` wraps `JELoginHandler` and CmlLib authenticator chains.
-- Interactive login uses CmlLib/MSAL `EmbeddedWebView()` on Windows and `SystemBrowser()` on macOS/Linux.
+- Interactive login uses MSAL `ICustomWebUi` with `MicrosoftLoginWindow` and Avalonia `NativeWebView`.
+- `MinePortalMsalWebUi` bridges MSAL's authorization URI/redirect URI contract into the Avalonia login window.
 - Silent restore uses CmlLib/MSAL `Silent()`.
 - Logout uses CmlLib/MSAL `ClearSession()`, Xbox signout, and Java Edition signout.
 - Account data is stored through CmlLib's account manager in MinePortal config as `accounts.json`.

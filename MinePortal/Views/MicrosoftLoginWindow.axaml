@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MinePortal.Views.MicrosoftLoginWindow"
+        Title="MinePortal Microsoft Login"
+        Width="980"
+        Height="720"
+        MinWidth="760"
+        MinHeight="560"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackgroundBrush}">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Padding="22,18"
+                Background="{DynamicResource SidebarBackgroundBrush}">
+            <Grid ColumnDefinitions="Auto,*"
+                  ColumnSpacing="14">
+                <Border Width="42"
+                        Height="42"
+                        CornerRadius="13"
+                        Background="{DynamicResource AccentBrush}">
+                    <TextBlock Text="M"
+                               FontSize="22"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Foreground="White" />
+                </Border>
+                <StackPanel Grid.Column="1"
+                            Spacing="2"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="Sign in to Microsoft"
+                               FontSize="20"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="MinePortal uses Microsoft to verify your Minecraft Java Edition account."
+                               Classes="secondary"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1"
+                Background="{DynamicResource PanelBackgroundBrush}">
+            <NativeWebView x:Name="LoginWebView" />
+        </Border>
+
+        <Border Grid.Row="2"
+                Padding="18,14"
+                Background="{DynamicResource SidebarBackgroundBrush}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Only continue on login.live.com or microsoftonline.com pages."
+                           Classes="muted"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap" />
+                <Button Grid.Column="1"
+                        Content="Cancel"
+                        Click="CancelButton_OnClick" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
