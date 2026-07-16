@@ -65,7 +65,9 @@
                                Classes="muted" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button Command="{Binding InstallCommand}" Classes="primary" Content="Install" />
-                        <Button Command="{Binding UpdateCommand}" Content="Update" />
+                        <Button Command="{Binding CancelInstallCommand}"
+                                Content="Cancel"
+                                IsVisible="{Binding CanCancelInstall}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

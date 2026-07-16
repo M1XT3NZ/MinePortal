@@ -69,9 +69,12 @@ public sealed class CurseForgeService(
         }
 
         var apiKey = GetApiKey();
-        var operationId = downloadReporter.StartOperation(
+        var operation = downloadReporter.StartOperation(
             $"Install {modpack.Name}",
-            $"Preparing CurseForge modpack {modpack.Name}.");
+            $"Preparing CurseForge modpack {modpack.Name}.",
+            cancellationToken);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
 
         try
         {
@@ -132,6 +135,11 @@ public sealed class CurseForgeService(
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} installed.");
             return instance;
         }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Installation of {modpack.Name} was cancelled.");
+            throw;
+        }
         catch (Exception exception)
         {
             downloadReporter.FailOperation(operationId, exception.Message);
@@ -174,9 +182,12 @@ public sealed class CurseForgeService(
         }
 
         var apiKey = GetApiKey();
-        var operationId = downloadReporter.StartOperation(
+        var operation = downloadReporter.StartOperation(
             $"Update {instance.Name}",
-            $"Checking latest compatible CurseForge file for {instance.Name}.");
+            $"Checking latest compatible CurseForge file for {instance.Name}.",
+            cancellationToken);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
 
         try
         {
@@ -258,6 +269,11 @@ public sealed class CurseForgeService(
             downloadReporter.CompleteOperation(operationId, $"{updated.Name} updated to CurseForge file {latestFile.Id}.");
             return updated;
         }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Update of {instance.Name} was cancelled.");
+            throw;
+        }
         catch (Exception exception)
         {
             downloadReporter.FailOperation(operationId, exception.Message);
@@ -278,9 +294,12 @@ public sealed class CurseForgeService(
         }
 
         var apiKey = GetApiKey();
-        var operationId = downloadReporter.StartOperation(
+        var operation = downloadReporter.StartOperation(
             $"Repair {instance.Name}",
-            $"Repairing CurseForge instance {instance.Name}.");
+            $"Repairing CurseForge instance {instance.Name}.",
+            cancellationToken);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
 
         try
         {
@@ -317,6 +336,11 @@ public sealed class CurseForgeService(
 
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} repaired.");
             return instance;
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Repair of {instance.Name} was cancelled.");
+            throw;
         }
         catch (Exception exception)
         {
@@ -532,14 +556,27 @@ public sealed class CurseForgeService(
         }
 
         var destinationPath = Path.Combine(modsDirectory, fileName);
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        var partialPath = $"{destinationPath}.mineportal-part-{Guid.NewGuid():N}";
 
-        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
-        await input.CopyToAsync(output, cancellationToken);
-        return new CurseForgeManagedFile(manifestFile.ProjectId, manifestFile.FileId, fileName);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var output = new FileStream(partialPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
+            {
+                await input.CopyToAsync(output, cancellationToken);
+            }
+
+            File.Move(partialPath, destinationPath, overwrite: true);
+            return new CurseForgeManagedFile(manifestFile.ProjectId, manifestFile.FileId, fileName);
+        }
+        finally
+        {
+            File.Delete(partialPath);
+        }
     }
 
     private async Task<IReadOnlyList<CurseForgeManagedFile>> DownloadManifestFilesAsync(
@@ -577,6 +614,10 @@ public sealed class CurseForgeService(
                     {
                         managedFiles.Add(managedFile);
                     }
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception exception)
                 {
@@ -705,22 +746,34 @@ public sealed class CurseForgeService(
         string operationId,
         CancellationToken cancellationToken)
     {
-        using var response = await httpClient.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        var partialPath = $"{destinationPath}.mineportal-part-{Guid.NewGuid():N}";
 
-        var totalBytes = response.Content.Headers.ContentLength ?? 0;
-        var downloadedBytes = 0L;
-
-        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
-
-        var buffer = new byte[128 * 1024];
-        int read;
-        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+        try
         {
-            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            downloadedBytes += read;
-            downloadReporter.ReportByteProgress(operationId, downloadedBytes, totalBytes);
+            using var response = await httpClient.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            var totalBytes = response.Content.Headers.ContentLength ?? 0;
+            var downloadedBytes = 0L;
+
+            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var output = new FileStream(partialPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
+            {
+                var buffer = new byte[128 * 1024];
+                int read;
+                while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                    downloadedBytes += read;
+                    downloadReporter.ReportByteProgress(operationId, downloadedBytes, totalBytes);
+                }
+            }
+
+            File.Move(partialPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(partialPath);
         }
     }
 

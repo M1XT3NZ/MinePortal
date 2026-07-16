@@ -23,9 +23,13 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
         }
     }
 
-    public string StartOperation(string name, string logMessage)
+    public DownloadOperationHandle StartOperation(
+        string name,
+        string logMessage,
+        CancellationToken cancellationToken = default)
     {
         var operationId = Guid.NewGuid().ToString("N");
+        var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
         lock (_gate)
         {
@@ -38,18 +42,46 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
                     0,
                     0,
                     DownloadStatus.Downloading,
-                    logMessage));
+                    logMessage),
+                cancellationSource);
         }
 
         NotifyChanged();
-        return operationId;
+        return new DownloadOperationHandle(operationId, cancellationSource.Token);
+    }
+
+    public Task CancelAsync(string taskId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        CancellationTokenSource? cancellationSource = null;
+
+        lock (_gate)
+        {
+            if (!_operations.TryGetValue(taskId, out var operation) || !operation.Task.CanCancel)
+            {
+                return Task.CompletedTask;
+            }
+
+            operation.Task = operation.Task with
+            {
+                SpeedBytesPerSecond = 0,
+                Status = DownloadStatus.Cancelled,
+                LogMessage = "Cancellation requested."
+            };
+            operation.UpdatedAt = DateTimeOffset.UtcNow;
+            cancellationSource = operation.CancellationSource;
+        }
+
+        cancellationSource.Cancel();
+        NotifyChanged();
+        return Task.CompletedTask;
     }
 
     public void ReportTaskProgress(string operationId, string name, int progressedTasks, int totalTasks, string logMessage)
     {
         lock (_gate)
         {
-            if (!_operations.TryGetValue(operationId, out var operation))
+            if (!_operations.TryGetValue(operationId, out var operation) || !operation.Task.CanCancel)
             {
                 return;
             }
@@ -76,7 +108,7 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
     {
         lock (_gate)
         {
-            if (!_operations.TryGetValue(operationId, out var operation))
+            if (!_operations.TryGetValue(operationId, out var operation) || !operation.Task.CanCancel)
             {
                 return;
             }
@@ -113,6 +145,12 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
                 return;
             }
 
+            if (!operation.Task.CanCancel)
+            {
+                operation.CancellationSource.Dispose();
+                return;
+            }
+
             operation.Task = operation.Task with
             {
                 Progress = 1,
@@ -121,6 +159,7 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
                 LogMessage = logMessage
             };
             operation.UpdatedAt = DateTimeOffset.UtcNow;
+            operation.CancellationSource.Dispose();
         }
 
         NotifyChanged();
@@ -135,6 +174,12 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
                 return;
             }
 
+            if (!operation.Task.CanCancel)
+            {
+                operation.CancellationSource.Dispose();
+                return;
+            }
+
             operation.Task = operation.Task with
             {
                 SpeedBytesPerSecond = 0,
@@ -142,6 +187,29 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
                 LogMessage = logMessage
             };
             operation.UpdatedAt = DateTimeOffset.UtcNow;
+            operation.CancellationSource.Dispose();
+        }
+
+        NotifyChanged();
+    }
+
+    public void CancelOperation(string operationId, string logMessage)
+    {
+        lock (_gate)
+        {
+            if (!_operations.TryGetValue(operationId, out var operation))
+            {
+                return;
+            }
+
+            operation.Task = operation.Task with
+            {
+                SpeedBytesPerSecond = 0,
+                Status = DownloadStatus.Cancelled,
+                LogMessage = logMessage
+            };
+            operation.UpdatedAt = DateTimeOffset.UtcNow;
+            operation.CancellationSource.Dispose();
         }
 
         NotifyChanged();
@@ -152,9 +220,13 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
         QueueChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private sealed class DownloadOperationState(DownloadTask task)
+    private sealed class DownloadOperationState(
+        DownloadTask task,
+        CancellationTokenSource cancellationSource)
     {
         public DownloadTask Task { get; set; } = task;
+
+        public CancellationTokenSource CancellationSource { get; } = cancellationSource;
 
         public long LastProgressedBytes { get; set; }
 

@@ -11,7 +11,8 @@ public sealed partial class InstancesViewModel(
     IMinecraftService minecraftService,
     ISettingsService settingsService,
     ICurseForgeService curseForgeService,
-    IModLoaderPreparationService modLoaderPreparationService) : PageViewModelBase("Library"), IInitializableViewModel
+    IModLoaderPreparationService modLoaderPreparationService,
+    IFilePickerService filePickerService) : PageViewModelBase("Library"), IInitializableViewModel
 {
     [ObservableProperty]
     private MinecraftInstance? _selectedInstance;
@@ -56,6 +57,8 @@ public sealed partial class InstancesViewModel(
     private int _screenHeight = 720;
 
     private string? _editingInstanceId;
+
+    private CancellationTokenSource? _maintenanceCancellationSource;
 
     public bool OpenCreateEditorOnInitialize { get; set; }
 
@@ -183,10 +186,41 @@ public sealed partial class InstancesViewModel(
         await RefreshAsync();
     }
 
+    public bool CanCancelMaintenance => IsBusy
+                                        && _maintenanceCancellationSource is { IsCancellationRequested: false };
+
     [RelayCommand]
-    private void ImportExport()
+    private async Task BrowseGameDirectoryAsync()
     {
-        StatusMessage = "Import/export flow is ready for a file picker implementation.";
+        try
+        {
+            var selectedPath = await filePickerService.PickFolderAsync("Select instance game directory", GameDirectory);
+            if (!string.IsNullOrWhiteSpace(selectedPath))
+            {
+                GameDirectory = selectedPath;
+            }
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open the folder picker: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task BrowseJavaExecutableAsync()
+    {
+        try
+        {
+            var selectedPath = await filePickerService.PickExecutableAsync("Select Java executable", JavaExecutablePath);
+            if (!string.IsNullOrWhiteSpace(selectedPath))
+            {
+                JavaExecutablePath = selectedPath;
+            }
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open the file picker: {exception.Message}";
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedCurseForgeInstance))]
@@ -197,15 +231,20 @@ public sealed partial class InstancesViewModel(
             return;
         }
 
+        var cancellationToken = BeginMaintenanceOperation();
         IsBusy = true;
         try
         {
             StatusMessage = $"Checking updates for {SelectedInstance.Name}...";
-            var updated = await curseForgeService.CheckForUpdatesAsync(SelectedInstance);
+            var updated = await curseForgeService.CheckForUpdatesAsync(SelectedInstance, cancellationToken);
             StatusMessage = updated.HasUpdate
                 ? $"{updated.Name} has an available CurseForge update."
                 : $"{updated.Name} is up to date.";
-            await RefreshAsync(updated.Id);
+            await RefreshAsync(updated.Id, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Update check cancelled.";
         }
         catch (Exception exception)
         {
@@ -214,6 +253,7 @@ public sealed partial class InstancesViewModel(
         finally
         {
             IsBusy = false;
+            EndMaintenanceOperation();
         }
     }
 
@@ -225,13 +265,18 @@ public sealed partial class InstancesViewModel(
             return;
         }
 
+        var cancellationToken = BeginMaintenanceOperation();
         IsBusy = true;
         try
         {
             StatusMessage = $"Installing update for {SelectedInstance.Name}. Progress is available on Downloads.";
-            var updated = await curseForgeService.InstallUpdateAsync(SelectedInstance);
+            var updated = await curseForgeService.InstallUpdateAsync(SelectedInstance, cancellationToken);
             StatusMessage = $"{updated.Name} updated to CurseForge file {updated.CurseForgeFileId}.";
-            await RefreshAsync(updated.Id);
+            await RefreshAsync(updated.Id, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Update installation cancelled.";
         }
         catch (Exception exception)
         {
@@ -240,6 +285,7 @@ public sealed partial class InstancesViewModel(
         finally
         {
             IsBusy = false;
+            EndMaintenanceOperation();
         }
     }
 
@@ -251,15 +297,20 @@ public sealed partial class InstancesViewModel(
             return;
         }
 
+        var cancellationToken = BeginMaintenanceOperation();
         IsBusy = true;
         try
         {
             StatusMessage = $"Repairing {SelectedInstance.Name}. Progress is available on Downloads.";
-            var repaired = await curseForgeService.RepairInstanceAsync(SelectedInstance);
-            var settings = await settingsService.LoadAsync();
-            await modLoaderPreparationService.PrepareModLoaderAsync(repaired, settings);
+            var repaired = await curseForgeService.RepairInstanceAsync(SelectedInstance, cancellationToken);
+            var settings = await settingsService.LoadAsync(cancellationToken);
+            await modLoaderPreparationService.PrepareModLoaderAsync(repaired, settings, cancellationToken);
             StatusMessage = $"{repaired.Name} repair completed. Loader artifacts are ready.";
-            await RefreshAsync(repaired.Id);
+            await RefreshAsync(repaired.Id, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Repair cancelled.";
         }
         catch (Exception exception)
         {
@@ -268,7 +319,22 @@ public sealed partial class InstancesViewModel(
         finally
         {
             IsBusy = false;
+            EndMaintenanceOperation();
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCancelMaintenance))]
+    private void CancelMaintenance()
+    {
+        if (_maintenanceCancellationSource is not { IsCancellationRequested: false } cancellationSource)
+        {
+            return;
+        }
+
+        StatusMessage = "Cancelling operation...";
+        cancellationSource.Cancel();
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -325,6 +391,10 @@ public sealed partial class InstancesViewModel(
             _editingInstanceId = null;
             await RefreshAsync(savedInstance.Id);
         }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Instance save cancelled.";
+        }
         catch (Exception exception)
         {
             StatusMessage = $"Could not save instance: {exception.Message}";
@@ -355,10 +425,12 @@ public sealed partial class InstancesViewModel(
         }
     }
 
-    private async Task RefreshAsync(string? selectedInstanceId = null)
+    private async Task RefreshAsync(
+        string? selectedInstanceId = null,
+        CancellationToken cancellationToken = default)
     {
         Instances.Clear();
-        foreach (var instance in await instanceService.GetInstancesAsync())
+        foreach (var instance in await instanceService.GetInstancesAsync(cancellationToken))
         {
             Instances.Add(instance);
         }
@@ -416,6 +488,25 @@ public sealed partial class InstancesViewModel(
         CheckUpdatesCommand.NotifyCanExecuteChanged();
         InstallUpdateCommand.NotifyCanExecuteChanged();
         RepairCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+    }
+
+    private CancellationToken BeginMaintenanceOperation()
+    {
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = new CancellationTokenSource();
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+        return _maintenanceCancellationSource.Token;
+    }
+
+    private void EndMaintenanceOperation()
+    {
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = null;
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
     }
 
 }

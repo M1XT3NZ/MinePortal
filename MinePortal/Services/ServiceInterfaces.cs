@@ -75,7 +75,11 @@ public interface IDownloadService
     event EventHandler? QueueChanged;
 
     Task<IReadOnlyList<DownloadTask>> GetQueueAsync(CancellationToken cancellationToken = default);
+
+    Task CancelAsync(string taskId, CancellationToken cancellationToken = default);
 }
+
+public readonly record struct DownloadOperationHandle(string Id, CancellationToken CancellationToken);
 
 public interface ILaunchLogService
 {
@@ -92,7 +96,10 @@ public interface ILaunchLogService
 
 public interface ILauncherDownloadReporter
 {
-    string StartOperation(string name, string logMessage);
+    DownloadOperationHandle StartOperation(
+        string name,
+        string logMessage,
+        CancellationToken cancellationToken = default);
 
     void ReportTaskProgress(string operationId, string name, int progressedTasks, int totalTasks, string logMessage);
 
@@ -101,6 +108,21 @@ public interface ILauncherDownloadReporter
     void CompleteOperation(string operationId, string logMessage);
 
     void FailOperation(string operationId, string logMessage);
+
+    void CancelOperation(string operationId, string logMessage);
+}
+
+public interface IFilePickerService
+{
+    Task<string?> PickFolderAsync(
+        string title,
+        string? suggestedPath = null,
+        CancellationToken cancellationToken = default);
+
+    Task<string?> PickExecutableAsync(
+        string title,
+        string? suggestedPath = null,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IInstanceService

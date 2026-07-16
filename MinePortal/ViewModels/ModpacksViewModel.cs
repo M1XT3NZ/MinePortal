@@ -8,6 +8,8 @@ namespace MinePortal.ViewModels;
 
 public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeService) : PageViewModelBase("Discover"), IInitializableViewModel
 {
+    private CancellationTokenSource? _installCancellationSource;
+
     [ObservableProperty]
     private string _searchQuery = string.Empty;
 
@@ -69,13 +71,22 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
             return;
         }
 
+        var cancellationSource = new CancellationTokenSource();
+        _installCancellationSource?.Dispose();
+        _installCancellationSource = cancellationSource;
         IsBusy = true;
+        OnPropertyChanged(nameof(CanCancelInstall));
+        CancelInstallCommand.NotifyCanExecuteChanged();
         StatusMessage = $"Installing {SelectedModpack.Name}. Progress is available on Downloads.";
 
         try
         {
-            var instance = await curseForgeService.InstallModpackAsync(SelectedModpack);
+            var instance = await curseForgeService.InstallModpackAsync(SelectedModpack, cancellationSource.Token);
             StatusMessage = $"{instance.Name} installed.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Modpack installation cancelled.";
         }
         catch (Exception exception)
         {
@@ -84,13 +95,32 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
         finally
         {
             IsBusy = false;
+            if (ReferenceEquals(_installCancellationSource, cancellationSource))
+            {
+                cancellationSource.Dispose();
+                _installCancellationSource = null;
+            }
+
+            OnPropertyChanged(nameof(CanCancelInstall));
+            CancelInstallCommand.NotifyCanExecuteChanged();
         }
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelectedModpack))]
-    private void Update()
+    public bool CanCancelInstall => IsBusy
+                                    && _installCancellationSource is { IsCancellationRequested: false };
+
+    [RelayCommand(CanExecute = nameof(CanCancelInstall))]
+    private void CancelInstall()
     {
-        StatusMessage = SelectedModpack is null ? "Select a modpack first." : $"Update check queued for {SelectedModpack.Name}.";
+        if (_installCancellationSource is not { IsCancellationRequested: false } cancellationSource)
+        {
+            return;
+        }
+
+        StatusMessage = "Cancelling modpack installation...";
+        cancellationSource.Cancel();
+        OnPropertyChanged(nameof(CanCancelInstall));
+        CancelInstallCommand.NotifyCanExecuteChanged();
     }
 
     private bool HasSelectedModpack()
@@ -101,13 +131,13 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
     partial void OnSelectedModpackChanged(Modpack? value)
     {
         InstallCommand.NotifyCanExecuteChanged();
-        UpdateCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsBusyChanged(bool value)
     {
         SearchCommand.NotifyCanExecuteChanged();
         InstallCommand.NotifyCanExecuteChanged();
-        UpdateCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanCancelInstall));
+        CancelInstallCommand.NotifyCanExecuteChanged();
     }
 }

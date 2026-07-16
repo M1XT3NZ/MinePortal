@@ -28,6 +28,17 @@ public sealed partial class DownloadsViewModel(IDownloadService downloadService)
         await RefreshAsync();
     }
 
+    [RelayCommand]
+    private async Task CancelAsync(DownloadTask? task)
+    {
+        if (task is null || !task.CanCancel)
+        {
+            return;
+        }
+
+        await downloadService.CancelAsync(task.Id);
+    }
+
     private void OnQueueChanged(object? sender, EventArgs e)
     {
         _ = Dispatcher.UIThread.InvokeAsync(RefreshAsync);

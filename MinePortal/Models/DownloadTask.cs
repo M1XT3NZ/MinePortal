@@ -18,4 +18,7 @@ public sealed record DownloadTask(
     long TotalBytes,
     double SpeedBytesPerSecond,
     DownloadStatus Status,
-    string? LogMessage);
+    string? LogMessage)
+{
+    public bool CanCancel => Status is DownloadStatus.Queued or DownloadStatus.Downloading;
+}

@@ -45,9 +45,12 @@ public sealed class CmlibMinecraftLauncherService(
         }
 
         var launcher = await CreateLauncherAsync(cancellationToken);
-        var operationId = downloadReporter.StartOperation(
+        var operation = downloadReporter.StartOperation(
             $"Install Minecraft {versionId}",
-            $"Installing Minecraft {versionId}.");
+            $"Installing Minecraft {versionId}.",
+            cancellationToken);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
 
         try
         {
@@ -57,6 +60,11 @@ public sealed class CmlibMinecraftLauncherService(
                 CreateByteProgress(operationId),
                 cancellationToken);
             downloadReporter.CompleteOperation(operationId, $"Minecraft {versionId} installed.");
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Installation of Minecraft {versionId} was cancelled.");
+            throw;
         }
         catch (Exception exception)
         {
@@ -73,15 +81,23 @@ public sealed class CmlibMinecraftLauncherService(
         }
 
         var launcher = await CreateLauncherAsync(cancellationToken);
-        var operationId = downloadReporter.StartOperation(
+        var operation = downloadReporter.StartOperation(
             $"Metadata {versionId}",
-            $"Saving Minecraft {versionId} version metadata.");
+            $"Saving Minecraft {versionId} version metadata.",
+            cancellationToken);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
 
-        var versions = await launcher.GetAllVersionsAsync(cancellationToken);
         try
         {
+            var versions = await launcher.GetAllVersionsAsync(cancellationToken);
             await versions.GetAndSaveVersionAsync(versionId, launcher.MinecraftPath, cancellationToken);
             downloadReporter.CompleteOperation(operationId, $"Minecraft {versionId} metadata saved.");
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Metadata download for Minecraft {versionId} was cancelled.");
+            throw;
         }
         catch (Exception exception)
         {
@@ -114,9 +130,12 @@ public sealed class CmlibMinecraftLauncherService(
         }
 
         var launcher = await CreateLauncherAsync(cancellationToken);
-        var operationId = downloadReporter.StartOperation(
+        var operation = downloadReporter.StartOperation(
             $"Java runtime {versionId}",
-            $"Installing Java runtime required by Minecraft {versionId}.");
+            $"Installing Java runtime required by Minecraft {versionId}.",
+            cancellationToken);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
 
         try
         {
@@ -135,6 +154,11 @@ public sealed class CmlibMinecraftLauncherService(
                 cancellationToken);
 
             downloadReporter.CompleteOperation(operationId, $"Java runtime for Minecraft {versionId} installed.");
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Java runtime installation for Minecraft {versionId} was cancelled.");
+            throw;
         }
         catch (Exception exception)
         {
@@ -169,9 +193,12 @@ public sealed class CmlibMinecraftLauncherService(
             Path = launcher.MinecraftPath
         };
 
-        var operationId = downloadReporter.StartOperation(
+        var operation = downloadReporter.StartOperation(
             $"Launch {instance.Name}",
-            $"Preparing {instance.Name} for launch.");
+            $"Preparing {instance.Name} for launch.",
+            cancellationToken);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
 
         try
         {
@@ -195,6 +222,11 @@ public sealed class CmlibMinecraftLauncherService(
                 operationId);
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} process started. Log: {launchLogPath}");
         }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Launch preparation for {instance.Name} was cancelled.");
+            throw;
+        }
         catch (Exception exception)
         {
             downloadReporter.FailOperation(operationId, exception.Message);
@@ -216,9 +248,12 @@ public sealed class CmlibMinecraftLauncherService(
         var javaPath = string.IsNullOrWhiteSpace(instance.JavaExecutablePath)
             ? string.IsNullOrWhiteSpace(settings.JavaExecutablePath) ? null : settings.JavaExecutablePath
             : instance.JavaExecutablePath;
-        var operationId = downloadReporter.StartOperation(
+        var operation = downloadReporter.StartOperation(
             $"Prepare loader {instance.Name}",
-            $"Preparing loader artifacts for {instance.Name}.");
+            $"Preparing loader artifacts for {instance.Name}.",
+            cancellationToken);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
 
         try
         {
@@ -231,6 +266,11 @@ public sealed class CmlibMinecraftLauncherService(
             downloadReporter.CompleteOperation(
                 operationId,
                 $"{instance.Name} loader artifacts are ready for {launchVersionId}.");
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Loader preparation for {instance.Name} was cancelled.");
+            throw;
         }
         catch (Exception exception)
         {
@@ -711,9 +751,21 @@ public sealed class CmlibMinecraftLauncherService(
                 $"Loader installer download failed with {(int)response.StatusCode} {response.ReasonPhrase}: {body}");
         }
 
-        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
-        await input.CopyToAsync(output, cancellationToken);
+        var partialPath = $"{destinationPath}.mineportal-part-{Guid.NewGuid():N}";
+        try
+        {
+            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var output = new FileStream(partialPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
+            {
+                await input.CopyToAsync(output, cancellationToken);
+            }
+
+            File.Move(partialPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(partialPath);
+        }
     }
 
     private async Task RunInstallerJarAsync(
@@ -750,7 +802,29 @@ public sealed class CmlibMinecraftLauncherService(
         var standardOutputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var standardErrorTask = process.StandardError.ReadToEndAsync(cancellationToken);
 
-        await process.WaitForExitAsync(cancellationToken);
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // The installer exited between the state check and the kill request.
+            }
+
+            await process.WaitForExitAsync(CancellationToken.None);
+            await ObserveCancelledOutputAsync(standardOutputTask, standardErrorTask);
+
+            throw;
+        }
         var standardOutput = await standardOutputTask;
         var standardError = await standardErrorTask;
 
@@ -760,6 +834,18 @@ public sealed class CmlibMinecraftLauncherService(
         {
             throw new InvalidOperationException(
                 $"{loaderName} installer exited with code {process.ExitCode}: {LastNonEmptyLine(standardError) ?? LastNonEmptyLine(standardOutput) ?? "No installer output."}");
+        }
+    }
+
+    private static async Task ObserveCancelledOutputAsync(params Task<string>[] outputTasks)
+    {
+        try
+        {
+            await Task.WhenAll(outputTasks);
+        }
+        catch (Exception)
+        {
+            // Output reads can be cancelled or interrupted when the process is terminated.
         }
     }
 
