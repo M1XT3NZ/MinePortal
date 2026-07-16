@@ -20,6 +20,8 @@ public interface IAuthenticationService
 {
     event EventHandler<Account?>? CurrentAccountChanged;
 
+    event EventHandler<string>? AuthenticationStatusChanged;
+
     Task<Account?> GetCurrentAccountAsync(CancellationToken cancellationToken = default);
 
     Task<Account> LoginWithMicrosoftAsync(CancellationToken cancellationToken = default);

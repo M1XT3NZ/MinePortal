@@ -50,7 +50,7 @@ public partial class App : Application
         services.AddSingleton<IMinecraftService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IJavaRuntimeInstaller>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<ICurseForgeService, CurseForgeService>();
-        services.AddSingleton<IAuthenticationService, AuthenticationService>();
+        services.AddSingleton<IAuthenticationService, CmlibMicrosoftAuthenticationService>();
         services.AddSingleton<ILauncherService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IJavaService, JavaDiscoveryService>();
         services.AddSingleton<DownloadService>();

@@ -141,7 +141,7 @@ public sealed class CmlibMinecraftLauncherService(
     {
         var launcher = CreateLauncher(NormalizeMinecraftDirectory(instance.GameDirectory, settings.MinecraftDirectory));
         var account = await authenticationService.GetCurrentAccountAsync(cancellationToken);
-        var session = MSession.CreateOfflineSession(account?.Username ?? "MinePortalPlayer");
+        var session = CreateSession(account);
 
         var launchOptions = new MLaunchOption
         {
@@ -233,6 +233,23 @@ public sealed class CmlibMinecraftLauncherService(
             "old_alpha" => MinecraftReleaseType.OldAlpha,
             _ => MinecraftReleaseType.Release
         };
+    }
+
+    private static MSession CreateSession(Account? account)
+    {
+        if (account is not null
+            && !string.IsNullOrWhiteSpace(account.MinecraftAccessToken)
+            && !string.IsNullOrWhiteSpace(account.Id)
+            && account.MinecraftAccessTokenExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1))
+        {
+            return new MSession(account.Username, account.MinecraftAccessToken, account.Id)
+            {
+                Xuid = account.Xuid,
+                UserType = "msa"
+            };
+        }
+
+        return MSession.CreateOfflineSession(account?.Username ?? "MinePortalPlayer");
     }
 
     private IProgress<InstallerProgressChangedEventArgs> CreateFileProgress(string operationId)

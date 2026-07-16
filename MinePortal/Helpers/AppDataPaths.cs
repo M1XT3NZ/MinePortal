@@ -13,6 +13,8 @@ public interface IAppDataPaths
     string SettingsFilePath { get; }
 
     string InstancesFilePath { get; }
+
+    string AccountsFilePath { get; }
 }
 
 public sealed class AppDataPaths : IAppDataPaths
@@ -25,6 +27,7 @@ public sealed class AppDataPaths : IAppDataPaths
         MinecraftDirectory = Path.Combine(RootDirectory, "minecraft");
         SettingsFilePath = Path.Combine(ConfigDirectory, "settings.json");
         InstancesFilePath = Path.Combine(InstancesDirectory, "instances.json");
+        AccountsFilePath = Path.Combine(ConfigDirectory, "accounts.json");
     }
 
     public string RootDirectory { get; }
@@ -38,6 +41,8 @@ public sealed class AppDataPaths : IAppDataPaths
     public string SettingsFilePath { get; }
 
     public string InstancesFilePath { get; }
+
+    public string AccountsFilePath { get; }
 
     private static string ResolveRootDirectory()
     {

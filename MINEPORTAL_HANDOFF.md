@@ -95,7 +95,8 @@ Implemented:
 - Live in-memory download/progress queue for CmlLib metadata, install, and launch preparation operations
 - Cross-platform Java detection from `JAVA_HOME`, `PATH`, and common install directories
 - Java runtime installation flow for the latest Minecraft release through CmlLib Java runtime extraction
-- Mock service implementations remain for CurseForge and authentication
+- Microsoft authentication is wired through `CmlLib.Core.Auth.Microsoft` and `XboxAuthNet.Game.Msal`
+- Mock service implementation remains for CurseForge
 
 Validation command:
 
@@ -325,17 +326,32 @@ IJavaService
 
 ## 6. Implement Microsoft authentication
 
-Current authentication service is mock-only.
+Status: CmlLib/MSAL-backed Microsoft authentication is implemented.
 
-Tasks:
+Implemented:
 
-- Microsoft OAuth login
-- Xbox Live authentication
-- XSTS authentication
-- Minecraft services authentication
-- Verify ownership
-- Fetch player profile
-- Store tokens securely
+- `CmlLib.Core.Auth.Microsoft` package added.
+- `XboxAuthNet.Game.Msal` package added for cross-platform Microsoft OAuth support.
+- `CmlibMicrosoftAuthenticationService` wraps `JELoginHandler` and CmlLib authenticator chains.
+- Interactive login uses CmlLib/MSAL `EmbeddedWebView()` on Windows and `SystemBrowser()` on macOS/Linux.
+- Silent restore uses CmlLib/MSAL `Silent()`.
+- Logout uses CmlLib/MSAL `ClearSession()`, Xbox signout, and Java Edition signout.
+- Account data is stored through CmlLib's account manager in MinePortal config as `accounts.json`.
+- Launcher uses authenticated Minecraft access token when signed in, with offline fallback when no account is available.
+
+Developer/application configuration:
+
+- The Microsoft OAuth client id is app configuration, not a user setting.
+- End users should not see or edit the client id.
+- Set `BundledMicrosoftClientId` in `CmlibMicrosoftAuthenticationService` for production builds, or use `MINEPORTAL_MICROSOFT_CLIENT_ID` only as a developer/runtime override.
+- The Microsoft app registration must follow CmlLib/XboxAuthNet.Game.Msal requirements: public/native client, `http://localhost` redirect, public client flows enabled, and Minecraft Services allowlist/registration completed to avoid `403 Invalid app registration`.
+
+Still needed:
+
+- Real interactive-login test with the CmlLib-backed implementation.
+- Move refresh-token storage to OS keychain/credential storage.
+- Multi-account selection UI beyond default account/switch flow.
+- Better login cancellation UX.
 
 Service:
 

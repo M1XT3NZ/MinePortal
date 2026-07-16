@@ -34,6 +34,8 @@ public sealed class AuthenticationService : IAuthenticationService
 
     public event EventHandler<Account?>? CurrentAccountChanged;
 
+    public event EventHandler<string>? AuthenticationStatusChanged;
+
     public Task<Account?> GetCurrentAccountAsync(CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_currentAccount);
@@ -41,6 +43,7 @@ public sealed class AuthenticationService : IAuthenticationService
 
     public Task<Account> LoginWithMicrosoftAsync(CancellationToken cancellationToken = default)
     {
+        AuthenticationStatusChanged?.Invoke(this, "Using preview authentication.");
         _currentAccount = new Account("microsoft-demo-account", "AlexPortal", "alex@example.com", null, true);
         CurrentAccountChanged?.Invoke(this, _currentAccount);
         return Task.FromResult(_currentAccount);

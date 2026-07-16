@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Models;
@@ -5,13 +6,22 @@ using MinePortal.Services;
 
 namespace MinePortal.ViewModels;
 
-public sealed partial class AccountsViewModel(IAuthenticationService authenticationService) : PageViewModelBase("Accounts"), IInitializableViewModel
+public sealed partial class AccountsViewModel : PageViewModelBase, IInitializableViewModel
 {
+    private readonly IAuthenticationService _authenticationService;
+
     [ObservableProperty]
     private Account? _currentAccount;
 
     [ObservableProperty]
     private string _statusMessage = "Connect a Microsoft account to launch Minecraft.";
+
+    public AccountsViewModel(IAuthenticationService authenticationService)
+        : base("Accounts")
+    {
+        _authenticationService = authenticationService;
+        _authenticationService.AuthenticationStatusChanged += (_, message) => SetStatusMessage(message);
+    }
 
     public string Username => CurrentAccount?.Username ?? "No account connected";
 
@@ -20,20 +30,28 @@ public sealed partial class AccountsViewModel(IAuthenticationService authenticat
     [RelayCommand]
     private async Task InitializeAsync()
     {
-        CurrentAccount = await authenticationService.GetCurrentAccountAsync();
+        CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
     }
 
     [RelayCommand]
     private async Task LoginAsync()
     {
-        CurrentAccount = await authenticationService.LoginWithMicrosoftAsync();
-        StatusMessage = $"Signed in as {CurrentAccount.Username}.";
+        try
+        {
+            StatusMessage = "Starting Microsoft login...";
+            CurrentAccount = await _authenticationService.LoginWithMicrosoftAsync();
+            StatusMessage = $"Signed in as {CurrentAccount.Username}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Microsoft login failed: {exception.Message}";
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasAccount))]
     private async Task LogoutAsync()
     {
-        await authenticationService.LogoutAsync();
+        await _authenticationService.LogoutAsync();
         CurrentAccount = null;
         StatusMessage = "Signed out.";
     }
@@ -41,8 +59,16 @@ public sealed partial class AccountsViewModel(IAuthenticationService authenticat
     [RelayCommand(CanExecute = nameof(HasAccount))]
     private async Task SwitchAccountAsync()
     {
-        CurrentAccount = await authenticationService.LoginWithMicrosoftAsync();
-        StatusMessage = $"Switched to {CurrentAccount.Username}.";
+        try
+        {
+            StatusMessage = "Starting Microsoft login...";
+            CurrentAccount = await _authenticationService.LoginWithMicrosoftAsync();
+            StatusMessage = $"Switched to {CurrentAccount.Username}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Account switch failed: {exception.Message}";
+        }
     }
 
     private bool HasAccount()
@@ -56,5 +82,16 @@ public sealed partial class AccountsViewModel(IAuthenticationService authenticat
         OnPropertyChanged(nameof(Email));
         LogoutCommand.NotifyCanExecuteChanged();
         SwitchAccountCommand.NotifyCanExecuteChanged();
+    }
+
+    private void SetStatusMessage(string message)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            StatusMessage = message;
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => StatusMessage = message);
     }
 }
