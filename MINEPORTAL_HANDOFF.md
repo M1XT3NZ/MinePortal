@@ -52,14 +52,15 @@ Last relevant commits:
 - `961f22d Add CurseForge modpack install pipeline`
 - `56da826 Fix CurseForge modloader installation`
 - `24fd15d Harden CurseForge loader launch handling`
+- `b636c58 Refresh MinePortal handoff`
 
 Last validation:
 
 ```bash
-dotnet build MinePortal.sln -warnaserror
+dotnet test MinePortal.sln -warnaserror
 ```
 
-Result: build succeeded with 0 warnings/errors.
+Result: build and tests succeeded with 0 warnings/errors. Current test count: 4.
 
 ## Implemented features
 
@@ -92,6 +93,7 @@ Implemented in [CmlibMinecraftLauncherService.cs](MinePortal/Services/CmlibMinec
 - use offline fallback session when no valid account is available
 - capture Minecraft stdout/stderr to per-instance launch logs:
   - `logs/mineportal-launch-YYYYMMDD-HHMMSS-<instance>.log`
+- launch log discovery/copy/open support through `ILaunchLogService`
 
 ### Instance management
 
@@ -111,6 +113,8 @@ Implemented:
   - slug
   - manifest name
   - required file count
+- Instances page can check CurseForge updates, repair CurseForge instances, open latest launch logs, and copy likely launch errors.
+- Play page can open latest launch logs and copy likely launch errors for the selected instance.
 
 Key files:
 
@@ -118,6 +122,19 @@ Key files:
 - [MinecraftInstanceConfiguration.cs](MinePortal/Models/MinecraftInstanceConfiguration.cs)
 - [InstancesViewModel.cs](MinePortal/ViewModels/InstancesViewModel.cs)
 - [InstancesView.axaml](MinePortal/Views/InstancesView.axaml)
+
+### Diagnostics and tests
+
+Implemented:
+
+- `ILaunchLogService` discovers latest MinePortal launch logs.
+- UI commands can open logs and copy likely error sections.
+- `MinePortal.Tests` xUnit project targets `net9.0`.
+- Tests currently cover:
+  - latest launch log discovery
+  - likely-error extraction
+  - old instance JSON compatibility after adding CurseForge metadata fields
+  - CurseForge metadata serialization round trip
 
 ### Downloads/progress
 
@@ -194,6 +211,11 @@ Implemented in [CurseForgeService.cs](MinePortal/Services/CurseForgeService.cs):
 - bounded parallel mod downloads, currently 8
 - fallback CDN URL construction when API download URL is forbidden/missing
 - installed CurseForge instance creation
+- update detection for installed CurseForge instances using persisted project/file metadata
+- repair action for installed CurseForge instances:
+  - restores or creates `mineportal-curseforge-manifest.json`
+  - re-extracts overrides when the snapshot must be restored from the modpack archive
+  - re-downloads required manifest files
 
 Loader handling:
 
@@ -226,58 +248,7 @@ Configuration:
 
 ## Highest-priority next steps
 
-### 1. Surface launch logs in the UI
-
-The launcher now writes logs. The UI should expose them.
-
-Recommended UX:
-
-- selected instance shows latest MinePortal launch log path
-- “Open latest log”
-- “Copy latest log”
-- “Copy last 100 lines”
-- “Copy likely error”
-
-Useful implementation points:
-
-- Add service/helper to find latest `logs/mineportal-launch-*.log` for an instance.
-- Add commands to Play page or Instances page.
-- Parse last non-empty lines and common fatal markers.
-
-### 2. Add CurseForge update checks
-
-Use persisted instance metadata:
-
-- `CurseForgeProjectId`
-- `CurseForgeFileId`
-- `MinecraftVersion`
-- `ModLoaderVersion`
-
-Implementation outline:
-
-- call CurseForge files endpoint for the project
-- filter compatible Minecraft/modloader versions
-- compare latest compatible file ID to current `CurseForgeFileId`
-- set/display `HasUpdate`
-
-Do not update files automatically yet; first add detection and UI.
-
-### 3. Add CurseForge repair action
-
-For an installed CurseForge instance:
-
-- verify `mods/` contains required manifest files
-- re-download missing required files
-- verify loader generated artifacts
-- rerun Forge/NeoForge installer repair if incomplete
-- report repair progress through download queue
-
-This likely needs persisting either:
-
-- the original manifest file list, or
-- a small MinePortal manifest snapshot beside the instance.
-
-### 4. Real end-to-end launch matrix
+### 1. Real end-to-end launch matrix
 
 Test actual launch from UI for:
 
@@ -288,16 +259,36 @@ Test actual launch from UI for:
 
 Record failures in launch logs and adjust loader detection/repair based on concrete logs.
 
-### 5. Add tests
+### 2. Expand tests
 
-Start with service-level tests:
+Add service-level tests for:
 
-- old instance JSON deserializes with new CurseForge fields
 - CurseForge modloader DTO mapping
 - Forge completeness detection
 - NeoForge completeness detection
 - launch log path generation/sanitization
-- update-check logic after implemented
+- update-check filtering logic
+- repair manifest snapshot read/write behavior
+
+### 3. Add CurseForge update installation
+
+Update detection exists, but applying an update does not.
+
+Suggested flow:
+
+- download latest compatible modpack archive
+- snapshot current instance before mutating
+- apply overrides and required file changes
+- update persisted `CurseForgeFileId`
+- clear `HasUpdate`
+
+### 4. Improve CurseForge repair
+
+Current repair re-downloads required files and restores manifest snapshots. Loader artifacts are still checked/repaired during launch preparation.
+
+Potential improvement:
+
+- expose a dedicated loader-prepare/repair service that avoids a `CurseForgeService` ↔ `ILauncherService` dependency cycle.
 
 ## Medium-priority backlog
 

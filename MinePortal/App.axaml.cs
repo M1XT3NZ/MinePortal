@@ -56,6 +56,7 @@ public partial class App : Application
         services.AddSingleton<DownloadService>();
         services.AddSingleton<IDownloadService>(provider => provider.GetRequiredService<DownloadService>());
         services.AddSingleton<ILauncherDownloadReporter>(provider => provider.GetRequiredService<DownloadService>());
+        services.AddSingleton<ILaunchLogService, LaunchLogService>();
         services.AddSingleton<IInstanceService, InstanceService>();
         services.AddSingleton<ISettingsService, SettingsService>();
 

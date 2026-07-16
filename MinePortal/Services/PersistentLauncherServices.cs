@@ -164,6 +164,35 @@ public sealed class InstanceService(
         }
     }
 
+    public async Task<MinecraftInstance> SetInstanceUpdateStateAsync(
+        string instanceId,
+        bool hasUpdate,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var index = store.Instances.FindIndex(instance => instance.Id == instanceId);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Instance '{instanceId}' was not found.");
+            }
+
+            var updated = store.Instances[index] with
+            {
+                HasUpdate = hasUpdate
+            };
+            store.Instances[index] = updated;
+            await SaveStoreAsync(store, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);

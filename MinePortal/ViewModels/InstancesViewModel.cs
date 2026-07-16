@@ -9,7 +9,9 @@ namespace MinePortal.ViewModels;
 public sealed partial class InstancesViewModel(
     IInstanceService instanceService,
     IMinecraftService minecraftService,
-    ISettingsService settingsService) : PageViewModelBase("Instances"), IInitializableViewModel
+    ISettingsService settingsService,
+    ICurseForgeService curseForgeService,
+    ILaunchLogService launchLogService) : PageViewModelBase("Instances"), IInitializableViewModel
 {
     [ObservableProperty]
     private MinecraftInstance? _selectedInstance;
@@ -52,6 +54,9 @@ public sealed partial class InstancesViewModel(
 
     [ObservableProperty]
     private int _screenHeight = 720;
+
+    [ObservableProperty]
+    private string _latestLaunchLogPath = "No launch log yet.";
 
     private string? _editingInstanceId;
 
@@ -151,6 +156,130 @@ public sealed partial class InstancesViewModel(
     private void ImportExport()
     {
         StatusMessage = "Import/export flow is ready for a file picker implementation.";
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedCurseForgeInstance))]
+    private async Task CheckUpdatesAsync()
+    {
+        if (SelectedInstance is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            StatusMessage = $"Checking updates for {SelectedInstance.Name}...";
+            var updated = await curseForgeService.CheckForUpdatesAsync(SelectedInstance);
+            StatusMessage = updated.HasUpdate
+                ? $"{updated.Name} has an available CurseForge update."
+                : $"{updated.Name} is up to date.";
+            await RefreshAsync(updated.Id);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Update check failed: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedCurseForgeInstance))]
+    private async Task RepairAsync()
+    {
+        if (SelectedInstance is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            StatusMessage = $"Repairing {SelectedInstance.Name}. Progress is available on Downloads.";
+            await curseForgeService.RepairInstanceAsync(SelectedInstance);
+            StatusMessage = $"{SelectedInstance.Name} repair completed. Loader artifacts are checked again on next launch.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Repair failed: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedInstance))]
+    private async Task OpenLatestLogAsync()
+    {
+        if (SelectedInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await launchLogService.OpenLatestLogAsync(SelectedInstance);
+            StatusMessage = $"Opened latest launch log for {SelectedInstance.Name}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open launch log: {exception.Message}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedInstance))]
+    private async Task CopyLatestLogTailAsync()
+    {
+        if (SelectedInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await launchLogService.ReadLastLinesAsync(SelectedInstance, 100);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                StatusMessage = $"No launch log exists for {SelectedInstance.Name}.";
+                return;
+            }
+
+            await launchLogService.CopyTextAsync(text);
+            StatusMessage = "Copied last 100 launch log lines.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not copy launch log: {exception.Message}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedInstance))]
+    private async Task CopyLikelyErrorAsync()
+    {
+        if (SelectedInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await launchLogService.ReadLikelyErrorAsync(SelectedInstance, 80);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                StatusMessage = $"No launch log exists for {SelectedInstance.Name}.";
+                return;
+            }
+
+            await launchLogService.CopyTextAsync(text);
+            StatusMessage = "Copied likely launch error.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not copy launch error: {exception.Message}";
+        }
     }
 
     [RelayCommand]
@@ -255,6 +384,11 @@ public sealed partial class InstancesViewModel(
         return SelectedInstance is not null;
     }
 
+    private bool HasSelectedCurseForgeInstance()
+    {
+        return SelectedInstance is { Type: InstanceType.CurseForge } && !IsBusy;
+    }
+
     private bool CanSave()
     {
         return !IsBusy
@@ -267,6 +401,12 @@ public sealed partial class InstancesViewModel(
         EditCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();
+        CheckUpdatesCommand.NotifyCanExecuteChanged();
+        RepairCommand.NotifyCanExecuteChanged();
+        OpenLatestLogCommand.NotifyCanExecuteChanged();
+        CopyLatestLogTailCommand.NotifyCanExecuteChanged();
+        CopyLikelyErrorCommand.NotifyCanExecuteChanged();
+        _ = RefreshLatestLaunchLogAsync(value);
     }
 
     partial void OnInstanceNameChanged(string value)
@@ -282,5 +422,19 @@ public sealed partial class InstancesViewModel(
     partial void OnIsBusyChanged(bool value)
     {
         SaveCommand.NotifyCanExecuteChanged();
+        CheckUpdatesCommand.NotifyCanExecuteChanged();
+        RepairCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task RefreshLatestLaunchLogAsync(MinecraftInstance? instance)
+    {
+        if (instance is null)
+        {
+            LatestLaunchLogPath = "No launch log yet.";
+            return;
+        }
+
+        var log = await launchLogService.GetLatestLogAsync(instance);
+        LatestLaunchLogPath = log?.Path ?? "No launch log yet.";
     }
 }

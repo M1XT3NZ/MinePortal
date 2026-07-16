@@ -9,7 +9,8 @@ namespace MinePortal.ViewModels;
 public sealed partial class PlayViewModel(
     IInstanceService instanceService,
     ILauncherService launcherService,
-    ISettingsService settingsService) : PageViewModelBase("Play"), IInitializableViewModel
+    ISettingsService settingsService,
+    ILaunchLogService launchLogService) : PageViewModelBase("Play"), IInitializableViewModel
 {
     [ObservableProperty]
     private MinecraftInstance? _selectedInstance;
@@ -19,6 +20,9 @@ public sealed partial class PlayViewModel(
 
     [ObservableProperty]
     private string _gameStatus = "Select an instance to play.";
+
+    [ObservableProperty]
+    private string _latestLaunchLogPath = "No launch log yet.";
 
     public ObservableCollection<MinecraftInstance> Instances { get; } = [];
 
@@ -47,10 +51,57 @@ public sealed partial class PlayViewModel(
             GameStatus = $"Preparing {SelectedInstance.Name}...";
             await launcherService.LaunchAsync(SelectedInstance, await settingsService.LoadAsync());
             GameStatus = $"{SelectedInstance.Name} process started.";
+            await RefreshLatestLaunchLogAsync(SelectedInstance);
         }
         catch (Exception exception)
         {
             GameStatus = $"Launch failed: {exception.Message}";
+            await RefreshLatestLaunchLogAsync(SelectedInstance);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanLaunch))]
+    private async Task OpenLatestLogAsync()
+    {
+        if (SelectedInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await launchLogService.OpenLatestLogAsync(SelectedInstance);
+            GameStatus = $"Opened latest launch log for {SelectedInstance.Name}.";
+        }
+        catch (Exception exception)
+        {
+            GameStatus = $"Could not open launch log: {exception.Message}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanLaunch))]
+    private async Task CopyLikelyErrorAsync()
+    {
+        if (SelectedInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await launchLogService.ReadLikelyErrorAsync(SelectedInstance, 80);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                GameStatus = $"No launch log exists for {SelectedInstance.Name}.";
+                return;
+            }
+
+            await launchLogService.CopyTextAsync(text);
+            GameStatus = "Copied likely launch error.";
+        }
+        catch (Exception exception)
+        {
+            GameStatus = $"Could not copy launch error: {exception.Message}";
         }
     }
 
@@ -63,5 +114,20 @@ public sealed partial class PlayViewModel(
     {
         GameStatus = value is null ? "Select an instance to play." : $"{value.Name} selected.";
         LaunchCommand.NotifyCanExecuteChanged();
+        OpenLatestLogCommand.NotifyCanExecuteChanged();
+        CopyLikelyErrorCommand.NotifyCanExecuteChanged();
+        _ = RefreshLatestLaunchLogAsync(value);
+    }
+
+    private async Task RefreshLatestLaunchLogAsync(MinecraftInstance? instance)
+    {
+        if (instance is null)
+        {
+            LatestLaunchLogPath = "No launch log yet.";
+            return;
+        }
+
+        var log = await launchLogService.GetLatestLogAsync(instance);
+        LatestLaunchLogPath = log?.Path ?? "No launch log yet.";
     }
 }

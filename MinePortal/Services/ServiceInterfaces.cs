@@ -17,6 +17,10 @@ public interface ICurseForgeService
 
     Task<MinecraftInstance> InstallModpackAsync(Modpack modpack, CancellationToken cancellationToken = default);
 
+    Task<MinecraftInstance> CheckForUpdatesAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> RepairInstanceAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<MinecraftModLoaderIndex>> GetMinecraftModLoadersAsync(
         string minecraftVersion,
         bool includeAll,
@@ -64,6 +68,19 @@ public interface IDownloadService
     Task<IReadOnlyList<DownloadTask>> GetQueueAsync(CancellationToken cancellationToken = default);
 }
 
+public interface ILaunchLogService
+{
+    Task<LaunchLogInfo?> GetLatestLogAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+
+    Task<string> ReadLastLinesAsync(MinecraftInstance instance, int lineCount, CancellationToken cancellationToken = default);
+
+    Task<string> ReadLikelyErrorAsync(MinecraftInstance instance, int fallbackLineCount, CancellationToken cancellationToken = default);
+
+    Task OpenLatestLogAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+
+    Task CopyTextAsync(string text, CancellationToken cancellationToken = default);
+}
+
 public interface ILauncherDownloadReporter
 {
     string StartOperation(string name, string logMessage);
@@ -98,6 +115,8 @@ public interface IInstanceService
         CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> UpdateInstanceAsync(string instanceId, MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> SetInstanceUpdateStateAsync(string instanceId, bool hasUpdate, CancellationToken cancellationToken = default);
 
     Task DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken = default);
 
