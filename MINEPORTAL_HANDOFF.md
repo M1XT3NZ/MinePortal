@@ -392,8 +392,12 @@ Implemented:
 - Modpack install downloads the selected modpack archive, reads `manifest.json`, extracts `overrides/`, downloads required manifest files into `mods/`, and creates a CurseForge instance.
 - Required manifest files are downloaded concurrently with a bounded limit of 8 parallel mod downloads.
 - If the API download-url endpoint returns `403 Forbidden` or no URL, MinePortal falls back to CurseForge file metadata and constructs an `edge.forgecdn.net` URL from the file id and filename instead of scraping the Cloudflare-protected website.
-- Modpack launch resolves the CurseForge manifest loader id through CurseForge's Minecraft modloader API and writes the returned `versionJson` as the launcher profile instead of launching plain Vanilla.
-- Fabric/Quilt public metadata APIs and Forge/NeoForge official installer jars remain fallback paths when CurseForge modloader metadata is unavailable or incomplete.
+- Modpack launch resolves the CurseForge manifest loader id through CurseForge's Minecraft modloader API.
+- Fabric/Quilt use the returned `versionJson` profile.
+- Forge/NeoForge respect CurseForge `installMethod` and run the official installer only when generated loader artifacts are missing or incomplete.
+- MinePortal creates the minimal `launcher_profiles.json` required by Forge/NeoForge installers for per-instance Minecraft directories.
+- Minecraft stdout/stderr is captured to per-instance `logs/mineportal-launch-*.log` files.
+- CurseForge project id, file id, slug, manifest name, and required file count are persisted on installed instances.
 - MinePortal does not depend on loader-specific CmlLib installer packages.
 - Download/install progress is reported to the Downloads page.
 - CurseForge API key is app/developer configuration, not a user setting.
@@ -404,10 +408,8 @@ Setup requirement:
 
 Still needed:
 
-- Test with a real CurseForge API key.
-- Harden direct Forge/NeoForge installer handling against older loader versions and installer argument changes.
 - Test metadata/CDN fallback against more modpack files that disable third-party API downloads.
-- Persist CurseForge project/file metadata on instances for update checks.
+- Add update checks using persisted CurseForge project/file metadata.
 
 Service:
 
@@ -594,6 +596,6 @@ Launch Minecraft
 
 After that:
 
-1. Test CurseForge search/install with a real API key.
-2. Harden direct modloader launch/install support across more CurseForge packs.
-3. Add persisted logs/diagnostics for launch failures.
+1. Test metadata/CDN fallback against more modpack files that disable third-party API downloads.
+2. Add update checks using persisted CurseForge project/file metadata.
+3. Surface latest launch log/error lines in the UI.

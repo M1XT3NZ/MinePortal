@@ -81,6 +81,11 @@ public sealed class InstanceService(
         string minecraftVersion,
         string? modLoaderVersion,
         string gameDirectory,
+        int curseForgeProjectId,
+        int curseForgeFileId,
+        string curseForgeSlug,
+        string curseForgeManifestName,
+        int curseForgeRequiredFileCount,
         CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -104,7 +109,12 @@ public sealed class InstanceService(
                 MinimumRamMb = 4096,
                 MaximumRamMb = 8192,
                 ScreenWidth = 1280,
-                ScreenHeight = 720
+                ScreenHeight = 720,
+                CurseForgeProjectId = Math.Max(0, curseForgeProjectId),
+                CurseForgeFileId = Math.Max(0, curseForgeFileId),
+                CurseForgeSlug = curseForgeSlug.Trim(),
+                CurseForgeManifestName = curseForgeManifestName.Trim(),
+                CurseForgeRequiredFileCount = Math.Max(0, curseForgeRequiredFileCount)
             };
 
             store.Instances.Insert(0, instance);

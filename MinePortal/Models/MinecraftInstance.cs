@@ -35,4 +35,14 @@ public sealed record MinecraftInstance(
     public int ScreenWidth { get; init; } = 1280;
 
     public int ScreenHeight { get; init; } = 720;
+
+    public int CurseForgeProjectId { get; init; }
+
+    public int CurseForgeFileId { get; init; }
+
+    public string CurseForgeSlug { get; init; } = string.Empty;
+
+    public string CurseForgeManifestName { get; init; } = string.Empty;
+
+    public int CurseForgeRequiredFileCount { get; init; }
 }

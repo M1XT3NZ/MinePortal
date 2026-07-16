@@ -90,6 +90,11 @@ public interface IInstanceService
         string minecraftVersion,
         string? modLoaderVersion,
         string gameDirectory,
+        int curseForgeProjectId,
+        int curseForgeFileId,
+        string curseForgeSlug,
+        string curseForgeManifestName,
+        int curseForgeRequiredFileCount,
         CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> UpdateInstanceAsync(string instanceId, MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default);

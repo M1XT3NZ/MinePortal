@@ -118,6 +118,11 @@ public sealed class CurseForgeService(
                 minecraftVersion,
                 modLoaderVersion,
                 installRoot,
+                modpack.CurseForgeProjectId,
+                fileId,
+                modpack.Slug,
+                manifest.Name,
+                requiredFiles.Count,
                 cancellationToken);
 
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} installed.");

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
@@ -185,8 +186,12 @@ public sealed class CmlibMinecraftLauncherService(
                 CreateFileProgress(operationId),
                 CreateByteProgress(operationId),
                 cancellationToken);
-            process.Start();
-            downloadReporter.CompleteOperation(operationId, $"{instance.Name} process started.");
+            var launchLogPath = StartProcessWithLogging(
+                process,
+                instance,
+                launcher.MinecraftPath.BasePath,
+                operationId);
+            downloadReporter.CompleteOperation(operationId, $"{instance.Name} process started. Log: {launchLogPath}");
         }
         catch (Exception exception)
         {
@@ -426,7 +431,7 @@ public sealed class CmlibMinecraftLauncherService(
             "Install modloader",
             0,
             0,
-            $"CurseForge marked {modLoader.Name} as installer-backed; running installer for generated loader files.");
+            $"CurseForge marked {modLoader.Name} as installer-backed; checking generated loader files.");
 
         return loaderKind switch
         {
@@ -436,16 +441,14 @@ public sealed class CmlibMinecraftLauncherService(
                 NormalizeLoaderVersion(modLoader.Name, "forge"),
                 javaPath,
                 operationId,
-                cancellationToken,
-                forceInstaller: true),
+                cancellationToken),
             ModLoaderKind.NeoForge => await InstallNeoForgeLoaderAsync(
                 launcher,
                 minecraftVersion,
                 NormalizeLoaderVersion(modLoader.Name, "neoforge"),
                 javaPath,
                 operationId,
-                cancellationToken,
-                forceInstaller: true),
+                cancellationToken),
             _ => throw new NotSupportedException(
                 $"CurseForge modloader {modLoader.Name} uses installer method {modLoader.InstallMethod}, but MinePortal does not know how to install loader type {modLoader.Type}.")
         };
@@ -457,8 +460,7 @@ public sealed class CmlibMinecraftLauncherService(
         string forgeVersion,
         string? javaPath,
         string operationId,
-        CancellationToken cancellationToken,
-        bool forceInstaller = false)
+        CancellationToken cancellationToken)
     {
         downloadReporter.ReportTaskProgress(
             operationId,
@@ -468,9 +470,9 @@ public sealed class CmlibMinecraftLauncherService(
             $"Installing Forge {forgeVersion} for Minecraft {minecraftVersion}.");
 
         var versionId = $"{minecraftVersion}-forge-{forgeVersion}";
-        if (!forceInstaller && IsVersionInstalled(launcher.MinecraftPath, versionId))
+        if (IsForgeInstallComplete(launcher.MinecraftPath, minecraftVersion, forgeVersion, out var installedVersionId))
         {
-            return versionId;
+            return installedVersionId;
         }
 
         await launcher.InstallAsync(
@@ -498,8 +500,7 @@ public sealed class CmlibMinecraftLauncherService(
         string neoForgeVersion,
         string? javaPath,
         string operationId,
-        CancellationToken cancellationToken,
-        bool forceInstaller = false)
+        CancellationToken cancellationToken)
     {
         downloadReporter.ReportTaskProgress(
             operationId,
@@ -509,7 +510,7 @@ public sealed class CmlibMinecraftLauncherService(
             $"Installing NeoForge {neoForgeVersion} for Minecraft {minecraftVersion}.");
 
         var versionId = $"neoforge-{neoForgeVersion}";
-        if (!forceInstaller && IsVersionInstalled(launcher.MinecraftPath, versionId))
+        if (IsNeoForgeInstallComplete(launcher.MinecraftPath, neoForgeVersion))
         {
             return versionId;
         }
@@ -782,6 +783,118 @@ public sealed class CmlibMinecraftLauncherService(
             .LastOrDefault();
     }
 
+    private string StartProcessWithLogging(
+        Process process,
+        MinecraftInstance instance,
+        string minecraftDirectory,
+        string operationId)
+    {
+        var logPath = CreateLaunchLogPath(instance, minecraftDirectory);
+        var writer = new StreamWriter(logPath, append: false, Encoding.UTF8)
+        {
+            AutoFlush = true
+        };
+        var writerGate = new object();
+        var writerClosed = false;
+
+        void WriteLaunchLogLine(string line)
+        {
+            lock (writerGate)
+            {
+                if (!writerClosed)
+                {
+                    writer.WriteLine(line);
+                }
+            }
+        }
+
+        WriteLaunchLogLine($"MinePortal launch log for {instance.Name}");
+        WriteLaunchLogLine($"Instance: {instance.Id}");
+        WriteLaunchLogLine($"Started: {DateTimeOffset.Now:O}");
+        WriteLaunchLogLine(string.Empty);
+
+        process.StartInfo.UseShellExecute = false;
+        process.StartInfo.RedirectStandardOutput = true;
+        process.StartInfo.RedirectStandardError = true;
+        process.StartInfo.CreateNoWindow = true;
+        process.EnableRaisingEvents = true;
+        process.OutputDataReceived += (_, args) =>
+        {
+            if (args.Data is not null)
+            {
+                WriteLaunchLogLine(args.Data);
+            }
+        };
+        process.ErrorDataReceived += (_, args) =>
+        {
+            if (args.Data is not null)
+            {
+                WriteLaunchLogLine(args.Data);
+            }
+        };
+        process.Exited += (_, _) =>
+        {
+            lock (writerGate)
+            {
+                if (writerClosed)
+                {
+                    return;
+                }
+
+                writer.WriteLine();
+                writer.WriteLine($"Exited: {DateTimeOffset.Now:O}");
+                writer.WriteLine($"Exit code: {process.ExitCode}");
+                writerClosed = true;
+                writer.Dispose();
+            }
+
+            process.Dispose();
+        };
+
+        if (!process.Start())
+        {
+            lock (writerGate)
+            {
+                writerClosed = true;
+                writer.Dispose();
+            }
+
+            throw new InvalidOperationException("Minecraft process could not be started.");
+        }
+
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Launch log",
+            0,
+            0,
+            $"Writing launch log to {logPath}.");
+
+        return logPath;
+    }
+
+    private static string CreateLaunchLogPath(MinecraftInstance instance, string minecraftDirectory)
+    {
+        var logsDirectory = Path.Combine(minecraftDirectory, "logs");
+        Directory.CreateDirectory(logsDirectory);
+
+        var safeName = SanitizeFileName(instance.Name);
+        var timestamp = DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss");
+        return Path.Combine(logsDirectory, $"mineportal-launch-{timestamp}-{safeName}.log");
+    }
+
+    private static string SanitizeFileName(string fileName)
+    {
+        var invalid = Path.GetInvalidFileNameChars().ToHashSet();
+        var sanitized = new string(fileName
+            .Select(character => invalid.Contains(character) ? '-' : character)
+            .ToArray()).Trim('-', ' ');
+
+        return string.IsNullOrWhiteSpace(sanitized) ? "instance" : sanitized;
+    }
+
     private static void EnsureLauncherProfilesFile(string minecraftDirectory)
     {
         var launcherProfilesPath = Path.Combine(minecraftDirectory, "launcher_profiles.json");
@@ -799,6 +912,59 @@ public sealed class CmlibMinecraftLauncherService(
               "version": 3
             }
             """);
+    }
+
+    private static bool IsNeoForgeInstallComplete(MinecraftPath path, string neoForgeVersion)
+    {
+        var versionId = $"neoforge-{neoForgeVersion}";
+        return IsVersionInstalled(path, versionId)
+               && File.Exists(Path.Combine(
+                   path.Library,
+                   "net",
+                   "neoforged",
+                   "neoforge",
+                   neoForgeVersion,
+                   $"neoforge-{neoForgeVersion}-client.jar"))
+               && File.Exists(Path.Combine(
+                   path.Library,
+                   "net",
+                   "neoforged",
+                   "neoforge",
+                   neoForgeVersion,
+                   $"neoforge-{neoForgeVersion}-universal.jar"));
+    }
+
+    private static bool IsForgeInstallComplete(
+        MinecraftPath path,
+        string minecraftVersion,
+        string forgeVersion,
+        out string installedVersionId)
+    {
+        var modernVersionId = $"{minecraftVersion}-forge-{forgeVersion}";
+        var legacyVersionId = $"forge-{forgeVersion}";
+        var forgeLibraryDirectory = Path.Combine(
+            path.Library,
+            "net",
+            "minecraftforge",
+            "forge",
+            $"{minecraftVersion}-{forgeVersion}");
+        var hasForgeLibraries = Directory.Exists(forgeLibraryDirectory)
+                                && Directory.EnumerateFiles(forgeLibraryDirectory, "*.jar").Any();
+
+        if (IsVersionInstalled(path, modernVersionId) && hasForgeLibraries)
+        {
+            installedVersionId = modernVersionId;
+            return true;
+        }
+
+        if (IsVersionInstalled(path, legacyVersionId) && hasForgeLibraries)
+        {
+            installedVersionId = legacyVersionId;
+            return true;
+        }
+
+        installedVersionId = modernVersionId;
+        return false;
     }
 
     private static ModLoaderKind ParseLoaderKind(string modLoaderVersion)
