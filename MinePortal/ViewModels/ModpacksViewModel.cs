@@ -6,7 +6,9 @@ using MinePortal.Services;
 
 namespace MinePortal.ViewModels;
 
-public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeService) : PageViewModelBase("Discover"), IInitializableViewModel
+public sealed partial class ModpacksViewModel(
+    ICurseForgeService curseForgeService,
+    IRemoteImageService remoteImageService) : PageViewModelBase("Discover"), IInitializableViewModel
 {
     private CancellationTokenSource? _installCancellationSource;
 
@@ -17,7 +19,7 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
     private string _selectedCategory = "All";
 
     [ObservableProperty]
-    private Modpack? _selectedModpack;
+    private ModpackCardViewModel? _selectedModpack;
 
     [ObservableProperty]
     private string _statusMessage = "Browse CurseForge modpacks.";
@@ -25,9 +27,30 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
     [ObservableProperty]
     private bool _isBusy;
 
+    [ObservableProperty]
+    private bool _isSearching;
+
+    [ObservableProperty]
+    private bool _hasError;
+
+    [ObservableProperty]
+    private string _errorMessage = string.Empty;
+
     public ObservableCollection<string> Categories { get; } = ["All", "Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
 
-    public ObservableCollection<Modpack> Modpacks { get; } = [];
+    public ObservableCollection<ModpackCardViewModel> Modpacks { get; } = [];
+
+    public bool HasResults => Modpacks.Count > 0;
+
+    public bool ShowLoadingResults => IsSearching && !HasResults;
+
+    public bool ShowEmptyResults => !IsSearching && !HasResults && !HasError;
+
+    public bool HasSelectedModpack => SelectedModpack is not null;
+
+    public string ResultCountLabel => Modpacks.Count == 1
+        ? "1 modpack"
+        : $"{Modpacks.Count} modpacks";
 
     [RelayCommand]
     private async Task InitializeAsync()
@@ -35,34 +58,47 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
         await SearchAsync();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSearch))]
     private async Task SearchAsync()
     {
+        HasError = false;
+        ErrorMessage = string.Empty;
+        IsSearching = true;
         IsBusy = true;
         StatusMessage = "Searching CurseForge...";
 
         try
         {
             Modpacks.Clear();
+            NotifyResultState();
             foreach (var modpack in await curseForgeService.SearchModpacksAsync(SearchQuery, SelectedCategory))
             {
-                Modpacks.Add(modpack);
+                var card = new ModpackCardViewModel(modpack, remoteImageService);
+                Modpacks.Add(card);
+                _ = card.LoadArtworkAsync();
             }
 
             SelectedModpack = Modpacks.FirstOrDefault();
-            StatusMessage = $"{Modpacks.Count} modpack(s) found.";
+            StatusMessage = HasResults
+                ? $"{ResultCountLabel} found."
+                : "No CurseForge modpacks matched this search.";
+            NotifyResultState();
         }
         catch (Exception exception)
         {
-            StatusMessage = $"CurseForge search failed: {exception.Message}";
+            ErrorMessage = $"CurseForge search failed: {exception.Message}";
+            HasError = true;
+            StatusMessage = "Search failed.";
+            NotifyResultState();
         }
         finally
         {
+            IsSearching = false;
             IsBusy = false;
         }
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelectedModpack))]
+    [RelayCommand(CanExecute = nameof(CanInstallSelectedModpack))]
     private async Task InstallAsync()
     {
         if (SelectedModpack is null)
@@ -77,11 +113,13 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
         IsBusy = true;
         OnPropertyChanged(nameof(CanCancelInstall));
         CancelInstallCommand.NotifyCanExecuteChanged();
+        HasError = false;
+        ErrorMessage = string.Empty;
         StatusMessage = $"Installing {SelectedModpack.Name}. Progress is available on Downloads.";
 
         try
         {
-            var instance = await curseForgeService.InstallModpackAsync(SelectedModpack, cancellationSource.Token);
+            var instance = await curseForgeService.InstallModpackAsync(SelectedModpack.Modpack, cancellationSource.Token);
             StatusMessage = $"{instance.Name} installed.";
         }
         catch (OperationCanceledException)
@@ -90,7 +128,9 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
         }
         catch (Exception exception)
         {
-            StatusMessage = $"Install failed: {exception.Message}";
+            ErrorMessage = $"Install failed: {exception.Message}";
+            HasError = true;
+            StatusMessage = "Installation failed.";
         }
         finally
         {
@@ -123,14 +163,28 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
         CancelInstallCommand.NotifyCanExecuteChanged();
     }
 
-    private bool HasSelectedModpack()
+    private bool CanInstallSelectedModpack()
     {
         return SelectedModpack is not null && !IsBusy;
     }
 
-    partial void OnSelectedModpackChanged(Modpack? value)
+    private bool CanSearch()
+    {
+        return !IsBusy;
+    }
+
+    [RelayCommand]
+    private void DismissError()
+    {
+        HasError = false;
+        ErrorMessage = string.Empty;
+        NotifyResultState();
+    }
+
+    partial void OnSelectedModpackChanged(ModpackCardViewModel? value)
     {
         InstallCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasSelectedModpack));
     }
 
     partial void OnIsBusyChanged(bool value)
@@ -139,5 +193,24 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
         InstallCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanCancelInstall));
         CancelInstallCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsSearchingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowLoadingResults));
+        OnPropertyChanged(nameof(ShowEmptyResults));
+    }
+
+    partial void OnHasErrorChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowEmptyResults));
+    }
+
+    private void NotifyResultState()
+    {
+        OnPropertyChanged(nameof(HasResults));
+        OnPropertyChanged(nameof(ShowLoadingResults));
+        OnPropertyChanged(nameof(ShowEmptyResults));
+        OnPropertyChanged(nameof(ResultCountLabel));
     }
 }

@@ -50,6 +50,7 @@ dotnet test MinePortal.sln -warnaserror
 - Per-instance game directory, memory, Java path, JVM arguments, and window size.
 - Native folder selection for instance and global Minecraft directories.
 - Native executable selection for per-instance and global Java paths.
+- Discover page with CurseForge artwork, image-led results, selected-pack details, and loading/empty/error states.
 - JSON persistence for launcher settings and instances.
 - Nonfunctional Import/Export controls are intentionally hidden until the feature is implemented.
 
