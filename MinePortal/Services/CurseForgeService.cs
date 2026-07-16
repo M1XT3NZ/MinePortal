@@ -1,0 +1,618 @@
+using System.IO.Compression;
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using MinePortal.Helpers;
+using MinePortal.Models;
+
+namespace MinePortal.Services;
+
+public sealed class CurseForgeService(
+    HttpClient httpClient,
+    IAppDataPaths appDataPaths,
+    IInstanceService instanceService,
+    ILauncherDownloadReporter downloadReporter) : ICurseForgeService
+{
+    private const string BaseUrl = "https://api.curseforge.com";
+    private const int MinecraftGameId = 432;
+    private const int MinecraftModpacksClassId = 4471;
+    private const int MaxParallelModDownloads = 8;
+    private const string DeveloperApiKeyEnvironmentVariable = "MINEPORTAL_CURSEFORGE_API_KEY";
+
+    // App/developer configuration. CurseForge API keys must not be exposed in
+    // user-facing settings. For local development, set MINEPORTAL_CURSEFORGE_API_KEY.
+    private const string BundledCurseForgeApiKey = "$2a$10$Qn3W7Ucej3XgwlevZgR5nu41DHZR79XXQgAeFRxUDWKc150RXo5wa";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public async Task<IReadOnlyList<Modpack>> SearchModpacksAsync(
+        string query,
+        string? category,
+        CancellationToken cancellationToken = default)
+    {
+        var apiKey = GetApiKey();
+        var searchFilter = NormalizeSearchFilter(query, category);
+        var uri = BuildUri(
+            "/v1/mods/search",
+            new Dictionary<string, string?>
+            {
+                ["gameId"] = MinecraftGameId.ToString(),
+                ["classId"] = MinecraftModpacksClassId.ToString(),
+                ["searchFilter"] = searchFilter,
+                ["sortField"] = "2",
+                ["sortOrder"] = "desc",
+                ["pageSize"] = "25"
+            });
+
+        using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeMod>>(response, cancellationToken);
+
+        return payload.Data
+            .Select(MapModpack)
+            .Where(pack => pack.CurseForgeProjectId > 0)
+            .ToList();
+    }
+
+    public async Task<MinecraftInstance> InstallModpackAsync(
+        Modpack modpack,
+        CancellationToken cancellationToken = default)
+    {
+        if (modpack.CurseForgeProjectId <= 0)
+        {
+            throw new InvalidOperationException("Selected modpack is missing its CurseForge project id.");
+        }
+
+        var apiKey = GetApiKey();
+        var operationId = downloadReporter.StartOperation(
+            $"Install {modpack.Name}",
+            $"Preparing CurseForge modpack {modpack.Name}.");
+
+        try
+        {
+            var fileId = modpack.CurseForgeFileId > 0
+                ? modpack.CurseForgeFileId
+                : await GetLatestFileIdAsync(modpack.CurseForgeProjectId, apiKey, cancellationToken);
+
+            var archivePath = await DownloadModpackArchiveAsync(
+                modpack,
+                fileId,
+                apiKey,
+                operationId,
+                cancellationToken);
+
+            var installRoot = Path.Combine(appDataPaths.InstancesDirectory, $"cf-{modpack.CurseForgeProjectId}-{fileId}");
+            if (Directory.Exists(installRoot))
+            {
+                Directory.Delete(installRoot, recursive: true);
+            }
+
+            Directory.CreateDirectory(installRoot);
+            var manifest = await ExtractOverridesAndReadManifestAsync(archivePath, installRoot, cancellationToken);
+            var modsDirectory = Path.Combine(installRoot, "mods");
+            Directory.CreateDirectory(modsDirectory);
+
+            var requiredFiles = manifest.Files
+                .Where(file => file.Required)
+                .ToList();
+
+            await DownloadManifestFilesAsync(
+                requiredFiles,
+                modsDirectory,
+                apiKey,
+                operationId,
+                cancellationToken);
+
+            var minecraftVersion = string.IsNullOrWhiteSpace(manifest.Minecraft.Version)
+                ? modpack.MinecraftVersion
+                : manifest.Minecraft.Version;
+            var modLoaderVersion = manifest.Minecraft.ModLoaders
+                .FirstOrDefault(loader => loader.Primary)?.Id
+                ?? manifest.Minecraft.ModLoaders.FirstOrDefault()?.Id;
+
+            var instance = await instanceService.CreateCurseForgeInstanceAsync(
+                string.IsNullOrWhiteSpace(manifest.Name) ? modpack.Name : manifest.Name,
+                minecraftVersion,
+                modLoaderVersion,
+                installRoot,
+                cancellationToken);
+
+            downloadReporter.CompleteOperation(operationId, $"{instance.Name} installed.");
+            return instance;
+        }
+        catch (Exception exception)
+        {
+            downloadReporter.FailOperation(operationId, exception.Message);
+            throw;
+        }
+    }
+
+    private async Task<int> GetLatestFileIdAsync(
+        int projectId,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        var uri = BuildUri($"/v1/mods/{projectId}/files", new Dictionary<string, string?>
+        {
+            ["pageSize"] = "1"
+        });
+
+        using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeFile>>(response, cancellationToken);
+        var fileId = payload.Data.FirstOrDefault()?.Id ?? 0;
+
+        return fileId <= 0
+            ? throw new InvalidOperationException($"CurseForge project {projectId} has no downloadable files.")
+            : fileId;
+    }
+
+    private async Task<string> DownloadModpackArchiveAsync(
+        Modpack modpack,
+        int fileId,
+        string apiKey,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        var url = await GetDownloadUrlAsync(modpack.CurseForgeProjectId, fileId, apiKey, cancellationToken);
+        var tempDirectory = Path.Combine(Path.GetTempPath(), Constants.ApplicationName, "curseforge");
+        Directory.CreateDirectory(tempDirectory);
+        var archivePath = Path.Combine(tempDirectory, $"{modpack.CurseForgeProjectId}-{fileId}.zip");
+
+        await DownloadFileAsync(url, archivePath, operationId, cancellationToken);
+        return archivePath;
+    }
+
+    private async Task DownloadManifestFileAsync(
+        CurseForgeManifestFile manifestFile,
+        string modsDirectory,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        var url = await GetDownloadUrlAsync(manifestFile.ProjectId, manifestFile.FileId, apiKey, cancellationToken);
+        var fileName = GetSafeFileNameFromUri(url);
+        if (string.IsNullOrWhiteSpace(Path.GetExtension(fileName)))
+        {
+            fileName = $"{manifestFile.ProjectId}-{manifestFile.FileId}.jar";
+        }
+
+        var destinationPath = Path.Combine(modsDirectory, fileName);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
+        await input.CopyToAsync(output, cancellationToken);
+    }
+
+    private async Task DownloadManifestFilesAsync(
+        IReadOnlyList<CurseForgeManifestFile> files,
+        string modsDirectory,
+        string apiKey,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        var completedCount = 0;
+        var failures = new List<string>();
+        var failuresGate = new object();
+
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Download mods",
+            0,
+            files.Count,
+            $"Downloading {files.Count} required CurseForge files with up to {MaxParallelModDownloads} parallel downloads.");
+
+        await Parallel.ForEachAsync(
+            files,
+            new ParallelOptions
+            {
+                MaxDegreeOfParallelism = MaxParallelModDownloads,
+                CancellationToken = cancellationToken
+            },
+            async (file, token) =>
+            {
+                try
+                {
+                    await DownloadManifestFileAsync(file, modsDirectory, apiKey, token);
+                }
+                catch (Exception exception)
+                {
+                    lock (failuresGate)
+                    {
+                        failures.Add($"{file.ProjectId}/{file.FileId}: {exception.Message}");
+                    }
+                }
+                finally
+                {
+                    var completed = Interlocked.Increment(ref completedCount);
+                    downloadReporter.ReportTaskProgress(
+                        operationId,
+                        $"Download mods {completed}/{files.Count}",
+                        completed,
+                        files.Count,
+                        $"Downloaded {completed}/{files.Count} required CurseForge files.");
+                }
+            });
+
+        if (failures.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Failed to download {failures.Count}/{files.Count} CurseForge files. First failure: {failures[0]}");
+        }
+    }
+
+    private async Task<Uri> GetDownloadUrlAsync(
+        int projectId,
+        int fileId,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(
+            HttpMethod.Get,
+            new Uri($"{BaseUrl}/v1/mods/{projectId}/files/{fileId}/download-url"),
+            apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+
+        if (response.IsSuccessStatusCode)
+        {
+            var payload = await ReadApiResponseAsync<CurseForgeDataResponse<string>>(response, cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(payload.Data))
+            {
+                return new Uri(payload.Data);
+            }
+        }
+        else if (response.StatusCode != HttpStatusCode.Forbidden)
+        {
+            await ReadApiResponseAsync<CurseForgeDataResponse<string>>(response, cancellationToken);
+        }
+
+        return await GetMetadataDownloadUrlAsync(projectId, fileId, apiKey, cancellationToken);
+    }
+
+    private async Task<Uri> GetMetadataDownloadUrlAsync(
+        int projectId,
+        int fileId,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        var file = await GetFileMetadataAsync(projectId, fileId, apiKey, cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(file.DownloadUrl))
+        {
+            return new Uri(file.DownloadUrl);
+        }
+
+        if (!string.IsNullOrWhiteSpace(file.FileName))
+        {
+            return BuildForgeCdnUri(fileId, file.FileName);
+        }
+
+        var websiteUrl = await GetProjectWebsiteUrlAsync(projectId, apiKey, cancellationToken);
+        var manualDownloadUrl = new Uri($"{websiteUrl.ToString().TrimEnd('/')}/download/{fileId}");
+
+        throw new InvalidOperationException(
+            $"CurseForge file {projectId}/{fileId} is blocked by the API and file metadata did not expose a usable filename or download URL. Manual download: {manualDownloadUrl}");
+    }
+
+    private async Task<CurseForgeFile> GetFileMetadataAsync(
+        int projectId,
+        int fileId,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Get, new Uri($"{BaseUrl}/v1/mods/{projectId}/files/{fileId}"), apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeFile>>(response, cancellationToken);
+
+        return payload.Data
+               ?? throw new InvalidOperationException($"CurseForge file metadata was empty for {projectId}/{fileId}.");
+    }
+
+    private async Task<Uri> GetProjectWebsiteUrlAsync(
+        int projectId,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Get, new Uri($"{BaseUrl}/v1/mods/{projectId}"), apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeMod>>(response, cancellationToken);
+        var websiteUrl = payload.Data?.Links?.WebsiteUrl;
+
+        if (!string.IsNullOrWhiteSpace(websiteUrl) && Uri.TryCreate(websiteUrl, UriKind.Absolute, out var parsedUri))
+        {
+            return parsedUri;
+        }
+
+        if (!string.IsNullOrWhiteSpace(payload.Data?.Slug))
+        {
+            return new Uri($"https://www.curseforge.com/minecraft/mc-mods/{payload.Data.Slug}");
+        }
+
+        throw new InvalidOperationException($"CurseForge project {projectId} does not expose a website URL.");
+    }
+
+    private async Task DownloadFileAsync(
+        Uri source,
+        string destinationPath,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var totalBytes = response.Content.Headers.ContentLength ?? 0;
+        var downloadedBytes = 0L;
+
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
+
+        var buffer = new byte[128 * 1024];
+        int read;
+        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            downloadedBytes += read;
+            downloadReporter.ReportByteProgress(operationId, downloadedBytes, totalBytes);
+        }
+    }
+
+    private static async Task<CurseForgeManifest> ExtractOverridesAndReadManifestAsync(
+        string archivePath,
+        string installRoot,
+        CancellationToken cancellationToken)
+    {
+        using var archive = ZipFile.OpenRead(archivePath);
+        var manifestEntry = archive.GetEntry("manifest.json")
+                            ?? throw new InvalidOperationException("CurseForge modpack archive does not contain manifest.json.");
+
+        await using var manifestStream = manifestEntry.Open();
+        var manifest = await JsonSerializer.DeserializeAsync<CurseForgeManifest>(manifestStream, JsonOptions, cancellationToken)
+                       ?? throw new InvalidOperationException("CurseForge modpack manifest could not be parsed.");
+
+        foreach (var entry in archive.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!entry.FullName.StartsWith("overrides/", StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(entry.Name))
+            {
+                continue;
+            }
+
+            var relativePath = entry.FullName["overrides/".Length..];
+            var destinationPath = Path.GetFullPath(Path.Combine(installRoot, relativePath));
+            var installRootFullPath = Path.GetFullPath(installRoot);
+
+            if (!destinationPath.StartsWith(installRootFullPath, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("CurseForge archive contains an unsafe override path.");
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
+            entry.ExtractToFile(destinationPath, overwrite: true);
+        }
+
+        return manifest;
+    }
+
+    private static Modpack MapModpack(CurseForgeMod mod)
+    {
+        var latestFile = mod.LatestFilesIndexes.FirstOrDefault();
+        var minecraftVersion = latestFile?.GameVersion
+                               ?? mod.LatestFiles.FirstOrDefault()?.GameVersions.FirstOrDefault()
+                               ?? "Unknown";
+        var author = mod.Authors.FirstOrDefault()?.Name ?? "Unknown author";
+        var category = mod.Categories.FirstOrDefault()?.Name ?? "Modpack";
+        var iconUrl = mod.Logo?.ThumbnailUrl ?? mod.Logo?.Url;
+
+        return new Modpack(
+            mod.Id.ToString(),
+            mod.Name,
+            author,
+            mod.Summary,
+            minecraftVersion,
+            category,
+            mod.DownloadCount,
+            false,
+            false)
+        {
+            CurseForgeProjectId = mod.Id,
+            CurseForgeFileId = latestFile?.FileId ?? mod.LatestFiles.FirstOrDefault()?.Id ?? 0,
+            Slug = mod.Slug,
+            IconUrl = iconUrl
+        };
+    }
+
+    private static string NormalizeSearchFilter(string query, string? category)
+    {
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            return query.Trim();
+        }
+
+        return string.IsNullOrWhiteSpace(category) || category.Equals("All", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : category.Trim();
+    }
+
+    private static HttpRequestMessage CreateRequest(HttpMethod method, Uri uri, string apiKey)
+    {
+        var request = new HttpRequestMessage(method, uri);
+        request.Headers.Accept.ParseAdd("application/json");
+        request.Headers.TryAddWithoutValidation("x-api-key", apiKey);
+        return request;
+    }
+
+    private static async Task<T> ReadApiResponseAsync<T>(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"CurseForge API request failed with {(int)response.StatusCode} {response.ReasonPhrase}: {body}");
+        }
+
+        return JsonSerializer.Deserialize<T>(body, JsonOptions)
+               ?? throw new InvalidOperationException("CurseForge API returned an empty response.");
+    }
+
+    private static Uri BuildUri(string path, IReadOnlyDictionary<string, string?> query)
+    {
+        var builder = new UriBuilder($"{BaseUrl}{path}");
+        var queryString = string.Join(
+            "&",
+            query
+                .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
+                .Select(pair => $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value!)}"));
+        builder.Query = queryString;
+        return builder.Uri;
+    }
+
+    private static string GetApiKey()
+    {
+        var apiKey = BundledCurseForgeApiKey.Trim();
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            apiKey = Environment.GetEnvironmentVariable(DeveloperApiKeyEnvironmentVariable)?.Trim() ?? string.Empty;
+        }
+
+        return string.IsNullOrWhiteSpace(apiKey)
+            ? throw new InvalidOperationException("MinePortal is missing its CurseForge API key. This is application configuration, not a user setting.")
+            : apiKey;
+    }
+
+    private static string GetSafeFileNameFromUri(Uri uri)
+    {
+        var fileName = Uri.UnescapeDataString(Path.GetFileName(uri.LocalPath));
+        foreach (var invalidCharacter in Path.GetInvalidFileNameChars())
+        {
+            fileName = fileName.Replace(invalidCharacter, '-');
+        }
+
+        return fileName;
+    }
+
+    private static Uri BuildForgeCdnUri(int fileId, string fileName)
+    {
+        var majorFileId = fileId / 1000;
+        var minorFileId = fileId % 1000;
+        var escapedFileName = Uri.EscapeDataString(fileName);
+
+        return new Uri($"https://edge.forgecdn.net/files/{majorFileId}/{minorFileId:000}/{escapedFileName}");
+    }
+
+    private sealed class CurseForgeListResponse<T>
+    {
+        public List<T> Data { get; set; } = [];
+    }
+
+    private sealed class CurseForgeDataResponse<T>
+    {
+        public T? Data { get; set; }
+    }
+
+    private sealed class CurseForgeMod
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+
+        public string Slug { get; set; } = string.Empty;
+
+        public string Summary { get; set; } = string.Empty;
+
+        public long DownloadCount { get; set; }
+
+        public CurseForgeLinks? Links { get; set; }
+
+        public CurseForgeAsset? Logo { get; set; }
+
+        public List<CurseForgeAuthor> Authors { get; set; } = [];
+
+        public List<CurseForgeCategory> Categories { get; set; } = [];
+
+        public List<CurseForgeFileIndex> LatestFilesIndexes { get; set; } = [];
+
+        public List<CurseForgeFile> LatestFiles { get; set; } = [];
+    }
+
+    private sealed class CurseForgeFile
+    {
+        public int Id { get; set; }
+
+        public string FileName { get; set; } = string.Empty;
+
+        public string DownloadUrl { get; set; } = string.Empty;
+
+        public List<string> GameVersions { get; set; } = [];
+    }
+
+    private sealed class CurseForgeFileIndex
+    {
+        public string GameVersion { get; set; } = string.Empty;
+
+        public int FileId { get; set; }
+    }
+
+    private sealed class CurseForgeAuthor
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    private sealed class CurseForgeCategory
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    private sealed class CurseForgeAsset
+    {
+        public string Url { get; set; } = string.Empty;
+
+        public string ThumbnailUrl { get; set; } = string.Empty;
+    }
+
+    private sealed class CurseForgeLinks
+    {
+        public string WebsiteUrl { get; set; } = string.Empty;
+    }
+
+    private sealed class CurseForgeManifest
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public CurseForgeManifestMinecraft Minecraft { get; set; } = new();
+
+        public List<CurseForgeManifestFile> Files { get; set; } = [];
+    }
+
+    private sealed class CurseForgeManifestMinecraft
+    {
+        public string Version { get; set; } = string.Empty;
+
+        public List<CurseForgeManifestModLoader> ModLoaders { get; set; } = [];
+    }
+
+    private sealed class CurseForgeManifestModLoader
+    {
+        public string Id { get; set; } = string.Empty;
+
+        public bool Primary { get; set; }
+    }
+
+    private sealed class CurseForgeManifestFile
+    {
+        public int ProjectId { get; set; }
+
+        public int FileId { get; set; }
+
+        public bool Required { get; set; }
+    }
+}

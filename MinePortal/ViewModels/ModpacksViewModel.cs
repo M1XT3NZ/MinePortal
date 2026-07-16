@@ -20,7 +20,10 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
     [ObservableProperty]
     private string _statusMessage = "Browse CurseForge modpacks.";
 
-    public ObservableCollection<string> Categories { get; } = ["All", "Adventure", "Kitchen Sink", "RPG", "Vanilla+"];
+    [ObservableProperty]
+    private bool _isBusy;
+
+    public ObservableCollection<string> Categories { get; } = ["All", "Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
 
     public ObservableCollection<Modpack> Modpacks { get; } = [];
 
@@ -33,20 +36,55 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
     [RelayCommand]
     private async Task SearchAsync()
     {
-        Modpacks.Clear();
-        foreach (var modpack in await curseForgeService.SearchModpacksAsync(SearchQuery, SelectedCategory))
-        {
-            Modpacks.Add(modpack);
-        }
+        IsBusy = true;
+        StatusMessage = "Searching CurseForge...";
 
-        SelectedModpack = Modpacks.FirstOrDefault();
-        StatusMessage = $"{Modpacks.Count} modpack(s) found.";
+        try
+        {
+            Modpacks.Clear();
+            foreach (var modpack in await curseForgeService.SearchModpacksAsync(SearchQuery, SelectedCategory))
+            {
+                Modpacks.Add(modpack);
+            }
+
+            SelectedModpack = Modpacks.FirstOrDefault();
+            StatusMessage = $"{Modpacks.Count} modpack(s) found.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"CurseForge search failed: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedModpack))]
-    private void Install()
+    private async Task InstallAsync()
     {
-        StatusMessage = SelectedModpack is null ? "Select a modpack first." : $"Install queued for {SelectedModpack.Name}.";
+        if (SelectedModpack is null)
+        {
+            StatusMessage = "Select a modpack first.";
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = $"Installing {SelectedModpack.Name}. Progress is available on Downloads.";
+
+        try
+        {
+            var instance = await curseForgeService.InstallModpackAsync(SelectedModpack);
+            StatusMessage = $"{instance.Name} installed.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Install failed: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedModpack))]
@@ -57,11 +95,18 @@ public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeServi
 
     private bool HasSelectedModpack()
     {
-        return SelectedModpack is not null;
+        return SelectedModpack is not null && !IsBusy;
     }
 
     partial void OnSelectedModpackChanged(Modpack? value)
     {
+        InstallCommand.NotifyCanExecuteChanged();
+        UpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        SearchCommand.NotifyCanExecuteChanged();
         InstallCommand.NotifyCanExecuteChanged();
         UpdateCommand.NotifyCanExecuteChanged();
     }

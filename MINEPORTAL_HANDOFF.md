@@ -96,7 +96,8 @@ Implemented:
 - Cross-platform Java detection from `JAVA_HOME`, `PATH`, and common install directories
 - Java runtime installation flow for the latest Minecraft release through CmlLib Java runtime extraction
 - Microsoft authentication is wired through `CmlLib.Core.Auth.Microsoft` and `XboxAuthNet.Game.Msal`
-- Mock service implementation remains for CurseForge
+- CurseForge browse/search and initial modpack install pipeline are wired through the official CurseForge API
+- Mock authentication service remains only as a development fallback class; DI uses the CmlLib Microsoft auth service
 
 Validation command:
 
@@ -380,6 +381,37 @@ ILauncherService
 
 ---
 
+## 7a. Implement CurseForge modpacks
+
+Status: Initial CurseForge API-backed browse/install pipeline is implemented.
+
+Implemented:
+
+- `CurseForgeService` calls the official CurseForge API with `x-api-key`.
+- Modpack search uses Minecraft game id `432` and modpacks class id `4471`.
+- Modpack install downloads the selected modpack archive, reads `manifest.json`, extracts `overrides/`, downloads required manifest files into `mods/`, and creates a CurseForge instance.
+- Required manifest files are downloaded concurrently with a bounded limit of 8 parallel mod downloads.
+- If the API download-url endpoint returns `403 Forbidden` or no URL, MinePortal falls back to CurseForge file metadata and constructs an `edge.forgecdn.net` URL from the file id and filename instead of scraping the Cloudflare-protected website.
+- Download/install progress is reported to the Downloads page.
+- CurseForge API key is app/developer configuration, not a user setting.
+
+Setup requirement:
+
+- Set `MINEPORTAL_CURSEFORGE_API_KEY` for local development, or set `BundledCurseForgeApiKey` in `CurseForgeService` for a production build.
+
+Still needed:
+
+- Test with a real CurseForge API key.
+- Add loader installation/launch support for Forge/Fabric/NeoForge/Quilt instances created from CurseForge modpacks.
+- Test metadata/CDN fallback against more modpack files that disable third-party API downloads.
+- Persist CurseForge project/file metadata on instances for update checks.
+
+Service:
+
+ICurseForgeService
+
+---
+
 ## 8. Implement Vanilla instance creation/editing
 
 Status: First functional workflow implemented.
@@ -559,7 +591,6 @@ Launch Minecraft
 
 After that:
 
-1. Add Microsoft authentication.
-2. Add CurseForge installation pipeline.
-3. Add Fabric/Forge/NeoForge support.
-4. Add persisted logs/diagnostics for launch failures.
+1. Test CurseForge search/install with a real API key.
+2. Add Fabric/Forge/NeoForge launch/install support for installed modpack instances.
+3. Add persisted logs/diagnostics for launch failures.

@@ -76,6 +76,47 @@ public sealed class InstanceService(
         }
     }
 
+    public async Task<MinecraftInstance> CreateCurseForgeInstanceAsync(
+        string name,
+        string minecraftVersion,
+        string? modLoaderVersion,
+        string gameDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var instanceId = Guid.NewGuid().ToString("N");
+            var instance = new MinecraftInstance(
+                instanceId,
+                string.IsNullOrWhiteSpace(name) ? "CurseForge Modpack" : name.Trim(),
+                InstanceType.CurseForge,
+                string.IsNullOrWhiteSpace(minecraftVersion) ? "latest-release" : minecraftVersion.Trim(),
+                string.IsNullOrWhiteSpace(modLoaderVersion) ? null : modLoaderVersion.Trim(),
+                null,
+                null,
+                0,
+                true,
+                false)
+            {
+                GameDirectory = gameDirectory,
+                MinimumRamMb = 4096,
+                MaximumRamMb = 8192,
+                ScreenWidth = 1280,
+                ScreenHeight = 720
+            };
+
+            store.Instances.Insert(0, instance);
+            await SaveStoreAsync(store, cancellationToken);
+            return instance;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<MinecraftInstance> UpdateInstanceAsync(string instanceId, MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);

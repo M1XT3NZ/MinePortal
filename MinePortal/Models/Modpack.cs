@@ -9,4 +9,13 @@ public sealed record Modpack(
     string Category,
     long DownloadCount,
     bool IsInstalled,
-    bool HasUpdate);
+    bool HasUpdate)
+{
+    public int CurseForgeProjectId { get; init; }
+
+    public int CurseForgeFileId { get; init; }
+
+    public string Slug { get; init; } = string.Empty;
+
+    public string? IconUrl { get; init; }
+}
