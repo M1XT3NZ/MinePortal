@@ -1,601 +1,324 @@
-# MinePortal handoff and remaining work
+# MinePortal handoff
 
-This file exists so a new Codex/chat session can resume the MinePortal project without needing the original prompt.
+This file is the project handoff for future Codex/chat sessions. It should reflect the current committed state and the next useful tasks without stale implementation plans.
 
-## Current project goal
+## Goal
 
-Build MinePortal: a modern cross-platform desktop Minecraft launcher using:
+MinePortal is a modern cross-platform Minecraft launcher built with:
 
-- C#
-- .NET 9
+- C# / .NET 9
 - Avalonia UI
 - CommunityToolkit.Mvvm
-- MVVM architecture
-- Dependency injection
-
-The launcher should eventually support Vanilla Minecraft and CurseForge modpacks from one interface, with an architecture that can later support:
-
-- Fabric
-- Forge
-- NeoForge
-- Quilt
-- Modrinth
-- Resource packs
-- Shader packs
-- Screenshots
-- Multiplayer servers
-- Auto-updates
-- Plugins
-
----
-
-# Minecraft launcher engine decision
-
-MinePortal will use:
-
-## CmlLib.Core
-
-CmlLib.Core will be used as the Minecraft launcher engine instead of implementing Minecraft launching logic from scratch.
-
-Responsibilities handled by CmlLib.Core:
-
-- Minecraft version management
-- Version installation
-- Minecraft launching
-- Launch argument generation
-- Java process launching
-- Authentication/session integration
-- Mod loader support where available
-
-MinePortal should not directly depend on CmlLib.Core from Views or ViewModels.
-
-CmlLib.Core should be wrapped behind MinePortal service interfaces.
-
-Architecture:
-
-Avalonia UI
-|
-ViewModels
-|
-MinePortal Services
-|
-IMinecraftLauncherService
-|
-CmlLib.Core
-|
-Minecraft
-
-This keeps MinePortal flexible and allows replacing the launcher engine in the future if required.
-
----
-
-# Current implementation status
-
-The initial production-oriented shell has been created.
-
-Implemented:
-
-- Avalonia MVVM structure
-- Dependency injection
-- Navigation system
+- MVVM + dependency injection
 - JSON-backed local persistence
-- Settings storage
-- Instance metadata storage
-- CmlLib.Core package integration
-- CmlLib-backed Minecraft version listing
-- CmlLib-backed version metadata JSON download
-- CmlLib-backed Vanilla install/build/launch path through `ILauncherService`
-- Vanilla instance create/edit workflow backed by the real CmlLib version list
-- Per-instance persisted launch settings:
-  - Game directory
-  - Min/max RAM
-  - Java executable
+
+Primary supported flows today:
+
+- Vanilla instance creation/edit/launch
+- Microsoft authentication with offline fallback
+- CurseForge modpack search/install/launch
+- Forge, NeoForge, Fabric, and Quilt loader handling for CurseForge packs
+
+Future architecture should stay open for Modrinth, resource packs, shader packs, screenshots, multiplayer servers, auto-updates, plugins, and import/export.
+
+## Architecture rules
+
+- Keep business logic out of Views.
+- Keep UI state in ViewModels.
+- Use service interfaces for external systems.
+- Keep models simple and serializable.
+- Keep CmlLib.Core isolated behind MinePortal services.
+- Keep CurseForge logic separate from generic Minecraft instance logic.
+- Prefer extensible loader models/services instead of loader-specific UI coupling.
+- Run `dotnet build MinePortal.sln -warnaserror` after meaningful changes.
+
+## Launcher engine
+
+MinePortal uses `CmlLib.Core` for Minecraft engine responsibilities:
+
+- version listing
+- metadata download
+- Minecraft file installation
+- Java runtime extraction
+- launch argument/process construction
+- authenticated/offline session integration
+
+`CmlLib.Core` must not be referenced directly from Views or ViewModels. It is wrapped by services, primarily [CmlibMinecraftLauncherService.cs](MinePortal/Services/CmlibMinecraftLauncherService.cs).
+
+## Current committed state
+
+Last relevant commits:
+
+- `961f22d Add CurseForge modpack install pipeline`
+- `56da826 Fix CurseForge modloader installation`
+- `24fd15d Harden CurseForge loader launch handling`
+
+Last validation:
+
+```bash
+dotnet build MinePortal.sln -warnaserror
+```
+
+Result: build succeeded with 0 warnings/errors.
+
+## Implemented features
+
+### App shell and persistence
+
+- Avalonia MVVM structure.
+- Dependency injection.
+- Navigation through `INavigationService`.
+- Page loading through `IInitializableViewModel`.
+- JSON-backed settings and instance metadata.
+- Development mock authentication class still exists, but DI uses the CmlLib/MSAL authentication service.
+
+Key files:
+
+- [App.axaml.cs](MinePortal/App.axaml.cs)
+- [PersistentLauncherServices.cs](MinePortal/Services/PersistentLauncherServices.cs)
+- [ServiceInterfaces.cs](MinePortal/Services/ServiceInterfaces.cs)
+
+### Minecraft / CmlLib service
+
+Implemented in [CmlibMinecraftLauncherService.cs](MinePortal/Services/CmlibMinecraftLauncherService.cs):
+
+- list Minecraft versions
+- save metadata JSON
+- install Minecraft versions
+- install Java runtime for Minecraft versions
+- launch Vanilla and modded instances
+- apply per-instance memory, Java, JVM args, and window size
+- use authenticated Minecraft session when available
+- use offline fallback session when no valid account is available
+- capture Minecraft stdout/stderr to per-instance launch logs:
+  - `logs/mineportal-launch-YYYYMMDD-HHMMSS-<instance>.log`
+
+### Instance management
+
+Implemented:
+
+- Vanilla instance create/edit.
+- Duplicate/delete instance.
+- Per-instance persisted settings:
+  - game directory
+  - min/max RAM
+  - Java executable path
   - JVM arguments
-  - Window size
-- Live in-memory download/progress queue for CmlLib metadata, install, and launch preparation operations
-- Cross-platform Java detection from `JAVA_HOME`, `PATH`, and common install directories
-- Java runtime installation flow for the latest Minecraft release through CmlLib Java runtime extraction
-- Microsoft authentication is wired through `CmlLib.Core.Auth.Microsoft` and `XboxAuthNet.Game.Msal`
-- CurseForge browse/search and initial modpack install pipeline are wired through the official CurseForge API
-- Mock authentication service remains only as a development fallback class; DI uses the CmlLib Microsoft auth service
+  - screen size
+- CurseForge metadata persisted on installed CurseForge instances:
+  - project ID
+  - file ID
+  - slug
+  - manifest name
+  - required file count
 
-Validation command:
+Key files:
 
-dotnet build MinePortal.sln
+- [MinecraftInstance.cs](MinePortal/Models/MinecraftInstance.cs)
+- [MinecraftInstanceConfiguration.cs](MinePortal/Models/MinecraftInstanceConfiguration.cs)
+- [InstancesViewModel.cs](MinePortal/ViewModels/InstancesViewModel.cs)
+- [InstancesView.axaml](MinePortal/Views/InstancesView.axaml)
 
-Last known result:
-
-Build succeeded.
-0 Warning(s)
-0 Error(s)
-
----
-
-# New service implementation plan
-
-## CmlLib Minecraft launcher service
+### Downloads/progress
 
 Implemented:
 
-Services/CmlibMinecraftLauncherService.cs
+- In-memory `DownloadService` queue.
+- `IDownloadService.QueueChanged`.
+- Download page live refresh.
+- CmlLib metadata/install/launch-preparation progress.
+- CurseForge modpack and manifest-file download progress.
 
-Implementation:
+Still basic:
 
-IMinecraftService
-|
-ILauncherService
-|
-CmlibMinecraftLauncherService
-|
-|
-CmlLib.Core
+- no cancellation
+- no persisted history
+- limited error detail in UI
 
-Responsibilities:
-
-- List Minecraft versions
-- Download/save version metadata JSON
-- Install Minecraft versions
-- Launch Minecraft instances
-- Apply Java settings
-- Apply memory settings
-- Use the current MinePortal account username as an offline CmlLib session until real Microsoft auth is implemented
-
----
-
-# Current architecture notes
-
-Navigation swaps ViewModels through INavigationService.
-
-Views contain no business logic.
-
-Page data loading uses:
-
-- IInitializableViewModel
-- InitializableUserControl
-
-Services are registered through DI.
-
-Account changes are surfaced through:
-
-IAuthenticationService.CurrentAccountChanged
-
-so the main shell can update the account display.
-
----
-
-# Remaining work by priority
-
-## 1. Integrate CmlLib.Core
-
-Status: Implemented.
-
-Completed:
-
-- Add CmlLib.Core NuGet package.
-- Create CmlibMinecraftLauncherService.
-- Register service in dependency injection.
-- Replace mock launcher implementation.
-- Connect Play page to CmlLib-backed launch service.
-- Add version metadata JSON download support.
-
-Still needed:
-
-- Test an actual Vanilla launch from the UI on a machine with Java/runtime access.
-- Replace offline launch session with real Microsoft session once authentication is implemented.
-
-Relevant files:
-
-- `MinePortal/Services/CmlibMinecraftLauncherService.cs`
-- `MinePortal/Services/ServiceInterfaces.cs`
-- `MinePortal/App.axaml.cs`
-- `MinePortal/MinePortal.csproj`
-
----
-
-## 2. Implement Minecraft instance management
-
-Status: Partially implemented; Vanilla create/edit is implemented.
-
-MinePortal owns instance management.
-
-CmlLib.Core handles launching.
-
-Example structure:
-
-MinePortal/
-└── Instances/
-├── Vanilla-1.21.8/
-│   ├── saves/
-│   ├── mods/
-│   ├── config/
-│   └── instance.json
-│
-└── BetterMC/
-├── saves/
-├── mods/
-├── config/
-└── instance.json
-
-Instance model:
-
-MinecraftInstance:
-
-- Name
-- Version
-- Loader
-- GameDirectory
-- Memory
-- JavaPath
-
-Implemented now:
-
-- Instances page loads CmlLib-backed Minecraft versions.
-- Create opens an inline Vanilla instance editor.
-- Edit loads selected instance into the same editor.
-- Saving downloads/saves selected Minecraft version metadata through CmlLib.
-- Instance metadata is persisted via JSON-backed `InstanceService`.
-- Per-instance launch settings are persisted on `MinecraftInstance`.
-
-Still needed:
-
-- Full folder creation/import/export workflows.
-- Confirmation dialogs for destructive operations.
-- Better version filtering/search in the create/edit form.
-- Per-instance mod/resource-pack folders and UI.
-
----
-
-## 3. Implement Minecraft metadata
-
-Status: Mostly implemented through CmlLib.Core.
+### Java detection/runtime
 
 Implemented:
 
-- Version listing through `MinecraftLauncher.GetAllVersionsAsync`.
-- Installed-version detection by checking local version JSON.
-- Metadata JSON download through `VersionMetadataCollection.GetAndSaveVersionAsync`.
-- Metadata/install/launch-preparation progress is surfaced through `IDownloadService`.
-- Version selection is connected to the Vanilla create/edit workflow.
+- Java detection on Windows, macOS, Linux.
+- Detects `JAVA_HOME`, `PATH`, common install locations, and MinePortal/CmlLib-managed runtimes.
+- Parses Java major versions.
+- Recommends highest valid Java, preferring Java 21 then Java 17.
+- Allows custom Java executable.
+- Settings page can install recommended runtime and rescan.
 
 Still needed:
 
-- Continue improving progress grouping/details for large CmlLib installs.
+- version-specific Java requirement validation
+- cancellation/polish for runtime installation UX
 
-Service:
+Key file:
 
-IMinecraftService
+- [JavaDiscoveryService.cs](MinePortal/Services/JavaDiscoveryService.cs)
 
----
-
-## 4. Implement real download manager
-
-Status: Partially implemented.
+### Microsoft authentication
 
 Implemented:
 
-- `DownloadService` maintains an observable in-memory queue.
-- `IDownloadService.QueueChanged` notifies active UI.
-- Downloads page refreshes live on queue changes.
-- CmlLib metadata, install, and launch-preparation operations report task and byte progress.
+- `CmlLib.Core.Auth.Microsoft`
+- `XboxAuthNet.Game.Msal`
+- `Avalonia.Controls.WebView`
+- `CmlibMicrosoftAuthenticationService`
+- MinePortal-owned MSAL web UI via `MicrosoftLoginWindow` / `MinePortalMsalWebUi`
+- silent restore
+- logout/clear session
+- authenticated Minecraft access token when signed in
+- offline fallback when no account is available
+
+Configuration:
+
+- Microsoft OAuth client ID is application/developer config, not a user setting.
+- Use bundled client ID for production build or `MINEPORTAL_MICROSOFT_CLIENT_ID` for development override.
 
 Still needed:
 
-- Cancellation
-- Error reporting
-- Logging
-- Checksum verification
-- Persisted history if desired
-- Better grouping for multi-file Minecraft installs
+- real interactive login test in the current environment
+- OS keychain/credential storage for refresh tokens
+- multi-account selection UI
+- better login cancellation UX
 
-Used by:
+### CurseForge modpacks
 
-- Minecraft installation
-- CurseForge installation
-- Updates
+Implemented in [CurseForgeService.cs](MinePortal/Services/CurseForgeService.cs):
 
-Service:
+- official CurseForge API usage with `x-api-key`
+- modpack search using game ID `432` and modpack class ID `4471`
+- modpack archive download
+- `manifest.json` parsing
+- `overrides/` extraction
+- required manifest file download into `mods/`
+- bounded parallel mod downloads, currently 8
+- fallback CDN URL construction when API download URL is forbidden/missing
+- installed CurseForge instance creation
 
-IDownloadService
+Loader handling:
 
----
-
-## 5. Implement Java detection
-
-Status: Implemented for detection and first runtime installation flow.
-
-Implemented:
-
-- Detect Java on Windows, macOS, and Linux.
-- Detect MinePortal/CmlLib-managed bundled runtime folders.
-- Run java -version safely.
-- Parse Java major version.
-- Recommend the highest detected Java, preferring Java 21 and then Java 17.
-- Allow custom Java executable.
-- Settings page reports when no Java runtime is detected and preserves manual Java path entry.
-- Settings page can install the recommended runtime and rescan Java installations.
-
-Still needed:
-
-- Minecraft-version-specific Java requirement validation.
-- Runtime installation UX polish and cancellation.
-
-Service:
-
-IJavaService
-
----
-
-## 6. Implement Microsoft authentication
-
-Status: CmlLib/MSAL-backed Microsoft authentication is implemented.
-
-Implemented:
-
-- `CmlLib.Core.Auth.Microsoft` package added.
-- `XboxAuthNet.Game.Msal` package added for cross-platform Microsoft OAuth support.
-- `Avalonia.Controls.WebView` package added for MinePortal-owned login UI.
-- `CmlibMicrosoftAuthenticationService` wraps `JELoginHandler` and CmlLib authenticator chains.
-- Interactive login uses MSAL `ICustomWebUi` with `MicrosoftLoginWindow` and Avalonia `NativeWebView`.
-- `MinePortalMsalWebUi` bridges MSAL's authorization URI/redirect URI contract into the Avalonia login window.
-- Silent restore uses CmlLib/MSAL `Silent()`.
-- Logout uses CmlLib/MSAL `ClearSession()`, Xbox signout, and Java Edition signout.
-- Account data is stored through CmlLib's account manager in MinePortal config as `accounts.json`.
-- Launcher uses authenticated Minecraft access token when signed in, with offline fallback when no account is available.
-
-Developer/application configuration:
-
-- The Microsoft OAuth client id is app configuration, not a user setting.
-- End users should not see or edit the client id.
-- Set `BundledMicrosoftClientId` in `CmlibMicrosoftAuthenticationService` for production builds, or use `MINEPORTAL_MICROSOFT_CLIENT_ID` only as a developer/runtime override.
-- The Microsoft app registration must follow CmlLib/XboxAuthNet.Game.Msal requirements: public/native client, `http://localhost` redirect, public client flows enabled, and Minecraft Services allowlist/registration completed to avoid `403 Invalid app registration`.
-
-Still needed:
-
-- Real interactive-login test with the CmlLib-backed implementation.
-- Move refresh-token storage to OS keychain/credential storage.
-- Multi-account selection UI beyond default account/switch flow.
-- Better login cancellation UX.
-
-Service:
-
-IAuthenticationService
-
----
-
-## 7. Implement launch pipeline
-
-CmlLib.Core handles the core Minecraft launch process.
-
-MinePortal responsibilities:
-
-- Select instance
-- Apply settings
-- Configure memory
-- Configure Java
-- Track process lifecycle
-- Display logs/errors
-
-Service:
-
-ILauncherService
-
----
-
-## 7a. Implement CurseForge modpacks
-
-Status: Initial CurseForge API-backed browse/install pipeline is implemented.
-
-Implemented:
-
-- `CurseForgeService` calls the official CurseForge API with `x-api-key`.
-- Modpack search uses Minecraft game id `432` and modpacks class id `4471`.
-- Modpack install downloads the selected modpack archive, reads `manifest.json`, extracts `overrides/`, downloads required manifest files into `mods/`, and creates a CurseForge instance.
-- Required manifest files are downloaded concurrently with a bounded limit of 8 parallel mod downloads.
-- If the API download-url endpoint returns `403 Forbidden` or no URL, MinePortal falls back to CurseForge file metadata and constructs an `edge.forgecdn.net` URL from the file id and filename instead of scraping the Cloudflare-protected website.
-- Modpack launch resolves the CurseForge manifest loader id through CurseForge's Minecraft modloader API.
+- CurseForge manifest loader ID is resolved through CurseForge Minecraft modloader API.
 - Fabric/Quilt use the returned `versionJson` profile.
-- Forge/NeoForge respect CurseForge `installMethod` and run the official installer only when generated loader artifacts are missing or incomplete.
-- MinePortal creates the minimal `launcher_profiles.json` required by Forge/NeoForge installers for per-instance Minecraft directories.
-- Minecraft stdout/stderr is captured to per-instance `logs/mineportal-launch-*.log` files.
-- CurseForge project id, file id, slug, manifest name, and required file count are persisted on installed instances.
-- MinePortal does not depend on loader-specific CmlLib installer packages.
-- Download/install progress is reported to the Downloads page.
-- CurseForge API key is app/developer configuration, not a user setting.
+- Forge/NeoForge respect CurseForge `installMethod`.
+- Forge/NeoForge run official installer only when generated artifacts are missing/incomplete.
+- MinePortal creates minimal `launcher_profiles.json` required by Forge/NeoForge installers in per-instance Minecraft directories.
+- No dependency on loader-specific CmlLib installer packages.
 
-Setup requirement:
+Current local validation:
 
-- Set `MINEPORTAL_CURSEFORGE_API_KEY` for local development, or set `BundledCurseForgeApiKey` in `CurseForgeService` for a production build.
+- NeoForge 1.21.1 / `neoforge-21.1.234` was repaired and launched far enough to prove loader profile selection.
+- CurseForge metadata branches were checked:
+  - NeoForge: installer-backed
+  - Forge: installer-backed
+  - Fabric: profile JSON
+  - Quilt: profile JSON
 
-Still needed:
+Configuration:
 
-- Test metadata/CDN fallback against more modpack files that disable third-party API downloads.
-- Add update checks using persisted CurseForge project/file metadata.
+- CurseForge API key is app/developer config, not user setting.
+- Use bundled key for production build or `MINEPORTAL_CURSEFORGE_API_KEY` for development override if bundled key is empty.
 
-Service:
+## Known local environment notes
 
-ICurseForgeService
+- System `java` may fail on macOS with “Unable to locate a Java Runtime.”
+- MinePortal-managed Java runtimes exist under instance/runtime folders after runtime install.
+- For local testing, use Settings → Install runtime, then rescan or select the managed Java path.
 
----
+## Highest-priority next steps
 
-## 8. Implement Vanilla instance creation/editing
+### 1. Surface launch logs in the UI
 
-Status: First functional workflow implemented.
+The launcher now writes logs. The UI should expose them.
 
-Implemented:
+Recommended UX:
 
-- Inline create/edit panel on the Instances page
-- Minecraft version selection from CmlLib-backed metadata
-- Configure:
-    - RAM
-    - Java
-    - Game directory
-    - Resolution
-    - JVM arguments
-- Save selected version metadata through CmlLib before persisting
-- Duplicate instance
-- Delete instance
+- selected instance shows latest MinePortal launch log path
+- “Open latest log”
+- “Copy latest log”
+- “Copy last 100 lines”
+- “Copy likely error”
 
-Still needed:
+Useful implementation points:
 
-- Modal/route polish if desired
-- Import/export instance
-- File picker for game directory and Java executable
-- Validation/error display improvements
+- Add service/helper to find latest `logs/mineportal-launch-*.log` for an instance.
+- Add commands to Play page or Instances page.
+- Parse last non-empty lines and common fatal markers.
 
-Relevant files:
+### 2. Add CurseForge update checks
 
-- InstancesViewModel
-- InstancesView.axaml
-- MinecraftInstance
-- MinecraftInstanceConfiguration
-- PersistentLauncherServices.cs
+Use persisted instance metadata:
 
----
+- `CurseForgeProjectId`
+- `CurseForgeFileId`
+- `MinecraftVersion`
+- `ModLoaderVersion`
 
-## 9. Implement CurseForge integration
+Implementation outline:
 
-Current Modpacks page uses mock data.
+- call CurseForge files endpoint for the project
+- filter compatible Minecraft/modloader versions
+- compare latest compatible file ID to current `CurseForgeFileId`
+- set/display `HasUpdate`
 
-Tasks:
+Do not update files automatically yet; first add detection and UI.
 
-- Add CurseForge API client.
-- Search modpacks.
-- Browse categories.
-- Download manifests.
-- Resolve files.
-- Install modpacks.
-- Update modpacks.
+### 3. Add CurseForge repair action
 
-Important:
+For an installed CurseForge instance:
 
-CurseForge logic should remain separate from Minecraft launching logic.
+- verify `mods/` contains required manifest files
+- re-download missing required files
+- verify loader generated artifacts
+- rerun Forge/NeoForge installer repair if incomplete
+- report repair progress through download queue
 
-Flow:
+This likely needs persisting either:
 
-CurseForge
-|
-Modpack Manifest
-|
-MinePortal Instance
-|
-CmlLib.Core Launch
+- the original manifest file list, or
+- a small MinePortal manifest snapshot beside the instance.
 
-Service:
+### 4. Real end-to-end launch matrix
 
-ICurseForgeService
+Test actual launch from UI for:
 
----
+- Vanilla
+- Forge CurseForge pack
+- NeoForge CurseForge pack
+- Fabric CurseForge pack
 
-## 10. Improve UI polish and responsiveness
+Record failures in launch logs and adjust loader detection/repair based on concrete logs.
 
-Current UI is functional and styled.
+### 5. Add tests
 
-Future improvements:
+Start with service-level tests:
 
-- Responsive layouts
-- Page animations
-- Better cards
-- Better empty states
-- Real icons/assets
-- Loading indicators
-- Error banners
+- old instance JSON deserializes with new CurseForge fields
+- CurseForge modloader DTO mapping
+- Forge completeness detection
+- NeoForge completeness detection
+- launch log path generation/sanitization
+- update-check logic after implemented
 
-Relevant:
+## Medium-priority backlog
 
-- App.axaml
-- Views/*.axaml
-- Assets/
+- Download cancellation.
+- Better progress grouping/details for large CmlLib installs.
+- Better error banners and empty states.
+- File picker for game directory and Java executable.
+- Confirmation dialogs for destructive operations.
+- Import/export instance.
+- Per-instance mods/resource-pack UI.
+- Persisted download history if desired.
+- Move refresh-token storage to OS keychain.
+- Modrinth support.
+- Prism/MultiMC import.
+- Automatic launcher updates.
 
----
+## Future feature backlog
 
-## 11. Add logging and diagnostics
-
-Tasks:
-
-- Structured logging
-- Persist launcher logs
-- UI log viewer
-- Crash/error reporting
-- Failed launch diagnostics
-
----
-
-## 12. Add tests
-
-Tasks:
-
-- Service unit tests
-- ViewModel tests
-- Serialization tests
-- Instance management tests
-- Launch argument tests
-
----
-
-# Future feature backlog
-
-- Fabric support
-- Forge support
-- NeoForge support
-- Quilt support
-- Modrinth support
 - Resource packs
 - Shader packs
 - Screenshots browser
 - Multiplayer server management
-- Automatic launcher updates
 - Plugin system
-- Import Prism Launcher/MultiMC instances
-- Per-instance mod/resource-pack management
 - Offline mode where legally/technically appropriate
-
----
-
-# Development rules to preserve
-
-- Keep business logic out of Views.
-- Prefer service interfaces for external systems.
-- Keep UI state in ViewModels.
-- Keep models simple and serializable.
-- Do not tie CurseForge logic into generic Minecraft instance logic.
-- Keep future mod loader support extensible through models/services.
-- Keep CmlLib.Core isolated behind services.
-- Run:
-
-dotnet build MinePortal.sln
-
-after meaningful changes.
-
----
-
-# Good next step
-
-Recommended next task:
-
-Test actual Vanilla launching end-to-end from the Play page using a newly created Vanilla instance.
-
-Current local note:
-
-- `java -version` fails with “Unable to locate a Java Runtime.”
-- Java runtime installation is now implemented from Settings.
-- Before launching Minecraft locally, use Settings → Install runtime, then confirm Java is detected or manually configure Java.
-
-Goal:
-
-MinePortal
-|
-Select Minecraft version
-|
-Create instance
-|
-Download/save version metadata through CmlLib.Core
-|
-Persist instance metadata
-|
-Launch Minecraft
-
-After that:
-
-1. Test metadata/CDN fallback against more modpack files that disable third-party API downloads.
-2. Add update checks using persisted CurseForge project/file metadata.
-3. Surface latest launch log/error lines in the UI.
