@@ -16,6 +16,15 @@ public interface ICurseForgeService
     Task<IReadOnlyList<Modpack>> SearchModpacksAsync(string query, string? category, CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> InstallModpackAsync(Modpack modpack, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<MinecraftModLoaderIndex>> GetMinecraftModLoadersAsync(
+        string minecraftVersion,
+        bool includeAll,
+        CancellationToken cancellationToken = default);
+
+    Task<MinecraftModLoader?> GetMinecraftModLoaderAsync(
+        string modLoaderName,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IAuthenticationService

@@ -130,6 +130,77 @@ public sealed class CurseForgeService(
         }
     }
 
+    public async Task<IReadOnlyList<MinecraftModLoaderIndex>> GetMinecraftModLoadersAsync(
+        string minecraftVersion,
+        bool includeAll,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(minecraftVersion))
+        {
+            throw new ArgumentException("Minecraft version is required.", nameof(minecraftVersion));
+        }
+
+        var apiKey = GetApiKey();
+        var uri = BuildUri("/v1/minecraft/modloader", new Dictionary<string, string?>
+        {
+            ["version"] = minecraftVersion.Trim(),
+            ["includeAll"] = includeAll ? "true" : "false"
+        });
+
+        using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeMinecraftModLoaderIndex>>(response, cancellationToken);
+
+        return payload.Data
+            .Select(loader => new MinecraftModLoaderIndex(
+                loader.Name,
+                loader.GameVersion,
+                (MinecraftModLoaderType)loader.Type,
+                loader.Latest,
+                loader.Recommended))
+            .ToList();
+    }
+
+    public async Task<MinecraftModLoader?> GetMinecraftModLoaderAsync(
+        string modLoaderName,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(modLoaderName))
+        {
+            throw new ArgumentException("Mod loader name is required.", nameof(modLoaderName));
+        }
+
+        var apiKey = GetApiKey();
+        using var request = CreateRequest(
+            HttpMethod.Get,
+            new Uri($"{BaseUrl}/v1/minecraft/modloader/{Uri.EscapeDataString(modLoaderName.Trim())}"),
+            apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeMinecraftModLoader>>(response, cancellationToken);
+        var loader = payload.Data;
+        if (loader is null)
+        {
+            return null;
+        }
+
+        return new MinecraftModLoader(
+            loader.Name,
+            (MinecraftModLoaderType)loader.Type,
+            (MinecraftModLoaderInstallMethod)loader.InstallMethod,
+            loader.MinecraftVersion,
+            loader.DownloadUrl,
+            loader.FileName,
+            loader.MavenVersionString,
+            loader.VersionJson,
+            loader.AdditionalFilesJson,
+            loader.InstallProfileJson);
+    }
+
     private async Task<int> GetLatestFileIdAsync(
         int projectId,
         string apiKey,
@@ -560,6 +631,43 @@ public sealed class CurseForgeService(
         public string GameVersion { get; set; } = string.Empty;
 
         public int FileId { get; set; }
+    }
+
+    private sealed class CurseForgeMinecraftModLoaderIndex
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public string GameVersion { get; set; } = string.Empty;
+
+        public int Type { get; set; }
+
+        public bool Latest { get; set; }
+
+        public bool Recommended { get; set; }
+    }
+
+    private sealed class CurseForgeMinecraftModLoader
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public int Type { get; set; }
+
+        public int InstallMethod { get; set; }
+
+        public string MinecraftVersion { get; set; } = string.Empty;
+
+        public string DownloadUrl { get; set; } = string.Empty;
+
+        [JsonPropertyName("filename")]
+        public string FileName { get; set; } = string.Empty;
+
+        public string MavenVersionString { get; set; } = string.Empty;
+
+        public string VersionJson { get; set; } = string.Empty;
+
+        public string AdditionalFilesJson { get; set; } = string.Empty;
+
+        public string InstallProfileJson { get; set; } = string.Empty;
     }
 
     private sealed class CurseForgeAuthor

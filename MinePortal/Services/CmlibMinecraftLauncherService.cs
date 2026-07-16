@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text.Json;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
 using CmlLib.Core.FileExtractors;
@@ -13,6 +15,7 @@ public sealed class CmlibMinecraftLauncherService(
     HttpClient httpClient,
     ISettingsService settingsService,
     IAuthenticationService authenticationService,
+    ICurseForgeService curseForgeService,
     ILauncherDownloadReporter downloadReporter,
     IAppDataPaths appDataPaths) : IMinecraftService, ILauncherService, IJavaRuntimeInstaller
 {
@@ -169,8 +172,15 @@ public sealed class CmlibMinecraftLauncherService(
 
         try
         {
+            var launchVersionId = await ResolveLaunchVersionIdAsync(
+                launcher,
+                instance,
+                launchOptions.JavaPath,
+                operationId,
+                cancellationToken);
+
             var process = await launcher.InstallAndBuildProcessAsync(
-                instance.MinecraftVersion,
+                launchVersionId,
                 launchOptions,
                 CreateFileProgress(operationId),
                 CreateByteProgress(operationId),
@@ -183,6 +193,429 @@ public sealed class CmlibMinecraftLauncherService(
             downloadReporter.FailOperation(operationId, exception.Message);
             throw;
         }
+    }
+
+    private async Task<string> ResolveLaunchVersionIdAsync(
+        MinecraftLauncher launcher,
+        MinecraftInstance instance,
+        string? javaPath,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        return instance.Type switch
+        {
+            InstanceType.Vanilla => instance.MinecraftVersion,
+            InstanceType.Forge => await InstallForgeLoaderAsync(
+                launcher,
+                instance.MinecraftVersion,
+                NormalizeLoaderVersion(instance.ModLoaderVersion, "forge"),
+                javaPath,
+                operationId,
+                cancellationToken),
+            InstanceType.NeoForge => await InstallNeoForgeLoaderAsync(
+                launcher,
+                instance.MinecraftVersion,
+                NormalizeLoaderVersion(instance.ModLoaderVersion, "neoforge"),
+                javaPath,
+                operationId,
+                cancellationToken),
+            InstanceType.CurseForge => await InstallCurseForgeLoaderAsync(
+                launcher,
+                instance,
+                javaPath,
+                operationId,
+                cancellationToken),
+            InstanceType.Fabric => await InstallFabricLikeLoaderAsync(
+                launcher,
+                "Fabric",
+                new Uri($"https://meta.fabricmc.net/v2/versions/loader/{Uri.EscapeDataString(instance.MinecraftVersion)}/{Uri.EscapeDataString(NormalizeLoaderVersion(instance.ModLoaderVersion, "fabric"))}/profile/json"),
+                operationId,
+                cancellationToken),
+            InstanceType.Quilt => await InstallFabricLikeLoaderAsync(
+                launcher,
+                "Quilt",
+                new Uri($"https://meta.quiltmc.org/v3/versions/loader/{Uri.EscapeDataString(instance.MinecraftVersion)}/{Uri.EscapeDataString(NormalizeLoaderVersion(instance.ModLoaderVersion, "quilt"))}/profile/json"),
+                operationId,
+                cancellationToken),
+            _ => instance.MinecraftVersion
+        };
+    }
+
+    private async Task<string> InstallCurseForgeLoaderAsync(
+        MinecraftLauncher launcher,
+        MinecraftInstance instance,
+        string? javaPath,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(instance.ModLoaderVersion))
+        {
+            throw new InvalidOperationException(
+                $"CurseForge instance {instance.Name} does not declare a mod loader version.");
+        }
+
+        var curseForgeModLoader = await ResolveCurseForgeModLoaderAsync(
+            instance.MinecraftVersion,
+            instance.ModLoaderVersion,
+            operationId,
+            cancellationToken);
+        if (curseForgeModLoader is not null && RequiresInstallerBackedInstall(curseForgeModLoader))
+        {
+            return await InstallCurseForgeInstallerBackedLoaderAsync(
+                launcher,
+                curseForgeModLoader,
+                instance.MinecraftVersion,
+                javaPath,
+                operationId,
+                cancellationToken);
+        }
+
+        if (!string.IsNullOrWhiteSpace(curseForgeModLoader?.VersionJson))
+        {
+            return await InstallCurseForgeModLoaderProfileAsync(
+                launcher,
+                curseForgeModLoader,
+                instance.MinecraftVersion,
+                operationId,
+                cancellationToken);
+        }
+
+        var loader = ParseLoaderKind(instance.ModLoaderVersion);
+        return loader switch
+        {
+            ModLoaderKind.Forge => await InstallForgeLoaderAsync(
+                launcher,
+                instance.MinecraftVersion,
+                NormalizeLoaderVersion(instance.ModLoaderVersion, "forge"),
+                javaPath,
+                operationId,
+                cancellationToken),
+            ModLoaderKind.NeoForge => await InstallNeoForgeLoaderAsync(
+                launcher,
+                instance.MinecraftVersion,
+                NormalizeLoaderVersion(instance.ModLoaderVersion, "neoforge"),
+                javaPath,
+                operationId,
+                cancellationToken),
+            ModLoaderKind.Fabric => await InstallFabricLikeLoaderAsync(
+                launcher,
+                "Fabric",
+                new Uri($"https://meta.fabricmc.net/v2/versions/loader/{Uri.EscapeDataString(instance.MinecraftVersion)}/{Uri.EscapeDataString(NormalizeLoaderVersion(instance.ModLoaderVersion, "fabric"))}/profile/json"),
+                operationId,
+                cancellationToken),
+            ModLoaderKind.Quilt => await InstallFabricLikeLoaderAsync(
+                launcher,
+                "Quilt",
+                new Uri($"https://meta.quiltmc.org/v3/versions/loader/{Uri.EscapeDataString(instance.MinecraftVersion)}/{Uri.EscapeDataString(NormalizeLoaderVersion(instance.ModLoaderVersion, "quilt"))}/profile/json"),
+                operationId,
+                cancellationToken),
+            _ => throw new NotSupportedException($"Unsupported CurseForge mod loader: {instance.ModLoaderVersion}.")
+        };
+    }
+
+    private async Task<MinecraftModLoader?> ResolveCurseForgeModLoaderAsync(
+        string minecraftVersion,
+        string modLoaderVersion,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Resolve modloader",
+            0,
+            0,
+            $"Resolving CurseForge modloader metadata for {modLoaderVersion}.");
+
+        var directLoader = await curseForgeService.GetMinecraftModLoaderAsync(modLoaderVersion, cancellationToken);
+        if (directLoader is not null)
+        {
+            return directLoader;
+        }
+
+        var loaderKind = ParseLoaderKind(modLoaderVersion);
+        var loaderType = MapModLoaderType(loaderKind);
+        if (loaderType == MinecraftModLoaderType.Any)
+        {
+            return null;
+        }
+
+        var normalizedLoaderVersion = NormalizeLoaderVersion(modLoaderVersion, LoaderPrefix(loaderKind));
+        var indexes = await curseForgeService.GetMinecraftModLoadersAsync(
+            minecraftVersion,
+            includeAll: true,
+            cancellationToken);
+        var match = indexes.FirstOrDefault(index =>
+            index.Type == loaderType
+            && index.Name.Contains(normalizedLoaderVersion, StringComparison.OrdinalIgnoreCase))
+                    ?? indexes.FirstOrDefault(index => index.Type == loaderType && index.Recommended)
+                    ?? indexes.FirstOrDefault(index => index.Type == loaderType && index.Latest)
+                    ?? indexes.FirstOrDefault(index => index.Type == loaderType);
+
+        return match is null
+            ? null
+            : await curseForgeService.GetMinecraftModLoaderAsync(match.Name, cancellationToken);
+    }
+
+    private async Task<string> InstallCurseForgeModLoaderProfileAsync(
+        MinecraftLauncher launcher,
+        MinecraftModLoader modLoader,
+        string fallbackMinecraftVersion,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        using var document = JsonDocument.Parse(modLoader.VersionJson);
+        if (!document.RootElement.TryGetProperty("id", out var idProperty))
+        {
+            throw new InvalidOperationException(
+                $"CurseForge modloader {modLoader.Name} did not include an id in versionJson.");
+        }
+
+        var versionId = idProperty.GetString();
+        if (string.IsNullOrWhiteSpace(versionId))
+        {
+            throw new InvalidOperationException(
+                $"CurseForge modloader {modLoader.Name} included an empty id in versionJson.");
+        }
+
+        var minecraftVersion = string.IsNullOrWhiteSpace(modLoader.MinecraftVersion)
+            ? fallbackMinecraftVersion
+            : modLoader.MinecraftVersion;
+        await launcher.InstallAsync(
+            minecraftVersion,
+            CreateFileProgress(operationId),
+            CreateByteProgress(operationId),
+            cancellationToken);
+
+        var versionDirectory = Path.Combine(launcher.MinecraftPath.Versions, versionId);
+        Directory.CreateDirectory(versionDirectory);
+        await File.WriteAllTextAsync(
+            Path.Combine(versionDirectory, $"{versionId}.json"),
+            modLoader.VersionJson,
+            cancellationToken);
+
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Install modloader profile",
+            0,
+            0,
+            $"Installed CurseForge modloader profile {versionId}.");
+
+        return versionId;
+    }
+
+    private async Task<string> InstallCurseForgeInstallerBackedLoaderAsync(
+        MinecraftLauncher launcher,
+        MinecraftModLoader modLoader,
+        string fallbackMinecraftVersion,
+        string? javaPath,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        var minecraftVersion = string.IsNullOrWhiteSpace(modLoader.MinecraftVersion)
+            ? fallbackMinecraftVersion
+            : modLoader.MinecraftVersion;
+        var loaderKind = modLoader.Type switch
+        {
+            MinecraftModLoaderType.Forge => ModLoaderKind.Forge,
+            MinecraftModLoaderType.NeoForge => ModLoaderKind.NeoForge,
+            _ => ParseLoaderKind(modLoader.Name)
+        };
+
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Install modloader",
+            0,
+            0,
+            $"CurseForge marked {modLoader.Name} as installer-backed; running installer for generated loader files.");
+
+        return loaderKind switch
+        {
+            ModLoaderKind.Forge => await InstallForgeLoaderAsync(
+                launcher,
+                minecraftVersion,
+                NormalizeLoaderVersion(modLoader.Name, "forge"),
+                javaPath,
+                operationId,
+                cancellationToken,
+                forceInstaller: true),
+            ModLoaderKind.NeoForge => await InstallNeoForgeLoaderAsync(
+                launcher,
+                minecraftVersion,
+                NormalizeLoaderVersion(modLoader.Name, "neoforge"),
+                javaPath,
+                operationId,
+                cancellationToken,
+                forceInstaller: true),
+            _ => throw new NotSupportedException(
+                $"CurseForge modloader {modLoader.Name} uses installer method {modLoader.InstallMethod}, but MinePortal does not know how to install loader type {modLoader.Type}.")
+        };
+    }
+
+    private async Task<string> InstallForgeLoaderAsync(
+        MinecraftLauncher launcher,
+        string minecraftVersion,
+        string forgeVersion,
+        string? javaPath,
+        string operationId,
+        CancellationToken cancellationToken,
+        bool forceInstaller = false)
+    {
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Install Forge",
+            0,
+            0,
+            $"Installing Forge {forgeVersion} for Minecraft {minecraftVersion}.");
+
+        var versionId = $"{minecraftVersion}-forge-{forgeVersion}";
+        if (!forceInstaller && IsVersionInstalled(launcher.MinecraftPath, versionId))
+        {
+            return versionId;
+        }
+
+        await launcher.InstallAsync(
+            minecraftVersion,
+            CreateFileProgress(operationId),
+            CreateByteProgress(operationId),
+            cancellationToken);
+
+        var installerUri = new Uri(
+            $"https://maven.minecraftforge.net/net/minecraftforge/forge/{Uri.EscapeDataString(minecraftVersion)}-{Uri.EscapeDataString(forgeVersion)}/forge-{Uri.EscapeDataString(minecraftVersion)}-{Uri.EscapeDataString(forgeVersion)}-installer.jar");
+
+        return await InstallLoaderFromInstallerJarAsync(
+            launcher,
+            "Forge",
+            installerUri,
+            versionId,
+            javaPath,
+            operationId,
+            cancellationToken);
+    }
+
+    private async Task<string> InstallNeoForgeLoaderAsync(
+        MinecraftLauncher launcher,
+        string minecraftVersion,
+        string neoForgeVersion,
+        string? javaPath,
+        string operationId,
+        CancellationToken cancellationToken,
+        bool forceInstaller = false)
+    {
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Install NeoForge",
+            0,
+            0,
+            $"Installing NeoForge {neoForgeVersion} for Minecraft {minecraftVersion}.");
+
+        var versionId = $"neoforge-{neoForgeVersion}";
+        if (!forceInstaller && IsVersionInstalled(launcher.MinecraftPath, versionId))
+        {
+            return versionId;
+        }
+
+        await launcher.InstallAsync(
+            minecraftVersion,
+            CreateFileProgress(operationId),
+            CreateByteProgress(operationId),
+            cancellationToken);
+
+        var installerUri = new Uri(
+            $"https://maven.neoforged.net/releases/net/neoforged/neoforge/{Uri.EscapeDataString(neoForgeVersion)}/neoforge-{Uri.EscapeDataString(neoForgeVersion)}-installer.jar");
+
+        return await InstallLoaderFromInstallerJarAsync(
+            launcher,
+            "NeoForge",
+            installerUri,
+            versionId,
+            javaPath,
+            operationId,
+            cancellationToken);
+    }
+
+    private async Task<string> InstallFabricLikeLoaderAsync(
+        MinecraftLauncher launcher,
+        string loaderName,
+        Uri profileUri,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            $"Install {loaderName}",
+            0,
+            0,
+            $"Installing {loaderName} loader profile.");
+
+        using var response = await httpClient.GetAsync(profileUri, cancellationToken);
+        var profileJson = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"{loaderName} metadata request failed with {(int)response.StatusCode} {response.ReasonPhrase}: {profileJson}");
+        }
+
+        using var document = JsonDocument.Parse(profileJson);
+        if (!document.RootElement.TryGetProperty("id", out var idProperty))
+        {
+            throw new InvalidOperationException($"{loaderName} profile metadata did not include a version id.");
+        }
+
+        var versionId = idProperty.GetString();
+        if (string.IsNullOrWhiteSpace(versionId))
+        {
+            throw new InvalidOperationException($"{loaderName} profile metadata included an empty version id.");
+        }
+
+        var versionDirectory = Path.Combine(launcher.MinecraftPath.Versions, versionId);
+        Directory.CreateDirectory(versionDirectory);
+        await File.WriteAllTextAsync(
+            Path.Combine(versionDirectory, $"{versionId}.json"),
+            profileJson,
+            cancellationToken);
+
+        return versionId;
+    }
+
+    private async Task<string> InstallLoaderFromInstallerJarAsync(
+        MinecraftLauncher launcher,
+        string loaderName,
+        Uri installerUri,
+        string expectedVersionId,
+        string? javaPath,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        var installerDirectory = Path.Combine(Path.GetTempPath(), Constants.ApplicationName, "loaders");
+        Directory.CreateDirectory(installerDirectory);
+
+        var installerPath = Path.Combine(installerDirectory, Path.GetFileName(installerUri.LocalPath));
+        await DownloadInstallerAsync(installerUri, installerPath, operationId, cancellationToken);
+
+        var existingVersionJsonPaths = GetVersionJsonPaths(launcher.MinecraftPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        EnsureLauncherProfilesFile(launcher.MinecraftPath.BasePath);
+        await RunInstallerJarAsync(
+            loaderName,
+            installerPath,
+            launcher.MinecraftPath.BasePath,
+            ResolveJavaPath(launcher, javaPath),
+            operationId,
+            cancellationToken);
+
+        if (IsVersionInstalled(launcher.MinecraftPath, expectedVersionId))
+        {
+            return expectedVersionId;
+        }
+
+        var installedVersionId = FindInstalledLoaderVersionId(
+            launcher.MinecraftPath,
+            existingVersionJsonPaths,
+            loaderName,
+            expectedVersionId);
+
+        return installedVersionId
+               ?? throw new InvalidOperationException(
+                   $"{loaderName} installer completed but MinePortal could not find an installed loader profile for {expectedVersionId}.");
     }
 
     private async Task<MinecraftLauncher> CreateLauncherAsync(CancellationToken cancellationToken)
@@ -215,6 +648,244 @@ public sealed class CmlibMinecraftLauncherService(
         }
 
         return NormalizeMinecraftDirectory(settingsDirectory);
+    }
+
+    private async Task DownloadInstallerAsync(
+        Uri installerUri,
+        string destinationPath,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Download loader installer",
+            0,
+            0,
+            $"Downloading loader installer from {installerUri.Host}.");
+
+        using var response = await httpClient.GetAsync(installerUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException(
+                $"Loader installer download failed with {(int)response.StatusCode} {response.ReasonPhrase}: {body}");
+        }
+
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
+        await input.CopyToAsync(output, cancellationToken);
+    }
+
+    private async Task RunInstallerJarAsync(
+        string loaderName,
+        string installerPath,
+        string minecraftDirectory,
+        string javaPath,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            $"Run {loaderName} installer",
+            0,
+            0,
+            $"Running {loaderName} installer.");
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = javaPath,
+            WorkingDirectory = minecraftDirectory,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-jar");
+        startInfo.ArgumentList.Add(installerPath);
+        startInfo.ArgumentList.Add("--installClient");
+        startInfo.ArgumentList.Add(minecraftDirectory);
+
+        using var process = Process.Start(startInfo)
+                            ?? throw new InvalidOperationException($"{loaderName} installer process could not be started.");
+        var standardOutputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var standardErrorTask = process.StandardError.ReadToEndAsync(cancellationToken);
+
+        await process.WaitForExitAsync(cancellationToken);
+        var standardOutput = await standardOutputTask;
+        var standardError = await standardErrorTask;
+
+        ReportInstallerOutput(operationId, loaderName, standardOutput, standardError);
+
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException(
+                $"{loaderName} installer exited with code {process.ExitCode}: {LastNonEmptyLine(standardError) ?? LastNonEmptyLine(standardOutput) ?? "No installer output."}");
+        }
+    }
+
+    private static string ResolveJavaPath(MinecraftLauncher launcher, string? configuredJavaPath)
+    {
+        if (!string.IsNullOrWhiteSpace(configuredJavaPath))
+        {
+            return configuredJavaPath;
+        }
+
+        var launcherJavaPath = launcher.GetDefaultJavaPath();
+        return string.IsNullOrWhiteSpace(launcherJavaPath) ? "java" : launcherJavaPath;
+    }
+
+    private static IEnumerable<string> GetVersionJsonPaths(MinecraftPath path)
+    {
+        return Directory.Exists(path.Versions)
+            ? Directory.EnumerateFiles(path.Versions, "*.json", SearchOption.AllDirectories)
+            : [];
+    }
+
+    private static string? FindInstalledLoaderVersionId(
+        MinecraftPath path,
+        ISet<string> existingVersionJsonPaths,
+        string loaderName,
+        string expectedVersionId)
+    {
+        var loaderToken = loaderName.Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+        return GetVersionJsonPaths(path)
+            .Where(versionJsonPath => !existingVersionJsonPaths.Contains(versionJsonPath))
+            .Select(versionJsonPath => new FileInfo(versionJsonPath))
+            .OrderByDescending(file => file.LastWriteTimeUtc)
+            .Select(file => Path.GetFileNameWithoutExtension(file.Name))
+            .FirstOrDefault(versionId =>
+                versionId.Equals(expectedVersionId, StringComparison.OrdinalIgnoreCase)
+                || versionId.Contains(expectedVersionId, StringComparison.OrdinalIgnoreCase)
+                || versionId.Contains(loaderToken, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void ReportInstallerOutput(string operationId, string loaderName, string standardOutput, string standardError)
+    {
+        var output = LastNonEmptyLine(standardError) ?? LastNonEmptyLine(standardOutput);
+        if (output is null)
+        {
+            return;
+        }
+
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            $"{loaderName} installer",
+            0,
+            0,
+            output);
+    }
+
+    private static string? LastNonEmptyLine(string text)
+    {
+        return text
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .LastOrDefault();
+    }
+
+    private static void EnsureLauncherProfilesFile(string minecraftDirectory)
+    {
+        var launcherProfilesPath = Path.Combine(minecraftDirectory, "launcher_profiles.json");
+        if (File.Exists(launcherProfilesPath))
+        {
+            return;
+        }
+
+        File.WriteAllText(
+            launcherProfilesPath,
+            """
+            {
+              "profiles": {},
+              "settings": {},
+              "version": 3
+            }
+            """);
+    }
+
+    private static ModLoaderKind ParseLoaderKind(string modLoaderVersion)
+    {
+        var normalized = modLoaderVersion.Trim().ToLowerInvariant();
+        if (normalized.StartsWith("neoforge", StringComparison.Ordinal))
+        {
+            return ModLoaderKind.NeoForge;
+        }
+
+        if (normalized.StartsWith("forge", StringComparison.Ordinal))
+        {
+            return ModLoaderKind.Forge;
+        }
+
+        if (normalized.StartsWith("fabric", StringComparison.Ordinal))
+        {
+            return ModLoaderKind.Fabric;
+        }
+
+        if (normalized.StartsWith("quilt", StringComparison.Ordinal))
+        {
+            return ModLoaderKind.Quilt;
+        }
+
+        return ModLoaderKind.Unknown;
+    }
+
+    private static string NormalizeLoaderVersion(string? modLoaderVersion, string loaderName)
+    {
+        if (string.IsNullOrWhiteSpace(modLoaderVersion))
+        {
+            throw new InvalidOperationException($"{loaderName} version is required.");
+        }
+
+        var normalized = modLoaderVersion.Trim();
+        var loaderJarPrefix = $"{loaderName}-loader-";
+        if (normalized.StartsWith(loaderJarPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized[loaderJarPrefix.Length..].Trim();
+        }
+
+        var hyphenPrefix = $"{loaderName}-";
+        if (normalized.StartsWith(hyphenPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized[hyphenPrefix.Length..].Trim();
+        }
+
+        if (normalized.StartsWith(loaderName, StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized[loaderName.Length..].TrimStart(' ', '-', '_');
+        }
+
+        return normalized;
+    }
+
+    private static MinecraftModLoaderType MapModLoaderType(ModLoaderKind loaderKind)
+    {
+        return loaderKind switch
+        {
+            ModLoaderKind.Forge => MinecraftModLoaderType.Forge,
+            ModLoaderKind.NeoForge => MinecraftModLoaderType.NeoForge,
+            ModLoaderKind.Fabric => MinecraftModLoaderType.Fabric,
+            ModLoaderKind.Quilt => MinecraftModLoaderType.Quilt,
+            _ => MinecraftModLoaderType.Any
+        };
+    }
+
+    private static string LoaderPrefix(ModLoaderKind loaderKind)
+    {
+        return loaderKind switch
+        {
+            ModLoaderKind.Forge => "forge",
+            ModLoaderKind.NeoForge => "neoforge",
+            ModLoaderKind.Fabric => "fabric",
+            ModLoaderKind.Quilt => "quilt",
+            _ => "modloader"
+        };
+    }
+
+    private static bool RequiresInstallerBackedInstall(MinecraftModLoader modLoader)
+    {
+        return modLoader.InstallMethod is MinecraftModLoaderInstallMethod.ForgeInstaller
+                   or MinecraftModLoaderInstallMethod.ForgeInstallerV2
+                   or MinecraftModLoaderInstallMethod.NeoForgeInstaller
+               || (!string.IsNullOrWhiteSpace(modLoader.InstallProfileJson)
+                   && modLoader.Type is MinecraftModLoaderType.Forge or MinecraftModLoaderType.NeoForge);
     }
 
     private static bool IsVersionInstalled(MinecraftPath path, string versionId)
@@ -270,5 +941,14 @@ public sealed class CmlibMinecraftLauncherService(
                 operationId,
                 progress.ProgressedBytes,
                 progress.TotalBytes));
+    }
+
+    private enum ModLoaderKind
+    {
+        Unknown,
+        Forge,
+        NeoForge,
+        Fabric,
+        Quilt
     }
 }
