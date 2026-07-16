@@ -11,7 +11,7 @@ public sealed partial class InstancesViewModel(
     IMinecraftService minecraftService,
     ISettingsService settingsService,
     ICurseForgeService curseForgeService,
-    IModLoaderPreparationService modLoaderPreparationService) : PageViewModelBase("Instances"), IInitializableViewModel
+    IModLoaderPreparationService modLoaderPreparationService) : PageViewModelBase("Library"), IInitializableViewModel
 {
     [ObservableProperty]
     private MinecraftInstance? _selectedInstance;
@@ -57,6 +57,12 @@ public sealed partial class InstancesViewModel(
 
     private string? _editingInstanceId;
 
+    public bool OpenCreateEditorOnInitialize { get; set; }
+
+    public string? PendingEditInstanceId { get; set; }
+
+    public bool PendingRepairOnInitialize { get; set; }
+
     public ObservableCollection<MinecraftInstance> Instances { get; } = [];
 
     public ObservableCollection<MinecraftVersion> AvailableVersions { get; } = [];
@@ -66,8 +72,36 @@ public sealed partial class InstancesViewModel(
     {
         StatusMessage = "Loading instances and Minecraft versions...";
         await LoadVersionsAsync();
-        await RefreshAsync();
+        await RefreshAsync(PendingEditInstanceId);
         StatusMessage = "Manage installed Minecraft instances.";
+
+        if (OpenCreateEditorOnInitialize)
+        {
+            OpenCreateEditorOnInitialize = false;
+            await CreateAsync();
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(PendingEditInstanceId))
+        {
+            var editId = PendingEditInstanceId;
+            PendingEditInstanceId = null;
+            SelectedInstance = Instances.FirstOrDefault(instance => instance.Id == editId) ?? SelectedInstance;
+            if (SelectedInstance is not null)
+            {
+                await EditAsync();
+            }
+        }
+
+        if (PendingRepairOnInitialize && SelectedInstance is { Type: InstanceType.CurseForge })
+        {
+            PendingRepairOnInitialize = false;
+            await RepairAsync();
+        }
+        else
+        {
+            PendingRepairOnInitialize = false;
+        }
     }
 
     [RelayCommand]

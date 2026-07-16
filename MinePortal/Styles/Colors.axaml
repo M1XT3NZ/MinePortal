@@ -1,0 +1,57 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#0B0C0E" />
+            <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#121417" />
+            <SolidColorBrush x:Key="CardBackgroundBrush" Color="#15181C" />
+            <SolidColorBrush x:Key="CardElevatedBrush" Color="#1B1F24" />
+            <SolidColorBrush x:Key="CardHoverBrush" Color="#22272D" />
+            <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#0E1013" />
+            <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F4F5F6" />
+            <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A5ABB3" />
+            <SolidColorBrush x:Key="MutedTextBrush" Color="#747C86" />
+            <SolidColorBrush x:Key="DisabledTextBrush" Color="#555B64" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#F2F3F4" />
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#DADCDF" />
+            <SolidColorBrush x:Key="PrimaryActionForegroundBrush" Color="#101214" />
+            <SolidColorBrush x:Key="AccentStrongBrush" Color="#3D9B5F" />
+            <SolidColorBrush x:Key="BorderSubtleBrush" Color="#2A3037" />
+            <SolidColorBrush x:Key="BorderStrongBrush" Color="#3A414A" />
+            <SolidColorBrush x:Key="InputBackgroundBrush" Color="#101214" />
+            <SolidColorBrush x:Key="NavSelectedBrush" Color="#1B1F24" />
+            <SolidColorBrush x:Key="NavHoverBrush" Color="#181B20" />
+            <SolidColorBrush x:Key="FocusBrush" Color="#3A414A" />
+            <SolidColorBrush x:Key="SuccessBrush" Color="#3D9B5F" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#C4922A" />
+            <SolidColorBrush x:Key="ErrorBrush" Color="#C45C5C" />
+            <SolidColorBrush x:Key="InformationBrush" Color="#6B8AAB" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F4F5" />
+            <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#EAEBEC" />
+            <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="CardElevatedBrush" Color="#F7F8F9" />
+            <SolidColorBrush x:Key="CardHoverBrush" Color="#ECEDEF" />
+            <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#EDEEEF" />
+            <SolidColorBrush x:Key="PrimaryTextBrush" Color="#101214" />
+            <SolidColorBrush x:Key="SecondaryTextBrush" Color="#5C636C" />
+            <SolidColorBrush x:Key="MutedTextBrush" Color="#7A828C" />
+            <SolidColorBrush x:Key="DisabledTextBrush" Color="#A0A6AE" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#1A1D21" />
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#2E3338" />
+            <SolidColorBrush x:Key="PrimaryActionForegroundBrush" Color="#F4F5F6" />
+            <SolidColorBrush x:Key="AccentStrongBrush" Color="#2F7A4A" />
+            <SolidColorBrush x:Key="BorderSubtleBrush" Color="#D5D8DC" />
+            <SolidColorBrush x:Key="BorderStrongBrush" Color="#B8BDC4" />
+            <SolidColorBrush x:Key="InputBackgroundBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="NavSelectedBrush" Color="#E0E2E5" />
+            <SolidColorBrush x:Key="NavHoverBrush" Color="#E8E9EB" />
+            <SolidColorBrush x:Key="FocusBrush" Color="#B8BDC4" />
+            <SolidColorBrush x:Key="SuccessBrush" Color="#2F7A4A" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#A67A1F" />
+            <SolidColorBrush x:Key="ErrorBrush" Color="#B04444" />
+            <SolidColorBrush x:Key="InformationBrush" Color="#4F6F8F" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

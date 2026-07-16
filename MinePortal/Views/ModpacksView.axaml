@@ -9,7 +9,7 @@
         <Border Classes="card">
             <Grid ColumnDefinitions="*,220,140,Auto" ColumnSpacing="12">
                 <StackPanel>
-                    <TextBlock Text="CurseForge modpacks" FontSize="30" FontWeight="Bold" />
+                    <TextBlock Text="Discover" FontSize="24" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding StatusMessage}" Classes="secondary" />
                 </StackPanel>
                 <TextBox Grid.Column="1" Text="{Binding SearchQuery}" PlaceholderText="Search modpacks" VerticalAlignment="Center" />

@@ -16,14 +16,13 @@
                   ColumnSpacing="14">
                 <Border Width="42"
                         Height="42"
-                        CornerRadius="13"
-                        Background="{DynamicResource AccentBrush}">
+                        Classes="icon-surface">
                     <TextBlock Text="M"
                                FontSize="22"
                                FontWeight="Bold"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
-                               Foreground="White" />
+                               Classes="secondary" />
                 </Border>
                 <StackPanel Grid.Column="1"
                             Spacing="2"

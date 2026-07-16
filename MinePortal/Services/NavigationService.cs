@@ -28,4 +28,11 @@ public sealed class NavigationService(IServiceProvider serviceProvider) : INavig
     {
         CurrentViewModel = serviceProvider.GetRequiredService<TViewModel>();
     }
+
+    public void NavigateTo<TViewModel>(Action<TViewModel> configure) where TViewModel : ViewModelBase
+    {
+        var viewModel = serviceProvider.GetRequiredService<TViewModel>();
+        configure(viewModel);
+        CurrentViewModel = viewModel;
+    }
 }

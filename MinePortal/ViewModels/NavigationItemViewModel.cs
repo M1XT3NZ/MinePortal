@@ -5,7 +5,7 @@ namespace MinePortal.ViewModels;
 
 public sealed partial class NavigationItemViewModel(
     string title,
-    string icon,
+    string abbreviation,
     Type viewModelType,
     Action<NavigationItemViewModel> navigate) : ObservableObject
 {
@@ -14,7 +14,7 @@ public sealed partial class NavigationItemViewModel(
 
     public string Title { get; } = title;
 
-    public string Icon { get; } = icon;
+    public string Abbreviation { get; } = abbreviation;
 
     public Type ViewModelType { get; } = viewModelType;
 

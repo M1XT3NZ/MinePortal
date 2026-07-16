@@ -6,7 +6,7 @@ using MinePortal.Services;
 
 namespace MinePortal.ViewModels;
 
-public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeService) : PageViewModelBase("Modpacks"), IInitializableViewModel
+public sealed partial class ModpacksViewModel(ICurseForgeService curseForgeService) : PageViewModelBase("Discover"), IInitializableViewModel
 {
     [ObservableProperty]
     private string _searchQuery = string.Empty;

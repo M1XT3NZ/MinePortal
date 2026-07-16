@@ -1,7 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MinePortal.ViewModels"
-        xmlns:models="using:MinePortal.Models"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1240" d:DesignHeight="760"
@@ -15,54 +14,75 @@
         MinHeight="680"
         Background="{DynamicResource AppBackgroundBrush}">
 
-    <Grid ColumnDefinitions="260,*">
+    <Grid ColumnDefinitions="Auto,*">
         <Border Grid.Column="0"
+                Width="{Binding SidebarWidth}"
                 Background="{DynamicResource SidebarBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="0,0,1,0"
-                Padding="20">
+                Padding="12">
             <Grid RowDefinitions="Auto,*,Auto">
-                <StackPanel Spacing="14">
-                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                        <Border Width="44"
-                                Height="44"
-                                CornerRadius="14"
-                                Background="{DynamicResource AccentBrush}">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Border Width="36"
+                                Height="36"
+                                Classes="icon-surface">
                             <TextBlock Text="MP"
-                                       FontWeight="Black"
-                                       Foreground="White"
+                                       FontWeight="Bold"
+                                       FontSize="12"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center" />
                         </Border>
-                        <StackPanel>
-                            <TextBlock Text="MinePortal" FontSize="20" FontWeight="Bold" />
-                            <TextBlock Text="Minecraft launcher" Classes="muted" FontSize="12" />
+                        <StackPanel Grid.Column="1"
+                                    Spacing="2"
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding IsSidebarExpanded}">
+                            <TextBlock Text="MinePortal" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Minecraft launcher" Classes="muted" FontSize="11" />
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
 
-                    <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,8" />
+                    <Button Command="{Binding AddInstanceCommand}"
+                            Classes="primary"
+                            HorizontalAlignment="Stretch"
+                            Content="{Binding AddInstanceLabel}"
+                            ToolTip.Tip="Create a new instance" />
+
+                    <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" />
 
                     <ItemsControl ItemsSource="{Binding NavigationItems}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:NavigationItemViewModel">
                                 <Button Command="{Binding NavigateCommand}"
-                                        Classes="ghost"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        Padding="0"
-                                        Margin="0,3">
-                                    <Border CornerRadius="14"
-                                            Padding="12,10"
+                                        Classes="nav"
+                                        Margin="0,2"
+                                        ToolTip.Tip="{Binding Title}">
+                                    <Border CornerRadius="8"
+                                            Padding="10,8"
                                             Background="{Binding IsSelected, Converter={StaticResource NavSelectionBrushConverter}}">
-                                        <Grid ColumnDefinitions="30,*">
-                                            <TextBlock Grid.Column="0"
-                                                       Text="{Binding Icon}"
-                                                       FontSize="17"
-                                                       HorizontalAlignment="Center" />
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <Border Width="3"
+                                                    Height="16"
+                                                    CornerRadius="2"
+                                                    Margin="0,0,10,0"
+                                                    Background="{DynamicResource PrimaryTextBrush}"
+                                                    IsVisible="{Binding IsSelected}"
+                                                    VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1"
                                                        Text="{Binding Title}"
                                                        FontWeight="SemiBold"
-                                                       VerticalAlignment="Center" />
+                                                       FontSize="13"
+                                                       VerticalAlignment="Center"
+                                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarExpanded}"
+                                                       Classes.muted="{Binding !IsSelected}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Abbreviation}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="12"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarCollapsed}"
+                                                       Classes.muted="{Binding !IsSelected}" />
                                         </Grid>
                                     </Border>
                                 </Button>
@@ -71,59 +91,80 @@
                     </ItemsControl>
                 </StackPanel>
 
-                <Border Grid.Row="2"
-                        Classes="card"
-                        Padding="14"
-                        CornerRadius="16">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Active account" Classes="muted" FontSize="12" />
-                        <TextBlock Text="{Binding AccountDisplayName}" FontWeight="SemiBold" />
-                    </StackPanel>
-                </Border>
+                <StackPanel Grid.Row="2" Spacing="8">
+                    <Border Classes="card"
+                            Padding="12"
+                            IsVisible="{Binding IsSidebarExpanded}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Active account" Classes="muted" FontSize="11" />
+                            <TextBlock Text="{Binding AccountDisplayName}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+                    <Button Command="{Binding ToggleSidebarCommand}"
+                            Classes="ghost"
+                            HorizontalAlignment="Stretch"
+                            Content="{Binding SidebarToggleLabel}"
+                            ToolTip.Tip="Collapse or expand sidebar" />
+                </StackPanel>
             </Grid>
         </Border>
 
-        <Grid Grid.Column="1" RowDefinitions="76,*">
+        <Grid Grid.Column="1" RowDefinitions="Auto,*">
             <Border Grid.Row="0"
-                    Padding="28,18"
+                    Padding="24,16"
                     Background="{DynamicResource AppBackgroundBrush}"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,0,1">
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                    <StackPanel>
-                        <TextBlock Text="{Binding CurrentViewModel.Title}" FontSize="24" FontWeight="Bold" />
-                        <TextBlock Text="Vanilla, CurseForge, accounts, downloads, and settings in one place."
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="{Binding CurrentViewModel.Title}" FontSize="22" FontWeight="SemiBold" />
+                            <ProgressBar IsIndeterminate="True"
+                                         Width="48"
+                                         Height="4"
+                                         VerticalAlignment="Center"
+                                         IsVisible="{Binding IsBusy}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding PageDescription}"
                                    Classes="secondary"
                                    FontSize="13" />
                     </StackPanel>
 
-                    <Border Grid.Column="1"
-                            Classes="card"
-                            CornerRadius="16"
-                            Padding="12,8"
-                            Margin="0,0,12,0">
-                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource AccentStrongBrush}">
-                                <TextBlock Text="●" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                            <TextBlock Text="{Binding AccountDisplayName}" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
-
-                    <Button Grid.Column="2"
-                            Command="{Binding ToggleThemeCommand}"
-                            Classes="ghost">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="Theme" />
-                            <TextBlock Text="{Binding ThemeLabel}" Classes="secondary" />
-                        </StackPanel>
-                    </Button>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center">
+                        <Button Command="{Binding GoToDownloadsCommand}"
+                                Classes="secondary"
+                                Content="Downloads"
+                                ToolTip.Tip="Open downloads" />
+                        <Button Command="{Binding ToggleThemeCommand}"
+                                Classes="secondary"
+                                Content="{Binding ThemeButtonLabel}"
+                                ToolTip.Tip="Toggle light and dark theme" />
+                        <Button Command="{Binding GoToAccountsCommand}"
+                                Classes="secondary"
+                                ToolTip.Tip="Accounts">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Ellipse Width="7"
+                                         Height="7"
+                                         VerticalAlignment="Center"
+                                         Fill="{DynamicResource SuccessBrush}"
+                                         IsVisible="{Binding IsAccountSignedIn}" />
+                                <TextBlock Text="{Binding AccountDisplayName}"
+                                           VerticalAlignment="Center"
+                                           FontSize="13"
+                                           MaxWidth="140"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
             </Border>
 
             <ContentControl Grid.Row="1"
                             Content="{Binding CurrentViewModel}"
-                            Margin="28" />
+                            Margin="24" />
         </Grid>
     </Grid>
 

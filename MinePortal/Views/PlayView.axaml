@@ -34,8 +34,13 @@
                         <DataTemplate x:DataType="models:MinecraftInstance">
                             <Border CornerRadius="14" Padding="12" Margin="0,3">
                                 <Grid ColumnDefinitions="44,*,Auto">
-                                    <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentBrush}">
-                                        <TextBlock Text="▣" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Border Width="34" Height="34" Classes="icon-surface">
+                                        <TextBlock Text="{Binding Name, Converter={StaticResource InitialsConverter}}"
+                                                   Classes="secondary"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />

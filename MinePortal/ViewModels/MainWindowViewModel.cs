@@ -23,6 +23,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _themeLabel = "Dark";
 
+    [ObservableProperty]
+    private bool _isSidebarCollapsed;
+
+    [ObservableProperty]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    private double _sidebarWidth = 240;
+
     public MainWindowViewModel(
         INavigationService navigationService,
         IAuthenticationService authenticationService,
@@ -34,13 +43,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         NavigationItems =
         [
-            new("Home", "⌂", typeof(HomeViewModel), Navigate),
-            new("Play", "▶", typeof(PlayViewModel), Navigate),
-            new("Instances", "▦", typeof(InstancesViewModel), Navigate),
-            new("Modpacks", "✦", typeof(ModpacksViewModel), Navigate),
-            new("Downloads", "⇣", typeof(DownloadsViewModel), Navigate),
-            new("Accounts", "◉", typeof(AccountsViewModel), Navigate),
-            new("Settings", "⚙", typeof(SettingsViewModel), Navigate)
+            new("Home", "Ho", typeof(HomeViewModel), Navigate),
+            new("Play", "Pl", typeof(PlayViewModel), Navigate),
+            new("Library", "Li", typeof(InstancesViewModel), Navigate),
+            new("Discover", "Di", typeof(ModpacksViewModel), Navigate),
+            new("Downloads", "Dl", typeof(DownloadsViewModel), Navigate),
+            new("Accounts", "Ac", typeof(AccountsViewModel), Navigate),
+            new("Settings", "Se", typeof(SettingsViewModel), Navigate)
         ];
 
         _navigationService.CurrentViewModelChanged += (_, viewModel) =>
@@ -60,18 +69,67 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public string AccountDisplayName => CurrentAccount?.Username ?? "Not signed in";
 
+    public string PageDescription => CurrentViewModel switch
+    {
+        HomeViewModel => "Launch recent worlds and review launcher status.",
+        PlayViewModel => "Choose an instance and launch with optional JVM arguments.",
+        InstancesViewModel => "Create, edit, and maintain installed instances.",
+        ModpacksViewModel => "Browse and install CurseForge modpacks.",
+        DownloadsViewModel => "Monitor download queue progress and logs.",
+        AccountsViewModel => "Manage Microsoft account sign-in for Minecraft.",
+        SettingsViewModel => "Configure Java, memory, theme, and paths.",
+        _ => "Vanilla, CurseForge, accounts, downloads, and settings in one place."
+    };
+
+    public bool IsAccountSignedIn => CurrentAccount is not null;
+
+    public string SidebarToggleLabel => IsSidebarCollapsed ? "Expand" : "Collapse Sidebar";
+
+    public string AddInstanceLabel => IsSidebarCollapsed ? "+" : "+ Add Instance";
+
+    public string ThemeButtonLabel => $"Theme · {ThemeLabel}";
+
+    public bool IsSidebarExpanded => !IsSidebarCollapsed;
+
     partial void OnCurrentAccountChanged(Account? value)
     {
         OnPropertyChanged(nameof(AccountDisplayName));
+        OnPropertyChanged(nameof(IsAccountSignedIn));
+    }
+
+    partial void OnCurrentViewModelChanged(ViewModelBase value)
+    {
+        OnPropertyChanged(nameof(PageDescription));
+    }
+
+    partial void OnIsSidebarCollapsedChanged(bool value)
+    {
+        SidebarWidth = value ? 72 : 240;
+        OnPropertyChanged(nameof(SidebarToggleLabel));
+        OnPropertyChanged(nameof(AddInstanceLabel));
+        OnPropertyChanged(nameof(IsSidebarExpanded));
+    }
+
+    partial void OnThemeLabelChanged(string value)
+    {
+        OnPropertyChanged(nameof(ThemeButtonLabel));
     }
 
     [RelayCommand]
     private async Task InitializeAsync()
     {
-        CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
-        var settings = await _settingsService.LoadAsync();
-        ThemeLabel = settings.Theme;
-        ApplyTheme(settings.Theme);
+        IsBusy = true;
+        try
+        {
+            CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
+            var settings = await _settingsService.LoadAsync();
+            ThemeLabel = settings.Theme;
+            ApplyTheme(settings.Theme);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -83,6 +141,33 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         ThemeLabel = settings.Theme;
         ApplyTheme(settings.Theme);
+    }
+
+    [RelayCommand]
+    private void AddInstance()
+    {
+        _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
+        {
+            viewModel.OpenCreateEditorOnInitialize = true;
+        });
+    }
+
+    [RelayCommand]
+    private void GoToDownloads()
+    {
+        _navigationService.NavigateTo<DownloadsViewModel>();
+    }
+
+    [RelayCommand]
+    private void GoToAccounts()
+    {
+        _navigationService.NavigateTo<AccountsViewModel>();
+    }
+
+    [RelayCommand]
+    private void ToggleSidebar()
+    {
+        IsSidebarCollapsed = !IsSidebarCollapsed;
     }
 
     private void Navigate(NavigationItemViewModel item)

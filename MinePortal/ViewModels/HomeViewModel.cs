@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Models;
@@ -6,60 +8,227 @@ using MinePortal.Services;
 
 namespace MinePortal.ViewModels;
 
-public sealed partial class HomeViewModel(
-    IInstanceService instanceService,
-    IMinecraftService minecraftService,
-    ILauncherService launcherService,
-    ISettingsService settingsService) : PageViewModelBase("Home"), IInitializableViewModel
+public sealed partial class HomeViewModel : PageViewModelBase, IInitializableViewModel
 {
-    [ObservableProperty]
-    private MinecraftInstance? _recentInstance;
-
-    [ObservableProperty]
-    private string _latestInstalledVersion = "Checking...";
+    private readonly IInstanceService _instanceService;
+    private readonly ILauncherService _launcherService;
+    private readonly ISettingsService _settingsService;
+    private readonly IAuthenticationService _authenticationService;
+    private readonly INavigationService _navigationService;
+    private bool _isSubscribedToAccount;
 
     [ObservableProperty]
     private string _statusMessage = "Ready";
 
-    public ObservableCollection<string> NewsItems { get; } =
-    [
-        "MinePortal preview shell is ready for Vanilla and CurseForge workflows.",
-        "Navigation, account, settings, downloads, and instance services are injectable.",
-        "Future loaders are modeled now: Fabric, Forge, NeoForge, and Quilt."
-    ];
+    [ObservableProperty]
+    private bool _isLoading = true;
+
+    [ObservableProperty]
+    private Account? _currentAccount;
+
+    public HomeViewModel(
+        IInstanceService instanceService,
+        ILauncherService launcherService,
+        ISettingsService settingsService,
+        IAuthenticationService authenticationService,
+        INavigationService navigationService)
+        : base("Home")
+    {
+        _instanceService = instanceService;
+        _launcherService = launcherService;
+        _settingsService = settingsService;
+        _authenticationService = authenticationService;
+        _navigationService = navigationService;
+    }
+
+    public ObservableCollection<PackTileViewModel> InstanceTiles { get; } = [];
+
+    public bool HasInstances => InstanceTiles.Count > 0;
+
+    public bool ShowEmptyInstances => !IsLoading && !HasInstances;
+
+    public string AccountDisplayName => CurrentAccount?.Username ?? "Not signed in";
+
+    public string AccountDetail => CurrentAccount?.Email ?? "Sign in with Microsoft to launch online.";
+
+    public bool IsAccountSignedIn => CurrentAccount is not null;
+
+    public string InstanceCountLabel => InstanceTiles.Count == 1
+        ? "1 instance"
+        : $"{InstanceTiles.Count} instances";
 
     [RelayCommand]
     private async Task InitializeAsync()
     {
-        var instances = await instanceService.GetInstancesAsync();
-        RecentInstance = instances.OrderByDescending(instance => instance.LastPlayed).FirstOrDefault();
+        IsLoading = true;
+        try
+        {
+            if (!_isSubscribedToAccount)
+            {
+                _authenticationService.CurrentAccountChanged += OnAccountChanged;
+                _isSubscribedToAccount = true;
+            }
 
-        var latestInstalled = (await minecraftService.GetAvailableVersionsAsync())
-            .FirstOrDefault(version => version.IsInstalled && version.IsLatest);
-
-        LatestInstalledVersion = latestInstalled?.Id ?? "No version installed";
+            CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
+            await RefreshInstancesAsync();
+            StatusMessage = HasInstances ? "Ready" : "Create an instance to get started.";
+        }
+        finally
+        {
+            IsLoading = false;
+            NotifyHomeState();
+        }
     }
 
-    [RelayCommand(CanExecute = nameof(CanQuickPlay))]
-    private async Task QuickPlayAsync()
+    [RelayCommand]
+    private void CreateInstance()
     {
-        if (RecentInstance is null)
+        _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
         {
+            viewModel.OpenCreateEditorOnInitialize = true;
+        });
+    }
+
+    [RelayCommand]
+    private async Task SignInAsync()
+    {
+        try
+        {
+            StatusMessage = "Starting Microsoft login...";
+            CurrentAccount = await _authenticationService.LoginWithMicrosoftAsync();
+            StatusMessage = $"Signed in as {CurrentAccount.Username}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Microsoft login failed: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void GoToAccounts()
+    {
+        _navigationService.NavigateTo<AccountsViewModel>();
+    }
+
+    [RelayCommand]
+    private void GoToDiscover()
+    {
+        _navigationService.NavigateTo<ModpacksViewModel>();
+    }
+
+    [RelayCommand]
+    private void GoToLibrary()
+    {
+        _navigationService.NavigateTo<InstancesViewModel>();
+    }
+
+    partial void OnCurrentAccountChanged(Account? value)
+    {
+        OnPropertyChanged(nameof(AccountDisplayName));
+        OnPropertyChanged(nameof(AccountDetail));
+        OnPropertyChanged(nameof(IsAccountSignedIn));
+    }
+
+    partial void OnIsLoadingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowEmptyInstances));
+    }
+
+    private async Task RefreshInstancesAsync()
+    {
+        var instances = await _instanceService.GetInstancesAsync();
+
+        InstanceTiles.Clear();
+        foreach (var instance in instances.OrderByDescending(instance => instance.LastPlayed ?? DateTimeOffset.MinValue))
+        {
+            InstanceTiles.Add(new PackTileViewModel(
+                instance,
+                tile => LaunchInstanceAsync(tile.Instance),
+                tile => OpenInstanceFolderAsync(tile.Instance),
+                tile =>
+                {
+                    OpenInstanceSettings(tile.Instance);
+                    return Task.CompletedTask;
+                },
+                instance.Type == InstanceType.CurseForge
+                    ? tile =>
+                    {
+                        RepairInstance(tile.Instance);
+                        return Task.CompletedTask;
+                    }
+                    : null));
+        }
+
+        NotifyHomeState();
+    }
+
+    private async Task LaunchInstanceAsync(MinecraftInstance instance)
+    {
+        StatusMessage = $"Launching {instance.Name}...";
+        await _launcherService.LaunchAsync(instance, await _settingsService.LoadAsync());
+        StatusMessage = $"{instance.Name} launch command prepared.";
+    }
+
+    private async Task OpenInstanceFolderAsync(MinecraftInstance instance)
+    {
+        var settings = await _settingsService.LoadAsync();
+        var path = string.IsNullOrWhiteSpace(instance.GameDirectory)
+            ? settings.MinecraftDirectory
+            : instance.GameDirectory;
+
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+        {
+            StatusMessage = "Instance folder is not available yet.";
             return;
         }
 
-        StatusMessage = $"Launching {RecentInstance.Name}...";
-        await launcherService.LaunchAsync(RecentInstance, await settingsService.LoadAsync());
-        StatusMessage = $"{RecentInstance.Name} launch command prepared.";
+        OpenPath(path);
+        StatusMessage = $"Opened folder for {instance.Name}.";
     }
 
-    private bool CanQuickPlay()
+    private void OpenInstanceSettings(MinecraftInstance instance)
     {
-        return RecentInstance is not null;
+        _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
+        {
+            viewModel.PendingEditInstanceId = instance.Id;
+        });
     }
 
-    partial void OnRecentInstanceChanged(MinecraftInstance? value)
+    private void RepairInstance(MinecraftInstance instance)
     {
-        QuickPlayCommand.NotifyCanExecuteChanged();
+        _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
+        {
+            viewModel.PendingEditInstanceId = instance.Id;
+            viewModel.PendingRepairOnInitialize = true;
+        });
+    }
+
+    private void OnAccountChanged(object? sender, Account? account)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => CurrentAccount = account);
+    }
+
+    private void NotifyHomeState()
+    {
+        OnPropertyChanged(nameof(HasInstances));
+        OnPropertyChanged(nameof(ShowEmptyInstances));
+        OnPropertyChanged(nameof(InstanceCountLabel));
+    }
+
+    private static void OpenPath(string path)
+    {
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            Process.Start(new ProcessStartInfo("explorer", $"\"{path}\"") { UseShellExecute = true });
+            return;
+        }
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        {
+            Process.Start("open", path);
+            return;
+        }
+
+        Process.Start("xdg-open", path);
     }
 }
