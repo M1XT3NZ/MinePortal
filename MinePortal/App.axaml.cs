@@ -67,6 +67,7 @@ public partial class App : Application
         services.AddTransient<HomeViewModel>();
         services.AddTransient<PlayViewModel>();
         services.AddTransient<InstancesViewModel>();
+        services.AddTransient<InstanceEditorViewModel>();
         services.AddTransient<ModpacksViewModel>();
         services.AddTransient<DownloadsViewModel>();
         services.AddTransient<AccountsViewModel>();

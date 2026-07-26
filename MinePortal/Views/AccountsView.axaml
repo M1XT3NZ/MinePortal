@@ -4,41 +4,189 @@
                                 xmlns:vm="using:MinePortal.ViewModels"
                                 x:Class="MinePortal.Views.AccountsView"
                                 x:DataType="vm:AccountsViewModel">
-    <Grid ColumnDefinitions="1.1*,*" ColumnSpacing="18">
+    <Grid RowDefinitions="Auto,*" RowSpacing="18">
         <Border Classes="card">
-            <StackPanel Spacing="18">
-                <TextBlock Text="Microsoft account" FontSize="30" FontWeight="Bold" />
-                <TextBlock Text="{Binding StatusMessage}" Classes="secondary" TextWrapping="Wrap" />
-
-                <Border Width="132"
-                        Height="132"
-                        CornerRadius="32"
-                        Background="{DynamicResource PanelBackgroundBrush}"
-                        HorizontalAlignment="Left">
-                    <TextBlock Text="👤" FontSize="58" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
                 <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding Username}" FontSize="26" FontWeight="Bold" />
-                    <TextBlock Text="{Binding Email}" Classes="secondary" />
+                    <TextBlock Text="Account"
+                               FontSize="30"
+                               FontWeight="Bold" />
+                    <TextBlock Text="Manage the Microsoft profile MinePortal uses for authenticated Minecraft launches."
+                               Classes="secondary"
+                               TextWrapping="Wrap" />
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button Command="{Binding LoginCommand}" Classes="primary" Content="Microsoft Login" />
-                    <Button Command="{Binding SwitchAccountCommand}" Content="Switch account" />
-                    <Button Command="{Binding LogoutCommand}" Content="Logout" />
-                </StackPanel>
-            </StackPanel>
+                <Border Grid.Column="1"
+                        Classes="badge"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ProgressBar Width="34"
+                                     IsIndeterminate="True"
+                                     IsVisible="{Binding IsBusy}" />
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Classes="secondary"
+                                   FontSize="12"
+                                   MaxWidth="320"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Border>
 
-        <Border Grid.Column="1" Classes="card">
-            <StackPanel Spacing="12">
-                <TextBlock Text="Account capabilities" FontSize="18" FontWeight="SemiBold" />
-                <TextBlock Text="• MinePortal-owned Microsoft login window" Classes="secondary" TextWrapping="Wrap" />
-                <TextBlock Text="• Xbox Live, XSTS, and Minecraft Services token exchange" Classes="secondary" TextWrapping="Wrap" />
-                <TextBlock Text="• Java Edition ownership/profile check before launch" Classes="secondary" TextWrapping="Wrap" />
-                <TextBlock Text="• Local account cache for silent restore" Classes="secondary" TextWrapping="Wrap" />
-            </StackPanel>
-        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="1.15*,0.85*" ColumnSpacing="18">
+            <Border Classes="card">
+                <StackPanel Spacing="18">
+                    <Grid ColumnDefinitions="170,*" ColumnSpacing="18">
+                        <Border Width="164"
+                                Height="164"
+                                CornerRadius="18"
+                                ClipToBounds="True"
+                                Background="{DynamicResource PanelBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1">
+                            <Panel>
+                                <TextBlock Text="{Binding AvatarInitials}"
+                                           FontSize="42"
+                                           FontWeight="Bold"
+                                           Classes="muted"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasMinecraftHead}" />
+                                <Image Source="{Binding MinecraftHead}"
+                                       Stretch="Uniform"
+                                       RenderOptions.BitmapInterpolationMode="None"
+                                       IsVisible="{Binding HasMinecraftHead}" />
+                            </Panel>
+                        </Border>
+
+                        <StackPanel Grid.Column="1"
+                                    Spacing="10"
+                                    VerticalAlignment="Center">
+                            <Border Classes="badge"
+                                    HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding AccountStateLabel}"
+                                           Classes="secondary"
+                                           FontSize="12" />
+                            </Border>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding Username}"
+                                           FontSize="28"
+                                           FontWeight="Bold"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding ProfileKindLabel}"
+                                           Classes="secondary"
+                                           FontSize="14" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding AccountSummary}"
+                                       Classes="secondary"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding MinecraftHeadStatus}"
+                                       Classes="muted"
+                                       FontSize="12"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Classes="card elevated">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <TextBlock Text="⛏"
+                                       FontSize="22"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="Launch identity"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="Authenticated sessions are used when available. If no Microsoft account is connected, MinePortal can still launch using its offline fallback."
+                                           Classes="secondary"
+                                           FontSize="13"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Command="{Binding LoginCommand}"
+                                Classes="primary"
+                                Content="{Binding PrimaryActionLabel}" />
+                        <Button Command="{Binding SwitchAccountCommand}"
+                                Content="Switch account"
+                                IsVisible="{Binding HasAccount}" />
+                        <Button Command="{Binding LogoutCommand}"
+                                Content="Logout"
+                                IsVisible="{Binding HasAccount}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Classes="card">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="Minecraft identity"
+                               FontSize="18"
+                               FontWeight="SemiBold" />
+
+                    <Border Classes="icon-surface" Padding="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Profile UUID"
+                                       Classes="muted"
+                                       FontSize="11" />
+                            <TextBlock Text="{Binding AccountIdentifierLabel}"
+                                       FontSize="13"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="icon-surface" Padding="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Xbox user id"
+                                       Classes="muted"
+                                       FontSize="11" />
+                            <TextBlock Text="{Binding XuidLabel}"
+                                       FontSize="13"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="icon-surface" Padding="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Minecraft session"
+                                       Classes="muted"
+                                       FontSize="11" />
+                            <TextBlock Text="{Binding SessionExpiryLabel}"
+                                       FontSize="13"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Padding="12"
+                            CornerRadius="8"
+                            Background="{DynamicResource PanelBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Account capabilities"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="• Microsoft login in a MinePortal-owned window"
+                                       Classes="secondary"
+                                       FontSize="13"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="• Xbox Live, XSTS, and Minecraft Services token exchange"
+                                       Classes="secondary"
+                                       FontSize="13"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="• Java Edition ownership and profile checks before launch"
+                                       Classes="secondary"
+                                       FontSize="13"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="• Silent restore from the local account cache"
+                                       Classes="secondary"
+                                       FontSize="13"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </views:InitializableUserControl>

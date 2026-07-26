@@ -1,0 +1,236 @@
+<views:InitializableUserControl xmlns="https://github.com/avaloniaui"
+                                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                xmlns:models="using:MinePortal.Models"
+                                xmlns:views="using:MinePortal.Views"
+                                xmlns:vm="using:MinePortal.ViewModels"
+                                x:Class="MinePortal.Views.InstanceEditorView"
+                                x:DataType="vm:InstanceEditorViewModel">
+    <ScrollViewer>
+        <StackPanel Spacing="18"
+                    MaxWidth="860"
+                    HorizontalAlignment="Left">
+            <Border Classes="card">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding EditorTitle}"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding InstanceMetaLabel}"
+                                   Classes="secondary"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Classes="muted"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Top">
+                        <ProgressBar Width="48"
+                                     IsIndeterminate="True"
+                                     IsVisible="{Binding IsBusy}" />
+                        <Button Command="{Binding CancelMaintenanceCommand}"
+                                Content="Cancel"
+                                IsVisible="{Binding CanCancelMaintenance}" />
+                        <Button Command="{Binding CancelCommand}"
+                                Content="Back" />
+                        <Button Command="{Binding SaveCommand}"
+                                Classes="primary"
+                                Content="{Binding SaveButtonLabel}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Classes="card"
+                    IsVisible="{Binding !IsEditorReady}">
+                <TextBlock Text="{Binding StatusMessage}"
+                           Classes="secondary"
+                           TextWrapping="Wrap" />
+            </Border>
+
+            <Grid ColumnDefinitions="*,*"
+                  ColumnSpacing="18"
+                  IsEnabled="{Binding IsFormEnabled}"
+                  IsVisible="{Binding IsEditorReady}">
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Instance"
+                                   FontSize="18"
+                                   FontWeight="SemiBold" />
+
+                        <StackPanel Spacing="8"
+                                    IsVisible="{Binding CanChooseInstance}">
+                            <TextBlock Text="Editing instance" Classes="muted" />
+                            <ComboBox ItemsSource="{Binding EditableInstances}"
+                                      SelectedItem="{Binding SelectedEditableInstance}"
+                                      MaxDropDownHeight="360"
+                                      HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:MinecraftInstance">
+                                        <Grid ColumnDefinitions="*,Auto" MinWidth="280">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" />
+                                                <TextBlock Text="{Binding Type}"
+                                                           Classes="muted"
+                                                           FontSize="11" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding MinecraftVersion, StringFormat='Minecraft {0}'}"
+                                                       Classes="muted"
+                                                       Margin="12,0,0,0"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="Switch to another installed instance without returning to the Library."
+                                       Classes="muted"
+                                       FontSize="12"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <TextBlock Text="Name" Classes="muted" />
+                        <TextBox Text="{Binding InstanceName}"
+                                 PlaceholderText="Survival 1.21" />
+
+                        <StackPanel Spacing="8"
+                                    IsVisible="{Binding CanChooseModpackVersion}">
+                            <TextBlock Text="Modpack version" Classes="muted" />
+                            <ComboBox ItemsSource="{Binding AvailableModpackVersions}"
+                                      SelectedItem="{Binding SelectedModpackVersion}"
+                                      MaxDropDownHeight="360"
+                                      HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ModpackFileVersion">
+                                        <Grid ColumnDefinitions="*,Auto" MinWidth="280">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding DisplayName}" />
+                                                <TextBlock Text="{Binding FileName}"
+                                                           Classes="muted"
+                                                           FontSize="11" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding MinecraftVersionLabel}"
+                                                       Classes="muted"
+                                                       Margin="12,0,0,0"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="Save applies the selected CurseForge file (upgrade or downgrade)."
+                                       Classes="muted"
+                                       FontSize="12"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <TextBlock Text="Minecraft version" Classes="muted" />
+                        <ComboBox ItemsSource="{Binding AvailableVersions}"
+                                  SelectedItem="{Binding SelectedMinecraftVersion}"
+                                  MaxDropDownHeight="360"
+                                  HorizontalAlignment="Stretch"
+                                  IsVisible="{Binding IsMinecraftVersionEditable}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:MinecraftVersion">
+                                    <Grid ColumnDefinitions="*,Auto" MinWidth="280">
+                                        <TextBlock Text="{Binding Id}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Type}"
+                                                   Classes="muted"
+                                                   Margin="12,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBox Text="{Binding MinecraftVersionDisplayLabel}"
+                                 IsReadOnly="True"
+                                 IsVisible="{Binding IsMinecraftVersionLocked}" />
+                        <TextBlock Text="Minecraft version is locked for CurseForge modpacks. Choose a modpack version above to upgrade or downgrade the pack."
+                                   Classes="muted"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{Binding IsMinecraftVersionLocked}" />
+
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="8"
+                                    IsVisible="{Binding IsEditingExistingInstance}">
+                            <Button Command="{Binding OpenGameDirectoryCommand}"
+                                    Content="Open folder" />
+                            <Button Command="{Binding RepairCommand}"
+                                    Content="Repair pack"
+                                    IsVisible="{Binding IsModpackInstance}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Launch"
+                                   FontSize="18"
+                                   FontWeight="SemiBold" />
+
+                        <TextBlock Text="Game directory" Classes="muted" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox Text="{Binding GameDirectory}"
+                                     PlaceholderText="Default instance folder" />
+                            <Button Grid.Column="1"
+                                    Command="{Binding BrowseGameDirectoryCommand}"
+                                    Content="Browse" />
+                        </Grid>
+
+                        <TextBlock Text="Java executable" Classes="muted" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox Text="{Binding JavaExecutablePath}"
+                                     PlaceholderText="Use global Java setting" />
+                            <Button Grid.Column="1"
+                                    Command="{Binding BrowseJavaExecutableCommand}"
+                                    Content="Browse" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Minimum RAM (MB)" Classes="muted" />
+                                <NumericUpDown Value="{Binding MinimumRamMb}"
+                                               Minimum="512"
+                                               Maximum="65536"
+                                               Increment="512" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Text="Maximum RAM (MB)" Classes="muted" />
+                                <NumericUpDown Value="{Binding MaximumRamMb}"
+                                               Minimum="1024"
+                                               Maximum="65536"
+                                               Increment="512" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="JVM arguments" Classes="muted" />
+                        <TextBox Text="{Binding JvmArguments}"
+                                 PlaceholderText="-XX:+UseG1GC" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Window width" Classes="muted" />
+                                <NumericUpDown Value="{Binding ScreenWidth}"
+                                               Minimum="854"
+                                               Maximum="7680"
+                                               Increment="16" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Text="Window height" Classes="muted" />
+                                <NumericUpDown Value="{Binding ScreenHeight}"
+                                               Minimum="480"
+                                               Maximum="4320"
+                                               Increment="16" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</views:InitializableUserControl>

@@ -78,6 +78,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         DownloadsViewModel => "Monitor download queue progress and logs.",
         AccountsViewModel => "Manage Microsoft account sign-in for Minecraft.",
         SettingsViewModel => "Configure Java, memory, theme, and paths.",
+        InstanceEditorViewModel => "Create or edit an instance on a dedicated settings page.",
         _ => "Vanilla, CurseForge, accounts, downloads, and settings in one place."
     };
 
@@ -146,10 +147,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void AddInstance()
     {
-        _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
-        {
-            viewModel.OpenCreateEditorOnInitialize = true;
-        });
+        _navigationService.NavigateTo<InstanceEditorViewModel>(viewModel => viewModel.OpenForCreate());
     }
 
     [RelayCommand]

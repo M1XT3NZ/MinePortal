@@ -46,6 +46,12 @@ dotnet test MinePortal.sln -warnaserror
 - Avalonia MVVM application shell and navigation.
 - Home, Library, Discover, Downloads, Accounts, and Settings flows.
 - Vanilla instance creation and editing.
+- Instance create/edit uses a dedicated editor page opened from Library, Home tiles, and the shell add button.
+- The editor is a focused settings page: instance identity, modpack file version switching, launch options, repair, and open folder. No decorative summary panel.
+- Existing-instance edits include an instance picker so the editor can switch to another installed instance without returning to Library.
+- CurseForge modpack edits replace the writable Minecraft version picker with a read-only locked version and let you pick another CurseForge file version to upgrade or downgrade on save.
+- The instance editor is its own page; the Library sidebar item is not selected while editing.
+- Library keeps list + quick actions; detailed settings live on the editor page.
 - Instance duplication and deletion.
 - Per-instance game directory, memory, Java path, JVM arguments, and window size.
 - Native folder selection for instance and global Minecraft directories.
@@ -116,6 +122,7 @@ Version-specific Java requirement validation and richer installation UX remain o
 - Logout.
 - Authenticated Minecraft sessions.
 - Offline fallback when no valid account is available.
+- Accounts page shows signed-in profile state, session details, and a Minecraft head avatar when the profile UUID can be resolved.
 
 Still open:
 

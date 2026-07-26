@@ -14,8 +14,8 @@ public sealed class CmlibMicrosoftAuthenticationService(IAppDataPaths appDataPat
     // App/developer configuration. A public client id is not a secret, but users
     // should not have to see or edit it.
     //f10bc9ea-100b-49ae-8a4a-dc6fd9bafbe3
-    //private const string BundledMicrosoftClientId = "411e4d44-6db4-4184-a6d1-0df8f236cb3b";
-    private const string BundledMicrosoftClientId = "f10bc9ea-100b-49ae-8a4a-dc6fd9bafbe3";
+    private const string BundledMicrosoftClientId = "411e4d44-6db4-4184-a6d1-0df8f236cb3b";
+    //private const string BundledMicrosoftClientId = "f10bc9ea-100b-49ae-8a4a-dc6fd9bafbe3";
     private const string DeveloperClientIdEnvironmentVariable = "MINEPORTAL_MICROSOFT_CLIENT_ID";
 
     private Account? _currentAccount;

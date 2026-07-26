@@ -17,9 +17,18 @@ public interface ICurseForgeService
 
     Task<MinecraftInstance> InstallModpackAsync(Modpack modpack, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ModpackFileVersion>> GetModpackFilesAsync(
+        int projectId,
+        CancellationToken cancellationToken = default);
+
     Task<MinecraftInstance> CheckForUpdatesAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> InstallUpdateAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> InstallModpackFileAsync(
+        MinecraftInstance instance,
+        int fileId,
+        CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> RepairInstanceAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
 

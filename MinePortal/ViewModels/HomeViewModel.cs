@@ -83,10 +83,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     [RelayCommand]
     private void CreateInstance()
     {
-        _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
-        {
-            viewModel.OpenCreateEditorOnInitialize = true;
-        });
+        _navigationService.NavigateTo<InstanceEditorViewModel>(viewModel => viewModel.OpenForCreate());
     }
 
     [RelayCommand]
@@ -188,17 +185,14 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     private void OpenInstanceSettings(MinecraftInstance instance)
     {
-        _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
-        {
-            viewModel.PendingEditInstanceId = instance.Id;
-        });
+        _navigationService.NavigateTo<InstanceEditorViewModel>(viewModel => viewModel.OpenForEdit(instance.Id));
     }
 
     private void RepairInstance(MinecraftInstance instance)
     {
         _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
         {
-            viewModel.PendingEditInstanceId = instance.Id;
+            viewModel.PendingSelectedInstanceId = instance.Id;
             viewModel.PendingRepairOnInitialize = true;
         });
     }

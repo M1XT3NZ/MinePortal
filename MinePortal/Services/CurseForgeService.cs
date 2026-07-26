@@ -147,6 +147,24 @@ public sealed class CurseForgeService(
         }
     }
 
+    public async Task<IReadOnlyList<ModpackFileVersion>> GetModpackFilesAsync(
+        int projectId,
+        CancellationToken cancellationToken = default)
+    {
+        if (projectId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(projectId), "CurseForge project id must be positive.");
+        }
+
+        var apiKey = GetApiKey();
+        var files = await GetProjectFilesAsync(projectId, apiKey, cancellationToken);
+        return files
+            .OrderByDescending(file => file.FileDate)
+            .ThenByDescending(file => file.Id)
+            .Select(MapModpackFileVersion)
+            .ToList();
+    }
+
     public async Task<MinecraftInstance> CheckForUpdatesAsync(
         MinecraftInstance instance,
         CancellationToken cancellationToken = default)
@@ -182,33 +200,58 @@ public sealed class CurseForgeService(
         }
 
         var apiKey = GetApiKey();
+        var latestFile = await GetLatestCompatibleFileAsync(
+            instance.CurseForgeProjectId,
+            instance.MinecraftVersion,
+            instance.ModLoaderVersion,
+            apiKey,
+            cancellationToken);
+        if (latestFile is null || latestFile.Id <= 0)
+        {
+            throw new InvalidOperationException(
+                $"CurseForge project {instance.CurseForgeProjectId} does not have a compatible update for Minecraft {instance.MinecraftVersion}.");
+        }
+
+        if (latestFile.Id == instance.CurseForgeFileId)
+        {
+            return await instanceService.SetInstanceUpdateStateAsync(instance.Id, false, cancellationToken);
+        }
+
+        return await InstallModpackFileAsync(instance, latestFile.Id, cancellationToken);
+    }
+
+    public async Task<MinecraftInstance> InstallModpackFileAsync(
+        MinecraftInstance instance,
+        int fileId,
+        CancellationToken cancellationToken = default)
+    {
+        if (instance.Type != InstanceType.CurseForge
+            || instance.CurseForgeProjectId <= 0
+            || string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            throw new InvalidOperationException($"{instance.Name} is not an updateable CurseForge instance.");
+        }
+
+        if (fileId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fileId), "CurseForge file id must be positive.");
+        }
+
+        if (fileId == instance.CurseForgeFileId)
+        {
+            return await instanceService.SetInstanceUpdateStateAsync(instance.Id, false, cancellationToken);
+        }
+
+        var apiKey = GetApiKey();
         var operation = downloadReporter.StartOperation(
             $"Update {instance.Name}",
-            $"Checking latest compatible CurseForge file for {instance.Name}.",
+            $"Installing CurseForge file {fileId} for {instance.Name}.",
             cancellationToken);
         var operationId = operation.Id;
         cancellationToken = operation.CancellationToken;
 
         try
         {
-            var latestFile = await GetLatestCompatibleFileAsync(
-                instance.CurseForgeProjectId,
-                instance.MinecraftVersion,
-                instance.ModLoaderVersion,
-                apiKey,
-                cancellationToken);
-            if (latestFile is null || latestFile.Id <= 0)
-            {
-                throw new InvalidOperationException(
-                    $"CurseForge project {instance.CurseForgeProjectId} does not have a compatible update for Minecraft {instance.MinecraftVersion}.");
-            }
-
-            if (latestFile.Id == instance.CurseForgeFileId)
-            {
-                downloadReporter.CompleteOperation(operationId, $"{instance.Name} is already up to date.");
-                return await instanceService.SetInstanceUpdateStateAsync(instance.Id, false, cancellationToken);
-            }
-
             Directory.CreateDirectory(instance.GameDirectory);
             var backupDirectory = await CreateUpdateBackupAsync(instance.GameDirectory, cancellationToken);
             downloadReporter.ReportTaskProgress(
@@ -220,7 +263,7 @@ public sealed class CurseForgeService(
 
             var archivePath = await DownloadModpackArchiveAsync(
                 instance.CurseForgeProjectId,
-                latestFile.Id,
+                fileId,
                 apiKey,
                 operationId,
                 cancellationToken);
@@ -256,17 +299,28 @@ public sealed class CurseForgeService(
                 .FirstOrDefault(loader => loader.Primary)?.Id
                 ?? manifest.Minecraft.ModLoaders.FirstOrDefault()?.Id
                 ?? instance.ModLoaderVersion;
+
+            var latestCompatible = await GetLatestCompatibleFileAsync(
+                instance.CurseForgeProjectId,
+                minecraftVersion,
+                modLoaderVersion,
+                apiKey,
+                cancellationToken);
+            var hasUpdate = latestCompatible is not null
+                            && latestCompatible.Id > 0
+                            && latestCompatible.Id != fileId;
+
             var updated = await instanceService.UpdateCurseForgeMetadataAsync(
                 instance.Id,
-                latestFile.Id,
+                fileId,
                 manifest.Name,
                 requiredFiles.Count,
                 minecraftVersion,
                 modLoaderVersion,
-                hasUpdate: false,
+                hasUpdate,
                 cancellationToken);
 
-            downloadReporter.CompleteOperation(operationId, $"{updated.Name} updated to CurseForge file {latestFile.Id}.");
+            downloadReporter.CompleteOperation(operationId, $"{updated.Name} updated to CurseForge file {fileId}.");
             return updated;
         }
         catch (OperationCanceledException)
@@ -425,15 +479,8 @@ public sealed class CurseForgeService(
         string apiKey,
         CancellationToken cancellationToken)
     {
-        var uri = BuildUri($"/v1/mods/{projectId}/files", new Dictionary<string, string?>
-        {
-            ["pageSize"] = "1"
-        });
-
-        using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
-        var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeFile>>(response, cancellationToken);
-        var fileId = payload.Data.FirstOrDefault()?.Id ?? 0;
+        var files = await GetProjectFilesAsync(projectId, apiKey, cancellationToken, pageSize: 1, maxFiles: 1);
+        var fileId = files.FirstOrDefault()?.Id ?? 0;
 
         return fileId <= 0
             ? throw new InvalidOperationException($"CurseForge project {projectId} has no downloadable files.")
@@ -447,21 +494,79 @@ public sealed class CurseForgeService(
         string apiKey,
         CancellationToken cancellationToken)
     {
-        var uri = BuildUri($"/v1/mods/{projectId}/files", new Dictionary<string, string?>
-        {
-            ["pageSize"] = "50"
-        });
-
-        using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
-        var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeFile>>(response, cancellationToken);
+        var files = await GetProjectFilesAsync(projectId, apiKey, cancellationToken);
         var loaderGameVersion = GetLoaderGameVersion(modLoaderVersion);
 
-        return payload.Data
+        return files
             .Where(file => IsCompatibleFile(file, minecraftVersion, loaderGameVersion))
             .OrderByDescending(file => file.FileDate)
             .ThenByDescending(file => file.Id)
             .FirstOrDefault();
+    }
+
+    private async Task<IReadOnlyList<CurseForgeFile>> GetProjectFilesAsync(
+        int projectId,
+        string apiKey,
+        CancellationToken cancellationToken,
+        int pageSize = 50,
+        int maxFiles = 200)
+    {
+        var files = new List<CurseForgeFile>();
+        var index = 0;
+
+        while (files.Count < maxFiles)
+        {
+            var remaining = maxFiles - files.Count;
+            var requestPageSize = Math.Min(pageSize, remaining);
+            var uri = BuildUri($"/v1/mods/{projectId}/files", new Dictionary<string, string?>
+            {
+                ["pageSize"] = requestPageSize.ToString(),
+                ["index"] = index.ToString()
+            });
+
+            using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeFile>>(response, cancellationToken);
+            if (payload.Data.Count == 0)
+            {
+                break;
+            }
+
+            files.AddRange(payload.Data);
+            if (payload.Data.Count < requestPageSize)
+            {
+                break;
+            }
+
+            index += payload.Data.Count;
+        }
+
+        return files;
+    }
+
+    private static ModpackFileVersion MapModpackFileVersion(CurseForgeFile file)
+    {
+        var displayName = !string.IsNullOrWhiteSpace(file.DisplayName)
+            ? file.DisplayName.Trim()
+            : !string.IsNullOrWhiteSpace(file.FileName)
+                ? file.FileName.Trim()
+                : $"File {file.Id}";
+        var minecraftVersions = file.GameVersions
+            .Where(version => version.Any(char.IsDigit) && version.Contains('.', StringComparison.Ordinal))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(version => version, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var minecraftVersionLabel = minecraftVersions.Count == 0
+            ? string.Empty
+            : string.Join(", ", minecraftVersions.Take(3));
+
+        return new ModpackFileVersion(
+            file.Id,
+            displayName,
+            file.FileName,
+            file.FileDate,
+            minecraftVersionLabel,
+            file.GameVersions);
     }
 
     private static bool IsCompatibleFile(
@@ -1142,6 +1247,8 @@ public sealed class CurseForgeService(
     private sealed class CurseForgeFile
     {
         public int Id { get; set; }
+
+        public string DisplayName { get; set; } = string.Empty;
 
         public string FileName { get; set; } = string.Empty;
 
