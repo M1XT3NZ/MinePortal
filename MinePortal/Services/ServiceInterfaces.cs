@@ -15,7 +15,10 @@ public interface ICurseForgeService
 {
     Task<IReadOnlyList<Modpack>> SearchModpacksAsync(string query, string? category, CancellationToken cancellationToken = default);
 
-    Task<MinecraftInstance> InstallModpackAsync(Modpack modpack, CancellationToken cancellationToken = default);
+    Task<MinecraftInstance> InstallModpackAsync(
+        Modpack modpack,
+        ModpackInstallOptions options,
+        CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ModpackFileVersion>> GetModpackFilesAsync(
         int projectId,
@@ -134,6 +137,20 @@ public interface IFilePickerService
         CancellationToken cancellationToken = default);
 }
 
+public interface IModpackInstallDialogService
+{
+    Task<ModpackInstallOptions?> ShowAsync(
+        Modpack modpack,
+        IReadOnlyList<ModpackFileVersion> versions,
+        LauncherSettings settings,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IConfirmationDialogService
+{
+    Task<bool> ConfirmInstanceDeletionAsync(string instanceName, CancellationToken cancellationToken = default);
+}
+
 public interface IInstanceService
 {
     Task<IReadOnlyList<MinecraftInstance>> GetInstancesAsync(CancellationToken cancellationToken = default);
@@ -143,10 +160,8 @@ public interface IInstanceService
     Task<MinecraftInstance> CreateVanillaInstanceAsync(MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> CreateCurseForgeInstanceAsync(
-        string name,
-        string minecraftVersion,
+        MinecraftInstanceConfiguration configuration,
         string? modLoaderVersion,
-        string gameDirectory,
         int curseForgeProjectId,
         int curseForgeFileId,
         string curseForgeSlug,

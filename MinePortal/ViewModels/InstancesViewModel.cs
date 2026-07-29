@@ -11,6 +11,7 @@ public sealed partial class InstancesViewModel(
     ICurseForgeService curseForgeService,
     IModLoaderPreparationService modLoaderPreparationService,
     ISettingsService settingsService,
+    IConfirmationDialogService confirmationDialogService,
     INavigationService navigationService) : PageViewModelBase("Library"), IInitializableViewModel
 {
     private CancellationTokenSource? _maintenanceCancellationSource;
@@ -74,6 +75,7 @@ public sealed partial class InstancesViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Could not load instances: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -115,8 +117,23 @@ public sealed partial class InstancesViewModel(
             return;
         }
 
-        IsBusy = true;
         var deletedName = SelectedInstance.Name;
+
+        try
+        {
+            if (!await confirmationDialogService.ConfirmInstanceDeletionAsync(deletedName))
+            {
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not confirm deletion: {exception.Message}";
+            ReportError(StatusMessage);
+            return;
+        }
+
+        IsBusy = true;
 
         try
         {
@@ -127,6 +144,7 @@ public sealed partial class InstancesViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Delete failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -153,6 +171,7 @@ public sealed partial class InstancesViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Duplicate failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -186,6 +205,7 @@ public sealed partial class InstancesViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Update check failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -218,6 +238,7 @@ public sealed partial class InstancesViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Update install failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -252,6 +273,7 @@ public sealed partial class InstancesViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Repair failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {

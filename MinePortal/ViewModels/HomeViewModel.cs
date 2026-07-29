@@ -98,6 +98,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         catch (Exception exception)
         {
             StatusMessage = $"Microsoft login failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
     }
 

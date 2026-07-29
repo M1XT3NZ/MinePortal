@@ -66,6 +66,7 @@ public sealed partial class SettingsViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Java runtime installation failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -108,6 +109,7 @@ public sealed partial class SettingsViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Could not open the file picker: {exception.Message}";
+            ReportError(StatusMessage);
         }
     }
 
@@ -127,6 +129,7 @@ public sealed partial class SettingsViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Could not open the folder picker: {exception.Message}";
+            ReportError(StatusMessage);
         }
     }
 

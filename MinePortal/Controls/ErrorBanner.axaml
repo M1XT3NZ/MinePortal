@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MinePortal.ViewModels"
+             x:Class="MinePortal.Controls.ErrorBanner"
+             x:DataType="vm:PageViewModelBase">
+    <Border Padding="14,10"
+            CornerRadius="8"
+            Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource ErrorBrush}"
+            BorderThickness="1"
+            IsVisible="{Binding HasError}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <TextBlock Text="!"
+                       Classes="error"
+                       FontWeight="Bold"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding ErrorMessage}"
+                       Classes="secondary"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="2"
+                    Command="{Binding DismissErrorCommand}"
+                    Classes="ghost"
+                    Content="Dismiss" />
+        </Grid>
+    </Border>
+</UserControl>

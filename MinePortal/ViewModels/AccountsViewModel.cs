@@ -93,6 +93,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         {
             CurrentAccount = null;
             StatusMessage = $"Account restore failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -114,6 +115,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         catch (Exception exception)
         {
             StatusMessage = $"Microsoft login failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -135,6 +137,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         catch (Exception exception)
         {
             StatusMessage = $"Logout failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -156,6 +159,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         catch (Exception exception)
         {
             StatusMessage = $"Account switch failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {

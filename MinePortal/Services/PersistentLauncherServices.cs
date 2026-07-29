@@ -77,10 +77,8 @@ public sealed class InstanceService(
     }
 
     public async Task<MinecraftInstance> CreateCurseForgeInstanceAsync(
-        string name,
-        string minecraftVersion,
+        MinecraftInstanceConfiguration configuration,
         string? modLoaderVersion,
-        string gameDirectory,
         int curseForgeProjectId,
         int curseForgeFileId,
         string curseForgeSlug,
@@ -93,11 +91,12 @@ public sealed class InstanceService(
         {
             var store = await LoadStoreAsync(cancellationToken);
             var instanceId = Guid.NewGuid().ToString("N");
+            var normalizedConfiguration = NormalizeConfiguration(configuration, instanceId);
             var instance = new MinecraftInstance(
                 instanceId,
-                string.IsNullOrWhiteSpace(name) ? "CurseForge Modpack" : name.Trim(),
+                normalizedConfiguration.Name,
                 InstanceType.CurseForge,
-                string.IsNullOrWhiteSpace(minecraftVersion) ? "latest-release" : minecraftVersion.Trim(),
+                normalizedConfiguration.MinecraftVersion,
                 string.IsNullOrWhiteSpace(modLoaderVersion) ? null : modLoaderVersion.Trim(),
                 null,
                 null,
@@ -105,11 +104,13 @@ public sealed class InstanceService(
                 true,
                 false)
             {
-                GameDirectory = gameDirectory,
-                MinimumRamMb = 4096,
-                MaximumRamMb = 8192,
-                ScreenWidth = 1280,
-                ScreenHeight = 720,
+                GameDirectory = normalizedConfiguration.GameDirectory,
+                MinimumRamMb = normalizedConfiguration.MinimumRamMb,
+                MaximumRamMb = normalizedConfiguration.MaximumRamMb,
+                JavaExecutablePath = normalizedConfiguration.JavaExecutablePath,
+                JvmArguments = normalizedConfiguration.JvmArguments,
+                ScreenWidth = normalizedConfiguration.ScreenWidth,
+                ScreenHeight = normalizedConfiguration.ScreenHeight,
                 CurseForgeProjectId = Math.Max(0, curseForgeProjectId),
                 CurseForgeFileId = Math.Max(0, curseForgeFileId),
                 CurseForgeSlug = curseForgeSlug.Trim(),

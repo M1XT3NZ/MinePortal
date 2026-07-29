@@ -1,0 +1,26 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:MinePortal.Views"
+        x:Class="MinePortal.Views.ConfirmInstanceDeletionWindow"
+        x:DataType="views:ConfirmInstanceDeletionWindow"
+        Width="440"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Title="Delete instance">
+    <StackPanel Margin="24" Spacing="16">
+        <TextBlock Text="Delete instance?" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding InstanceName, StringFormat='Remove {0} from your library?' }"
+                   TextWrapping="Wrap"
+                   FontWeight="SemiBold" />
+        <TextBlock Text="Its game files will remain on disk and can be removed manually if you no longer need them."
+                   Classes="secondary"
+                   TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Click="Cancel_OnClick" Content="Cancel" />
+            <Button Click="Delete_OnClick" Classes="primary" Content="Delete" />
+        </StackPanel>
+    </StackPanel>
+</Window>

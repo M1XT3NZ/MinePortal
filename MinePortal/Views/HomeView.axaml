@@ -42,6 +42,8 @@
                 </Grid>
             </Border>
 
+            <controls:ErrorBanner />
+
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">

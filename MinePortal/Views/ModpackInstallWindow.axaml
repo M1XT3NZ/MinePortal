@@ -1,0 +1,114 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="using:MinePortal.Models"
+        xmlns:vm="using:MinePortal.ViewModels"
+        x:Class="MinePortal.Views.ModpackInstallWindow"
+        x:DataType="vm:ModpackInstallDialogViewModel"
+        Width="680"
+        Height="720"
+        MinHeight="560"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        Title="Configure modpack instance">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="24" RowSpacing="18">
+        <StackPanel Spacing="4">
+            <TextBlock Text="Configure installation" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding ModpackName}" Classes="secondary" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Spacing="14">
+                <TextBlock Text="Instance name" Classes="muted" />
+                <TextBox Text="{Binding InstanceName}" />
+
+                <TextBlock Text="Modpack version" Classes="muted" />
+                <ComboBox ItemsSource="{Binding AvailableVersions}"
+                          SelectedItem="{Binding SelectedVersion}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:ModpackFileVersion">
+                            <TextBlock Text="{Binding SummaryLabel}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <TextBlock Text="Game directory" Classes="muted" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Text="{Binding GameDirectory}"
+                             PlaceholderText="Leave blank for a managed instance folder" />
+                    <Button Grid.Column="1"
+                            Command="{Binding BrowseGameDirectoryCommand}"
+                            Content="Browse" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Minimum RAM (MB)" Classes="muted" />
+                        <NumericUpDown Value="{Binding MinimumRamMb}"
+                                       Minimum="512"
+                                       Maximum="65536"
+                                       Increment="512"
+                                       FormatString="0"
+                                       ShowButtonSpinner="False" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <TextBlock Text="Maximum RAM (MB)" Classes="muted" />
+                        <NumericUpDown Value="{Binding MaximumRamMb}"
+                                       Minimum="512"
+                                       Maximum="65536"
+                                       Increment="512"
+                                       FormatString="0"
+                                       ShowButtonSpinner="False" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="Java executable" Classes="muted" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Text="{Binding JavaExecutablePath}"
+                             PlaceholderText="Use global Java setting" />
+                    <Button Grid.Column="1"
+                            Command="{Binding BrowseJavaExecutableCommand}"
+                            Content="Browse" />
+                </Grid>
+
+                <TextBlock Text="JVM arguments" Classes="muted" />
+                <TextBox Text="{Binding JvmArguments}" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Window width" Classes="muted" />
+                        <NumericUpDown Value="{Binding ScreenWidth}"
+                                       Minimum="1"
+                                       Maximum="16384"
+                                       FormatString="0"
+                                       ShowButtonSpinner="False" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <TextBlock Text="Window height" Classes="muted" />
+                        <NumericUpDown Value="{Binding ScreenHeight}"
+                                       Minimum="1"
+                                       Maximum="16384"
+                                       FormatString="0"
+                                       ShowButtonSpinner="False" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="{Binding ValidationMessage}"
+                           Classes="error"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding !CanInstall}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Text="The download starts only after you confirm."
+                       Classes="muted"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1" Click="Cancel_OnClick" Content="Cancel" />
+            <Button Grid.Column="2"
+                    Click="Install_OnClick"
+                    Classes="primary"
+                    Content="Install"
+                    IsEnabled="{Binding CanInstall}" />
+        </Grid>
+    </Grid>
+</Window>

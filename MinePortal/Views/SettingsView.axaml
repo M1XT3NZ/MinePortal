@@ -1,12 +1,13 @@
 <views:InitializableUserControl xmlns="https://github.com/avaloniaui"
                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                xmlns:controls="using:MinePortal.Controls"
                                 xmlns:models="using:MinePortal.Models"
                                 xmlns:views="using:MinePortal.Views"
                                 xmlns:vm="using:MinePortal.ViewModels"
                                 x:Class="MinePortal.Views.SettingsView"
                                 x:DataType="vm:SettingsViewModel">
     <ScrollViewer>
-        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="18">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="18">
             <Border Classes="card">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel>
@@ -21,7 +22,9 @@
                 </Grid>
             </Border>
 
-            <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="18">
+            <controls:ErrorBanner Grid.Row="1" />
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="18">
                 <Border Classes="card">
                     <StackPanel Spacing="14">
                         <TextBlock Text="Performance" FontSize="18" FontWeight="SemiBold" />
@@ -67,7 +70,7 @@
                 </Border>
             </Grid>
 
-            <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="18">
+            <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="18">
                 <Border Classes="card">
                     <StackPanel Spacing="14">
                         <TextBlock Text="Directories and updates" FontSize="18" FontWeight="SemiBold" />

@@ -1,5 +1,6 @@
 <views:InitializableUserControl xmlns="https://github.com/avaloniaui"
                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                xmlns:controls="using:MinePortal.Controls"
                                 xmlns:models="using:MinePortal.Models"
                                 xmlns:views="using:MinePortal.Views"
                                 xmlns:vm="using:MinePortal.ViewModels"
@@ -44,6 +45,8 @@
                     </StackPanel>
                 </Grid>
             </Border>
+
+            <controls:ErrorBanner />
 
             <Border Classes="card"
                     IsVisible="{Binding !IsEditorReady}">

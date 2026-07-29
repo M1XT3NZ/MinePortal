@@ -61,6 +61,7 @@ public sealed class CurseForgeService(
 
     public async Task<MinecraftInstance> InstallModpackAsync(
         Modpack modpack,
+        ModpackInstallOptions options,
         CancellationToken cancellationToken = default)
     {
         if (modpack.CurseForgeProjectId <= 0)
@@ -78,9 +79,9 @@ public sealed class CurseForgeService(
 
         try
         {
-            var fileId = modpack.CurseForgeFileId > 0
-                ? modpack.CurseForgeFileId
-                : await GetLatestFileIdAsync(modpack.CurseForgeProjectId, apiKey, cancellationToken);
+            var fileId = options.CurseForgeFileId > 0
+                ? options.CurseForgeFileId
+                : throw new InvalidOperationException("Choose a CurseForge modpack version.");
 
             var archivePath = await DownloadModpackArchiveAsync(
                 modpack,
@@ -89,10 +90,15 @@ public sealed class CurseForgeService(
                 operationId,
                 cancellationToken);
 
-            var installRoot = Path.Combine(appDataPaths.InstancesDirectory, $"cf-{modpack.CurseForgeProjectId}-{fileId}");
-            if (Directory.Exists(installRoot))
+            var configuredDirectory = options.Configuration.GameDirectory.Trim();
+            var installRoot = string.IsNullOrWhiteSpace(configuredDirectory)
+                ? Path.Combine(
+                    appDataPaths.InstancesDirectory,
+                    $"cf-{modpack.CurseForgeProjectId}-{fileId}-{Guid.NewGuid():N}")
+                : Path.GetFullPath(configuredDirectory);
+            if (Directory.Exists(installRoot) && Directory.EnumerateFileSystemEntries(installRoot).Any())
             {
-                Directory.Delete(installRoot, recursive: true);
+                throw new InvalidOperationException("The selected game directory must be empty.");
             }
 
             Directory.CreateDirectory(installRoot);
@@ -120,11 +126,21 @@ public sealed class CurseForgeService(
                 .FirstOrDefault(loader => loader.Primary)?.Id
                 ?? manifest.Minecraft.ModLoaders.FirstOrDefault()?.Id;
 
+            var configuration = new MinecraftInstanceConfiguration
+            {
+                Name = options.Configuration.Name,
+                MinecraftVersion = minecraftVersion,
+                GameDirectory = installRoot,
+                MinimumRamMb = options.Configuration.MinimumRamMb,
+                MaximumRamMb = options.Configuration.MaximumRamMb,
+                JavaExecutablePath = options.Configuration.JavaExecutablePath,
+                JvmArguments = options.Configuration.JvmArguments,
+                ScreenWidth = options.Configuration.ScreenWidth,
+                ScreenHeight = options.Configuration.ScreenHeight
+            };
             var instance = await instanceService.CreateCurseForgeInstanceAsync(
-                string.IsNullOrWhiteSpace(manifest.Name) ? modpack.Name : manifest.Name,
-                minecraftVersion,
+                configuration,
                 modLoaderVersion,
-                installRoot,
                 modpack.CurseForgeProjectId,
                 fileId,
                 modpack.Slug,

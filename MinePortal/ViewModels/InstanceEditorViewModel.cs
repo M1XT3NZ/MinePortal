@@ -155,6 +155,7 @@ public sealed partial class InstanceEditorViewModel(
         {
             IsEditorReady = false;
             StatusMessage = $"Could not load instance editor: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -176,6 +177,7 @@ public sealed partial class InstanceEditorViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Could not open the folder picker: {exception.Message}";
+            ReportError(StatusMessage);
         }
     }
 
@@ -193,6 +195,7 @@ public sealed partial class InstanceEditorViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Could not open the file picker: {exception.Message}";
+            ReportError(StatusMessage);
         }
     }
 
@@ -213,6 +216,7 @@ public sealed partial class InstanceEditorViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Could not open the game directory: {exception.Message}";
+            ReportError(StatusMessage);
         }
     }
 
@@ -245,6 +249,7 @@ public sealed partial class InstanceEditorViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Repair failed: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -355,6 +360,7 @@ public sealed partial class InstanceEditorViewModel(
         catch (Exception exception)
         {
             StatusMessage = $"Could not save instance: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {
@@ -715,6 +721,7 @@ public sealed partial class InstanceEditorViewModel(
         {
             IsEditorReady = false;
             StatusMessage = $"Could not switch instance: {exception.Message}";
+            ReportError(StatusMessage);
         }
         finally
         {

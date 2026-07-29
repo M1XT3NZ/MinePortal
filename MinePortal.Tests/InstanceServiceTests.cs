@@ -1,4 +1,5 @@
 using MinePortal.Helpers;
+using MinePortal.Models;
 using MinePortal.Services;
 
 namespace MinePortal.Tests;
@@ -12,10 +13,13 @@ public sealed class InstanceServiceTests : IDisposable
     {
         var service = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
         var created = await service.CreateCurseForgeInstanceAsync(
-            "Pack",
-            "1.21.1",
+            new MinecraftInstanceConfiguration
+            {
+                Name = "Pack",
+                MinecraftVersion = "1.21.1",
+                GameDirectory = Path.Combine(_tempDirectory, "pack")
+            },
             "neoforge-21.1.234",
-            Path.Combine(_tempDirectory, "pack"),
             925200,
             8323938,
             "pack",

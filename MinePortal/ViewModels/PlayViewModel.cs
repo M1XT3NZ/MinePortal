@@ -70,6 +70,7 @@ public sealed partial class PlayViewModel(
         catch (Exception exception)
         {
             GameStatus = $"Launch failed: {exception.Message}";
+            ReportError(GameStatus);
             CrashTitle = "Launch failed.";
             CrashMessage = exception.Message;
             await RefreshCrashLogAsync(SelectedInstance);
@@ -93,6 +94,7 @@ public sealed partial class PlayViewModel(
         catch (Exception exception)
         {
             GameStatus = $"Could not open launch log: {exception.Message}";
+            ReportError(GameStatus);
         }
     }
 
@@ -119,6 +121,7 @@ public sealed partial class PlayViewModel(
         catch (Exception exception)
         {
             GameStatus = $"Could not copy launch error: {exception.Message}";
+            ReportError(GameStatus);
         }
     }
 

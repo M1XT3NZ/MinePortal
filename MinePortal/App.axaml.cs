@@ -55,6 +55,8 @@ public partial class App : Application
         services.AddSingleton<IModLoaderPreparationService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IJavaService, JavaDiscoveryService>();
         services.AddSingleton<IFilePickerService, AvaloniaFilePickerService>();
+        services.AddSingleton<IConfirmationDialogService, ConfirmationDialogService>();
+        services.AddSingleton<IModpackInstallDialogService, ModpackInstallDialogService>();
         services.AddSingleton<IRemoteImageService, RemoteImageService>();
         services.AddSingleton<DownloadService>();
         services.AddSingleton<IDownloadService>(provider => provider.GetRequiredService<DownloadService>());

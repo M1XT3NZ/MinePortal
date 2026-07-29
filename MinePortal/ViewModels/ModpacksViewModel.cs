@@ -8,7 +8,9 @@ namespace MinePortal.ViewModels;
 
 public sealed partial class ModpacksViewModel(
     ICurseForgeService curseForgeService,
-    IRemoteImageService remoteImageService) : PageViewModelBase("Discover"), IInitializableViewModel
+    IRemoteImageService remoteImageService,
+    ISettingsService settingsService,
+    IModpackInstallDialogService installDialogService) : PageViewModelBase("Discover"), IInitializableViewModel
 {
     private CancellationTokenSource? _installCancellationSource;
 
@@ -29,12 +31,6 @@ public sealed partial class ModpacksViewModel(
 
     [ObservableProperty]
     private bool _isSearching;
-
-    [ObservableProperty]
-    private bool _hasError;
-
-    [ObservableProperty]
-    private string _errorMessage = string.Empty;
 
     public ObservableCollection<string> Categories { get; } = ["All", "Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
 
@@ -61,8 +57,7 @@ public sealed partial class ModpacksViewModel(
     [RelayCommand(CanExecute = nameof(CanSearch))]
     private async Task SearchAsync()
     {
-        HasError = false;
-        ErrorMessage = string.Empty;
+        ClearError();
         IsSearching = true;
         IsBusy = true;
         StatusMessage = "Searching CurseForge...";
@@ -86,9 +81,8 @@ public sealed partial class ModpacksViewModel(
         }
         catch (Exception exception)
         {
-            ErrorMessage = $"CurseForge search failed: {exception.Message}";
-            HasError = true;
             StatusMessage = "Search failed.";
+            ReportError($"CurseForge search failed: {exception.Message}");
             NotifyResultState();
         }
         finally
@@ -107,19 +101,35 @@ public sealed partial class ModpacksViewModel(
             return;
         }
 
-        var cancellationSource = new CancellationTokenSource();
-        _installCancellationSource?.Dispose();
-        _installCancellationSource = cancellationSource;
         IsBusy = true;
-        OnPropertyChanged(nameof(CanCancelInstall));
-        CancelInstallCommand.NotifyCanExecuteChanged();
-        HasError = false;
-        ErrorMessage = string.Empty;
-        StatusMessage = $"Installing {SelectedModpack.Name}. Progress is available on Downloads.";
+        ClearError();
 
         try
         {
-            var instance = await curseForgeService.InstallModpackAsync(SelectedModpack.Modpack, cancellationSource.Token);
+            StatusMessage = $"Preparing {SelectedModpack.Name} installation options...";
+            var versions = await curseForgeService.GetModpackFilesAsync(
+                SelectedModpack.Modpack.CurseForgeProjectId);
+            var settings = await settingsService.LoadAsync();
+            var options = await installDialogService.ShowAsync(
+                SelectedModpack.Modpack,
+                versions,
+                settings);
+            if (options is null)
+            {
+                StatusMessage = "Modpack installation cancelled.";
+                return;
+            }
+
+            var cancellationSource = new CancellationTokenSource();
+            _installCancellationSource?.Dispose();
+            _installCancellationSource = cancellationSource;
+            OnPropertyChanged(nameof(CanCancelInstall));
+            CancelInstallCommand.NotifyCanExecuteChanged();
+            StatusMessage = $"Installing {options.Configuration.Name}. Progress is available on Downloads.";
+            var instance = await curseForgeService.InstallModpackAsync(
+                SelectedModpack.Modpack,
+                options,
+                cancellationSource.Token);
             StatusMessage = $"{instance.Name} installed.";
         }
         catch (OperationCanceledException)
@@ -128,19 +138,14 @@ public sealed partial class ModpacksViewModel(
         }
         catch (Exception exception)
         {
-            ErrorMessage = $"Install failed: {exception.Message}";
-            HasError = true;
             StatusMessage = "Installation failed.";
+            ReportError($"Install failed: {exception.Message}");
         }
         finally
         {
             IsBusy = false;
-            if (ReferenceEquals(_installCancellationSource, cancellationSource))
-            {
-                cancellationSource.Dispose();
-                _installCancellationSource = null;
-            }
-
+            _installCancellationSource?.Dispose();
+            _installCancellationSource = null;
             OnPropertyChanged(nameof(CanCancelInstall));
             CancelInstallCommand.NotifyCanExecuteChanged();
         }
@@ -173,14 +178,6 @@ public sealed partial class ModpacksViewModel(
         return !IsBusy;
     }
 
-    [RelayCommand]
-    private void DismissError()
-    {
-        HasError = false;
-        ErrorMessage = string.Empty;
-        NotifyResultState();
-    }
-
     partial void OnSelectedModpackChanged(ModpackCardViewModel? value)
     {
         InstallCommand.NotifyCanExecuteChanged();
@@ -201,7 +198,7 @@ public sealed partial class ModpacksViewModel(
         OnPropertyChanged(nameof(ShowEmptyResults));
     }
 
-    partial void OnHasErrorChanged(bool value)
+    protected override void OnErrorStateChanged()
     {
         OnPropertyChanged(nameof(ShowEmptyResults));
     }
