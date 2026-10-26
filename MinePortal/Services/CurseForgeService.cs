@@ -1106,6 +1106,7 @@ public sealed class CurseForgeService(
         var author = mod.Authors.FirstOrDefault()?.Name ?? "Unknown author";
         var category = mod.Categories.FirstOrDefault()?.Name ?? "Modpack";
         var iconUrl = mod.Logo?.ThumbnailUrl ?? mod.Logo?.Url;
+        Console.WriteLine(mod.Links.WebsiteUrl);
 
         return new Modpack(
             mod.Id.ToString(),
@@ -1114,6 +1115,7 @@ public sealed class CurseForgeService(
             mod.Summary,
             minecraftVersion,
             category,
+            mod.Links.WebsiteUrl,
             mod.DownloadCount,
             false,
             false)

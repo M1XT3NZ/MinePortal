@@ -257,6 +257,9 @@
                                         Content="Cancel installation"
                                         HorizontalAlignment="Stretch"
                                         IsVisible="{Binding CanCancelInstall}" />
+                                <Button Command="{Binding OpenInBrowserCommand}"
+                                        Content="View on CurseForge"
+                                        HorizontalAlignment="Stretch" />
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>

@@ -168,6 +168,31 @@ public sealed partial class ModpacksViewModel(
         CancelInstallCommand.NotifyCanExecuteChanged();
     }
 
+    [RelayCommand()]
+    private void OpenInBrowser()
+    {
+        if (SelectedModpack is null)
+        {
+            StatusMessage = "Select a modpack first.";
+            return;
+        }
+        var url = SelectedModpack.Modpack.ModUrl;
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = "Failed to open modpack in browser.";
+            ReportError($"Failed to open {url} in browser: {exception.Message}");
+        }
+    }
+
     private bool CanInstallSelectedModpack()
     {
         return SelectedModpack is not null && !IsBusy;

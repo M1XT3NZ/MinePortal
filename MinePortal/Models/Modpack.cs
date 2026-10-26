@@ -7,6 +7,7 @@ public sealed record Modpack(
     string Summary,
     string MinecraftVersion,
     string Category,
+    string ModUrl,
     long DownloadCount,
     bool IsInstalled,
     bool HasUpdate)

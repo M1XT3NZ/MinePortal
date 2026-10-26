@@ -134,7 +134,9 @@ public sealed class ModpackInstallTests
         "Author",
         "Summary",
         "1.21.1",
+
         "Tech",
+        "https://example.com/modpack",
         1,
         false,
         false)
