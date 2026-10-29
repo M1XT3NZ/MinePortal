@@ -16,6 +16,7 @@ public sealed class CurseForgeService(
     private const string BaseUrl = "https://api.curseforge.com";
     private const int MinecraftGameId = 432;
     private const int MinecraftModpacksClassId = 4471;
+    private const int MinecraftModsClassId = 6;
     private const int MaxParallelModDownloads = 8;
     private const string DeveloperApiKeyEnvironmentVariable = "MINEPORTAL_CURSEFORGE_API_KEY";
     private const string ManifestSnapshotFileName = "mineportal-curseforge-manifest.json";
@@ -57,6 +58,119 @@ public sealed class CurseForgeService(
             .Select(MapModpack)
             .Where(pack => pack.CurseForgeProjectId > 0)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<ContentMod>> SearchModsAsync(
+        string query,
+        string? minecraftVersion,
+        string? modLoader,
+        CancellationToken cancellationToken = default)
+    {
+        var apiKey = GetApiKey();
+        var searchFilter = string.IsNullOrWhiteSpace(query) ? string.Empty : query.Trim();
+        var parameters = new Dictionary<string, string?>
+        {
+            ["gameId"] = MinecraftGameId.ToString(),
+            ["classId"] = MinecraftModsClassId.ToString(),
+            ["searchFilter"] = searchFilter,
+            ["sortField"] = "2",
+            ["sortOrder"] = "desc",
+            ["pageSize"] = "25"
+        };
+
+        if (!string.IsNullOrWhiteSpace(minecraftVersion))
+        {
+            parameters["gameVersion"] = minecraftVersion.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(modLoader))
+        {
+            parameters["modLoaderType"] = MapModLoaderType(modLoader);
+        }
+
+        var uri = BuildUri("/v1/mods/search", parameters);
+        using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeMod>>(response, cancellationToken);
+
+        return payload.Data
+            .Select(MapContentMod)
+            .Where(mod => mod.CurseForgeProjectId > 0)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<ContentModFile>> GetModFilesAsync(
+        int projectId,
+        string? minecraftVersion,
+        CancellationToken cancellationToken = default)
+    {
+        if (projectId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(projectId));
+        }
+
+        var apiKey = GetApiKey();
+        var parameters = new Dictionary<string, string?>
+        {
+            ["pageSize"] = "50"
+        };
+        if (!string.IsNullOrWhiteSpace(minecraftVersion))
+        {
+            parameters["gameVersion"] = minecraftVersion.Trim();
+        }
+
+        var uri = BuildUri($"/v1/mods/{projectId}/files", parameters);
+        using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeFile>>(response, cancellationToken);
+
+        return payload.Data
+            .Select(MapContentModFile)
+            .ToList();
+    }
+
+    public async Task InstallModAsync(
+        MinecraftInstance instance,
+        ContentMod mod,
+        ContentModFile file,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            throw new InvalidOperationException("The instance game directory is missing.");
+        }
+
+        if (string.IsNullOrWhiteSpace(file.DownloadUrl))
+        {
+            throw new InvalidOperationException("The selected mod file has no download URL.");
+        }
+
+        var modsDirectory = Path.Combine(instance.GameDirectory, "mods");
+        Directory.CreateDirectory(modsDirectory);
+        var destinationPath = Path.Combine(modsDirectory, file.FileName);
+        var operation = downloadReporter.StartOperation(
+            $"Install mod {mod.Name}",
+            $"Downloading {file.FileName} for {instance.Name}.",
+            cancellationToken,
+            persistToHistory: true);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
+
+        try
+        {
+            await DownloadFileAsync(new Uri(file.DownloadUrl), destinationPath, operationId, cancellationToken);
+            downloadReporter.CompleteOperation(operationId, $"{mod.Name} installed into {instance.Name}.");
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Install of {mod.Name} was cancelled.");
+            throw;
+        }
+        catch (Exception exception)
+        {
+            downloadReporter.FailOperation(operationId, exception.Message);
+            throw;
+        }
     }
 
     public async Task<MinecraftInstance> InstallModpackAsync(
@@ -1100,6 +1214,48 @@ public sealed class CurseForgeService(
         return normalizedCandidate.StartsWith(normalizedDirectory, StringComparison.Ordinal);
     }
 
+    private static ContentMod MapContentMod(CurseForgeMod mod)
+    {
+        var author = mod.Authors.FirstOrDefault()?.Name ?? "Unknown author";
+        return new ContentMod(
+            mod.Id.ToString(),
+            mod.Name,
+            author,
+            mod.Summary,
+            "CurseForge",
+            mod.DownloadCount,
+            mod.Logo?.ThumbnailUrl ?? mod.Logo?.Url)
+        {
+            CurseForgeProjectId = mod.Id,
+            Slug = mod.Slug ?? string.Empty
+        };
+    }
+
+    private static ContentModFile MapContentModFile(CurseForgeFile file)
+    {
+        var gameVersions = file.GameVersions ?? [];
+        return new ContentModFile(
+            file.Id.ToString(),
+            string.IsNullOrWhiteSpace(file.DisplayName) ? file.FileName : file.DisplayName,
+            file.FileName,
+            file.DownloadUrl ?? string.Empty,
+            file.FileDate,
+            string.Join(", ", gameVersions.Take(3)));
+    }
+
+    private static string? MapModLoaderType(string modLoader)
+    {
+        var normalized = modLoader.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "forge" => "1",
+            "fabric" => "4",
+            "quilt" => "5",
+            "neoforge" => "6",
+            _ => null
+        };
+    }
+
     private static Modpack MapModpack(CurseForgeMod mod)
     {
         var latestFile = mod.LatestFilesIndexes.FirstOrDefault();
@@ -1122,6 +1278,7 @@ public sealed class CurseForgeService(
             false,
             false)
         {
+            Provider = "CurseForge",
             CurseForgeProjectId = mod.Id,
             CurseForgeFileId = latestFile?.FileId ?? mod.LatestFiles.FirstOrDefault()?.Id ?? 0,
             Slug = mod.Slug,
