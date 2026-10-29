@@ -18,7 +18,8 @@ public sealed class CmlibMinecraftLauncherService(
     IAuthenticationService authenticationService,
     ICurseForgeService curseForgeService,
     ILauncherDownloadReporter downloadReporter,
-    IAppDataPaths appDataPaths) : IMinecraftService, ILauncherService, IJavaRuntimeInstaller, IModLoaderPreparationService
+    IJavaService javaService,
+    IAppDataPaths appDataPaths) : IMinecraftService, ILauncherService, IJavaRuntimeInstaller, IModLoaderPreparationService, IJavaCompatibilityService
 {
     public event EventHandler<LaunchProcessResult>? LaunchProcessExited;
 
@@ -169,8 +170,93 @@ public sealed class CmlibMinecraftLauncherService(
         }
     }
 
+    public async Task<JavaCompatibilityResult> CheckAsync(
+        MinecraftInstance instance,
+        LauncherSettings settings,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(instance.MinecraftVersion))
+        {
+            return new JavaCompatibilityResult(
+                true,
+                string.Empty,
+                0,
+                null,
+                null,
+                "No Minecraft version is set for this instance.");
+        }
+
+        var launcher = CreateLauncher(NormalizeMinecraftDirectory(instance.GameDirectory, settings.MinecraftDirectory));
+        var configuredJavaPath = ResolveConfiguredJavaPath(instance, settings);
+        var requiredMajor = await TryGetRequiredJavaMajorAsync(launcher, instance.MinecraftVersion, cancellationToken);
+        if (requiredMajor is null or <= 0)
+        {
+            return new JavaCompatibilityResult(
+                true,
+                instance.MinecraftVersion,
+                0,
+                null,
+                configuredJavaPath,
+                "No Java requirement is published for this Minecraft version.");
+        }
+
+        var effectiveJavaPath = string.IsNullOrWhiteSpace(configuredJavaPath)
+            ? launcher.GetDefaultJavaPath()
+            : configuredJavaPath;
+
+        JavaInstallation? installation = null;
+        if (!string.IsNullOrWhiteSpace(effectiveJavaPath))
+        {
+            installation = await javaService.ProbeInstallationAsync(effectiveJavaPath, cancellationToken);
+        }
+
+        if (installation is null)
+        {
+            var discovered = await javaService.FindInstallationsAsync(cancellationToken);
+            installation = discovered.FirstOrDefault(java =>
+                !string.IsNullOrWhiteSpace(effectiveJavaPath)
+                && string.Equals(java.Path, effectiveJavaPath, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (installation is null)
+        {
+            return new JavaCompatibilityResult(
+                false,
+                instance.MinecraftVersion,
+                requiredMajor.Value,
+                null,
+                effectiveJavaPath,
+                $"Minecraft {instance.MinecraftVersion} requires Java {requiredMajor}. No usable Java runtime was found. Install the matching runtime from Settings or the instance editor.");
+        }
+
+        if (installation.MajorVersion < requiredMajor.Value)
+        {
+            return new JavaCompatibilityResult(
+                false,
+                instance.MinecraftVersion,
+                requiredMajor.Value,
+                installation.MajorVersion,
+                installation.Path,
+                $"Minecraft {instance.MinecraftVersion} requires Java {requiredMajor}, but Java {installation.MajorVersion} is selected. Install or choose a newer runtime.");
+        }
+
+        return new JavaCompatibilityResult(
+            true,
+            instance.MinecraftVersion,
+            requiredMajor.Value,
+            installation.MajorVersion,
+            installation.Path,
+            $"Java {installation.MajorVersion} satisfies the Java {requiredMajor} requirement.");
+    }
+
     public async Task LaunchAsync(MinecraftInstance instance, LauncherSettings settings, CancellationToken cancellationToken = default)
     {
+        var compatibility = await CheckAsync(instance, settings, cancellationToken);
+        if (!compatibility.IsCompatible)
+        {
+            throw new JavaCompatibilityException(compatibility);
+        }
+
         var launcher = CreateLauncher(NormalizeMinecraftDirectory(instance.GameDirectory, settings.MinecraftDirectory));
         var account = await authenticationService.GetCurrentAccountAsync(cancellationToken);
         var session = CreateSession(account);
@@ -182,9 +268,7 @@ public sealed class CmlibMinecraftLauncherService(
             MaximumRamMb = Math.Max(
                 instance.MinimumRamMb > 0 ? instance.MinimumRamMb : settings.MinimumRamMb,
                 instance.MaximumRamMb > 0 ? instance.MaximumRamMb : settings.MaximumRamMb),
-            JavaPath = string.IsNullOrWhiteSpace(instance.JavaExecutablePath)
-                ? string.IsNullOrWhiteSpace(settings.JavaExecutablePath) ? null : settings.JavaExecutablePath
-                : instance.JavaExecutablePath,
+            JavaPath = ResolveConfiguredJavaPath(instance, settings),
             GameLauncherName = Constants.ApplicationName,
             GameLauncherVersion = "0.1.0",
             ExtraJvmArguments = string.IsNullOrWhiteSpace(instance.JvmArguments)
@@ -311,6 +395,12 @@ public sealed class CmlibMinecraftLauncherService(
                 javaPath,
                 operationId,
                 cancellationToken),
+            InstanceType.Modrinth => await InstallDeclaredLoaderAsync(
+                launcher,
+                instance,
+                javaPath,
+                operationId,
+                cancellationToken),
             InstanceType.Fabric => await InstallFabricLikeLoaderAsync(
                 launcher,
                 "Fabric",
@@ -324,6 +414,52 @@ public sealed class CmlibMinecraftLauncherService(
                 operationId,
                 cancellationToken),
             _ => instance.MinecraftVersion
+        };
+    }
+
+    private async Task<string> InstallDeclaredLoaderAsync(
+        MinecraftLauncher launcher,
+        MinecraftInstance instance,
+        string? javaPath,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(instance.ModLoaderVersion))
+        {
+            throw new InvalidOperationException(
+                $"Instance {instance.Name} does not declare a mod loader version.");
+        }
+
+        var loader = ParseLoaderKind(instance.ModLoaderVersion);
+        return loader switch
+        {
+            ModLoaderKind.Forge => await InstallForgeLoaderAsync(
+                launcher,
+                instance.MinecraftVersion,
+                NormalizeLoaderVersion(instance.ModLoaderVersion, "forge"),
+                javaPath,
+                operationId,
+                cancellationToken),
+            ModLoaderKind.NeoForge => await InstallNeoForgeLoaderAsync(
+                launcher,
+                instance.MinecraftVersion,
+                NormalizeLoaderVersion(instance.ModLoaderVersion, "neoforge"),
+                javaPath,
+                operationId,
+                cancellationToken),
+            ModLoaderKind.Fabric => await InstallFabricLikeLoaderAsync(
+                launcher,
+                "Fabric",
+                new Uri($"https://meta.fabricmc.net/v2/versions/loader/{Uri.EscapeDataString(instance.MinecraftVersion)}/{Uri.EscapeDataString(NormalizeLoaderVersion(instance.ModLoaderVersion, "fabric"))}/profile/json"),
+                operationId,
+                cancellationToken),
+            ModLoaderKind.Quilt => await InstallFabricLikeLoaderAsync(
+                launcher,
+                "Quilt",
+                new Uri($"https://meta.quiltmc.org/v3/versions/loader/{Uri.EscapeDataString(instance.MinecraftVersion)}/{Uri.EscapeDataString(NormalizeLoaderVersion(instance.ModLoaderVersion, "quilt"))}/profile/json"),
+                operationId,
+                cancellationToken),
+            _ => throw new NotSupportedException($"Unsupported mod loader: {instance.ModLoaderVersion}.")
         };
     }
 
@@ -848,6 +984,40 @@ public sealed class CmlibMinecraftLauncherService(
         catch (Exception)
         {
             // Output reads can be cancelled or interrupted when the process is terminated.
+        }
+    }
+
+    private static string? ResolveConfiguredJavaPath(MinecraftInstance instance, LauncherSettings settings)
+    {
+        if (!string.IsNullOrWhiteSpace(instance.JavaExecutablePath))
+        {
+            return instance.JavaExecutablePath;
+        }
+
+        return string.IsNullOrWhiteSpace(settings.JavaExecutablePath) ? null : settings.JavaExecutablePath;
+    }
+
+    private static async Task<int?> TryGetRequiredJavaMajorAsync(
+        MinecraftLauncher launcher,
+        string versionId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var version = await launcher.GetVersionAsync(versionId, cancellationToken);
+            var javaVersion = version.JavaVersion;
+            if (javaVersion is null || string.IsNullOrWhiteSpace(javaVersion.MajorVersion))
+            {
+                return null;
+            }
+
+            return int.TryParse(javaVersion.MajorVersion, out var majorVersion) && majorVersion > 0
+                ? majorVersion
+                : null;
+        }
+        catch
+        {
+            return null;
         }
     }
 

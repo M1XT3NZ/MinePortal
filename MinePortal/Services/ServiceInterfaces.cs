@@ -15,6 +15,23 @@ public interface ICurseForgeService
 {
     Task<IReadOnlyList<Modpack>> SearchModpacksAsync(string query, string? category, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ContentMod>> SearchModsAsync(
+        string query,
+        string? minecraftVersion,
+        string? modLoader,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ContentModFile>> GetModFilesAsync(
+        int projectId,
+        string? minecraftVersion,
+        CancellationToken cancellationToken = default);
+
+    Task InstallModAsync(
+        MinecraftInstance instance,
+        ContentMod mod,
+        ContentModFile file,
+        CancellationToken cancellationToken = default);
+
     Task<MinecraftInstance> InstallModpackAsync(
         Modpack modpack,
         ModpackInstallOptions options,
@@ -53,7 +70,13 @@ public interface IAuthenticationService
 
     Task<Account?> GetCurrentAccountAsync(CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Account>> GetAccountsAsync(CancellationToken cancellationToken = default);
+
     Task<Account> LoginWithMicrosoftAsync(CancellationToken cancellationToken = default);
+
+    Task SetActiveAccountAsync(string accountId, CancellationToken cancellationToken = default);
+
+    Task RemoveAccountAsync(string accountId, CancellationToken cancellationToken = default);
 
     Task LogoutAsync(CancellationToken cancellationToken = default);
 }
@@ -73,6 +96,16 @@ public interface IModLoaderPreparationService
 public interface IJavaService
 {
     Task<IReadOnlyList<JavaInstallation>> FindInstallationsAsync(CancellationToken cancellationToken = default);
+
+    Task<JavaInstallation?> ProbeInstallationAsync(string javaExecutablePath, CancellationToken cancellationToken = default);
+}
+
+public interface IJavaCompatibilityService
+{
+    Task<JavaCompatibilityResult> CheckAsync(
+        MinecraftInstance instance,
+        LauncherSettings settings,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IJavaRuntimeInstaller
@@ -142,6 +175,28 @@ public interface IFilePickerService
         string title,
         string? suggestedPath = null,
         CancellationToken cancellationToken = default);
+
+    Task<string?> PickOpenFileAsync(
+        string title,
+        IReadOnlyList<FilePickerTypeFilter> filters,
+        string? suggestedPath = null,
+        CancellationToken cancellationToken = default);
+
+    Task<string?> PickSaveFileAsync(
+        string title,
+        IReadOnlyList<FilePickerTypeFilter> filters,
+        string suggestedFileName,
+        string? suggestedPath = null,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record FilePickerTypeFilter(string Name, IReadOnlyList<string> Patterns);
+
+public interface IInstanceImportExportService
+{
+    Task ExportAsync(MinecraftInstance instance, string destinationPath, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> ImportAsync(string archivePath, CancellationToken cancellationToken = default);
 }
 
 public interface IInstanceContentService
@@ -213,6 +268,14 @@ public interface IInstanceService
         int curseForgeRequiredFileCount,
         CancellationToken cancellationToken = default);
 
+    Task<MinecraftInstance> CreateModrinthInstanceAsync(
+        MinecraftInstanceConfiguration configuration,
+        string? modLoaderVersion,
+        string modrinthProjectId,
+        string modrinthVersionId,
+        string modrinthSlug,
+        CancellationToken cancellationToken = default);
+
     Task<MinecraftInstance> UpdateInstanceAsync(string instanceId, MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> SetInstanceUpdateStateAsync(string instanceId, bool hasUpdate, CancellationToken cancellationToken = default);
@@ -230,6 +293,22 @@ public interface IInstanceService
     Task DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> DuplicateInstanceAsync(string instanceId, CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> RegisterImportedInstanceAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+}
+
+public interface IModrinthService
+{
+    Task<IReadOnlyList<Modpack>> SearchModpacksAsync(string query, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ModpackFileVersion>> GetModpackVersionsAsync(
+        string projectId,
+        CancellationToken cancellationToken = default);
+
+    Task<MinecraftInstance> InstallModpackAsync(
+        Modpack modpack,
+        ModpackInstallOptions options,
+        CancellationToken cancellationToken = default);
 }
 
 public interface ISettingsService

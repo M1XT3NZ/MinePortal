@@ -50,9 +50,12 @@ public partial class App : Application
         services.AddSingleton<IMinecraftService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IJavaRuntimeInstaller>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<ICurseForgeService, CurseForgeService>();
+        services.AddSingleton<IModrinthService, ModrinthService>();
+        services.AddSingleton<ISecureTokenStore, SecureTokenStore>();
         services.AddSingleton<IAuthenticationService, CmlibMicrosoftAuthenticationService>();
         services.AddSingleton<ILauncherService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IModLoaderPreparationService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
+        services.AddSingleton<IJavaCompatibilityService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IJavaService, JavaDiscoveryService>();
         services.AddSingleton<IFilePickerService, AvaloniaFilePickerService>();
         services.AddSingleton<IConfirmationDialogService, ConfirmationDialogService>();
@@ -63,6 +66,7 @@ public partial class App : Application
         services.AddSingleton<ILauncherDownloadReporter>(provider => provider.GetRequiredService<DownloadService>());
         services.AddSingleton<ILaunchLogService, LaunchLogService>();
         services.AddSingleton<IInstanceService, InstanceService>();
+        services.AddSingleton<IInstanceImportExportService, InstanceImportExportService>();
         services.AddSingleton<IInstanceContentService, InstanceContentService>();
         services.AddSingleton<ISettingsService, SettingsService>();
 

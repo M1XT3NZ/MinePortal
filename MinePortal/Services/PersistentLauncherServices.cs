@@ -282,6 +282,85 @@ public sealed class InstanceService(
         }
     }
 
+    public async Task<MinecraftInstance> CreateModrinthInstanceAsync(
+        MinecraftInstanceConfiguration configuration,
+        string? modLoaderVersion,
+        string modrinthProjectId,
+        string modrinthVersionId,
+        string modrinthSlug,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var instanceId = Guid.NewGuid().ToString("N");
+            var normalizedConfiguration = NormalizeConfiguration(configuration, instanceId);
+            var instance = new MinecraftInstance(
+                instanceId,
+                normalizedConfiguration.Name,
+                InstanceType.Modrinth,
+                normalizedConfiguration.MinecraftVersion,
+                string.IsNullOrWhiteSpace(modLoaderVersion) ? null : modLoaderVersion.Trim(),
+                null,
+                null,
+                0,
+                true,
+                false)
+            {
+                GameDirectory = normalizedConfiguration.GameDirectory,
+                MinimumRamMb = normalizedConfiguration.MinimumRamMb,
+                MaximumRamMb = normalizedConfiguration.MaximumRamMb,
+                JavaExecutablePath = normalizedConfiguration.JavaExecutablePath,
+                JvmArguments = normalizedConfiguration.JvmArguments,
+                ScreenWidth = normalizedConfiguration.ScreenWidth,
+                ScreenHeight = normalizedConfiguration.ScreenHeight,
+                ModrinthProjectId = modrinthProjectId.Trim(),
+                ModrinthVersionId = modrinthVersionId.Trim(),
+                ModrinthSlug = modrinthSlug.Trim()
+            };
+
+            store.Instances.Insert(0, instance);
+            await SaveStoreAsync(store, cancellationToken);
+            return instance;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<MinecraftInstance> RegisterImportedInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(instance.Id)
+            || string.IsNullOrWhiteSpace(instance.Name)
+            || string.IsNullOrWhiteSpace(instance.MinecraftVersion)
+            || string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            throw new ArgumentException("Imported instance metadata is incomplete.", nameof(instance));
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            if (store.Instances.Any(existing => existing.Id == instance.Id))
+            {
+                throw new InvalidOperationException($"An instance with id '{instance.Id}' already exists.");
+            }
+
+            store.Instances.Insert(0, instance);
+            await SaveStoreAsync(store, cancellationToken);
+            return instance;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task<InstanceStoreDocument> LoadStoreAsync(CancellationToken cancellationToken)
     {
         var store = await jsonFileStore.ReadAsync(
