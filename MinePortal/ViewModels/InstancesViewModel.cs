@@ -8,6 +8,8 @@ namespace MinePortal.ViewModels;
 
 public sealed partial class InstancesViewModel(
     IInstanceService instanceService,
+    IInstanceImportExportService importExportService,
+    IFilePickerService filePickerService,
     ICurseForgeService curseForgeService,
     IModLoaderPreparationService modLoaderPreparationService,
     ISettingsService settingsService,
@@ -97,6 +99,81 @@ public sealed partial class InstancesViewModel(
     {
         navigationService.NavigateTo<InstanceEditorViewModel>(viewModel => viewModel.OpenForCreate());
     }
+
+    [RelayCommand(CanExecute = nameof(CanRunLibraryAction))]
+    private async Task ImportAsync()
+    {
+        try
+        {
+            var archivePath = await filePickerService.PickOpenFileAsync(
+                "Import MinePortal instance",
+                [new FilePickerTypeFilter("MinePortal instance", ["*.mineportal.zip", "*.zip"])]);
+            if (string.IsNullOrWhiteSpace(archivePath))
+            {
+                return;
+            }
+
+            IsBusy = true;
+            StatusMessage = "Importing instance archive...";
+            var imported = await importExportService.ImportAsync(archivePath);
+            StatusMessage = $"Imported {imported.Name}.";
+            await RefreshAsync(imported.Id);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Import failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditSelectedInstance))]
+    private async Task ExportAsync()
+    {
+        if (SelectedInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var safeName = string.Concat(SelectedInstance.Name.Select(ch =>
+                Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
+            var destinationPath = await filePickerService.PickSaveFileAsync(
+                "Export MinePortal instance",
+                [new FilePickerTypeFilter("MinePortal instance", ["*.mineportal.zip"])],
+                $"{safeName}.mineportal.zip");
+            if (string.IsNullOrWhiteSpace(destinationPath))
+            {
+                return;
+            }
+
+            if (!destinationPath.EndsWith(".mineportal.zip", StringComparison.OrdinalIgnoreCase)
+                && !destinationPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                destinationPath += ".mineportal.zip";
+            }
+
+            IsBusy = true;
+            StatusMessage = $"Exporting {SelectedInstance.Name}...";
+            await importExportService.ExportAsync(SelectedInstance, destinationPath);
+            StatusMessage = $"Exported {SelectedInstance.Name}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Export failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanRunLibraryAction() => !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanEditSelectedInstance))]
     private void Edit()
@@ -342,6 +419,7 @@ public sealed partial class InstancesViewModel(
         EditCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();
+        ExportCommand.NotifyCanExecuteChanged();
         CheckUpdatesCommand.NotifyCanExecuteChanged();
         InstallUpdateCommand.NotifyCanExecuteChanged();
         RepairCommand.NotifyCanExecuteChanged();
@@ -352,9 +430,11 @@ public sealed partial class InstancesViewModel(
         OnPropertyChanged(nameof(ShowEmptyInstances));
         OnPropertyChanged(nameof(CanCancelMaintenance));
         CreateCommand.NotifyCanExecuteChanged();
+        ImportCommand.NotifyCanExecuteChanged();
         EditCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();
+        ExportCommand.NotifyCanExecuteChanged();
         CheckUpdatesCommand.NotifyCanExecuteChanged();
         InstallUpdateCommand.NotifyCanExecuteChanged();
         RepairCommand.NotifyCanExecuteChanged();

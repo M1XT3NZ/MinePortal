@@ -51,6 +51,61 @@ public sealed class AvaloniaFilePickerService : IFilePickerService
         return selectedFiles.FirstOrDefault()?.TryGetLocalPath();
     }
 
+    public async Task<string?> PickOpenFileAsync(
+        string title,
+        IReadOnlyList<FilePickerTypeFilter> filters,
+        string? suggestedPath = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var storageProvider = GetStorageProvider();
+        var selectedFiles = await storageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            SuggestedStartLocation = await TryGetSuggestedFolderAsync(storageProvider, suggestedPath),
+            FileTypeFilter = CreateFileTypes(filters)
+        });
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return selectedFiles.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    public async Task<string?> PickSaveFileAsync(
+        string title,
+        IReadOnlyList<FilePickerTypeFilter> filters,
+        string suggestedFileName,
+        string? suggestedPath = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var storageProvider = GetStorageProvider();
+        var selectedFile = await storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedFileName,
+            SuggestedStartLocation = await TryGetSuggestedFolderAsync(storageProvider, suggestedPath),
+            FileTypeChoices = CreateFileTypes(filters),
+            DefaultExtension = filters.FirstOrDefault()?.Patterns.FirstOrDefault()?.TrimStart('*', '.')
+        });
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return selectedFile?.TryGetLocalPath();
+    }
+
+    private static List<FilePickerFileType> CreateFileTypes(IReadOnlyList<FilePickerTypeFilter> filters)
+    {
+        var types = filters
+            .Select(filter => new FilePickerFileType(filter.Name)
+            {
+                Patterns = filter.Patterns.ToList()
+            })
+            .ToList();
+
+        types.Add(FilePickerFileTypes.All);
+        return types;
+    }
+
     private static IStorageProvider GetStorageProvider()
     {
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop ||

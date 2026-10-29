@@ -50,6 +50,8 @@ public sealed class InstancesViewModelTests
 
         return new InstancesViewModel(
             instanceService,
+            Unused<IInstanceImportExportService>(),
+            Unused<IFilePickerService>(),
             Unused<ICurseForgeService>(),
             Unused<IModLoaderPreparationService>(),
             Unused<ISettingsService>(),
