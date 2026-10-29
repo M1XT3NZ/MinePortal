@@ -21,7 +21,7 @@ The application uses a monochrome, library-focused launcher interface. The selec
 - Put external functionality behind service interfaces.
 - Keep models simple and serializable.
 - Keep CmlLib.Core isolated behind MinePortal services; Views and ViewModels must not reference it.
-- Keep CurseForge functionality separate from generic instance management.
+- Keep CurseForge and Modrinth functionality separate from generic instance management.
 - Extend existing services instead of introducing parallel systems.
 - Preserve compatibility with existing settings and instance JSON.
 - Keep asynchronous work cancellable and the UI responsive.
@@ -43,105 +43,50 @@ dotnet test MinePortal.sln -warnaserror
 
 ### Application shell and instance library
 
-- Avalonia MVVM application shell and navigation.
 - Home, Library, Discover, Downloads, Accounts, and Settings flows.
 - Vanilla instance creation and editing.
 - Instance create/edit uses a dedicated editor page opened from Library, Home tiles, and the shell add button.
-- The editor is a sectioned instance hub: Overview, Mods & Content, Java & Performance, and Version & Pack. It keeps save/back actions in a persistent header with inline validation and an unsaved-changes indicator.
-- Overview shows instance identity, size, mod/world counts, last-played state, game directory, duplication, repair, and a guarded delete action.
-- Mods & Content lists installed mods, resource packs, shader packs, and worlds from the instance folder. Items can be enabled/disabled (files and folders are renamed with a `.disabled` suffix), deleted after confirmation, and revealed in the file manager.
-- Java & Performance offers system-aware memory presets, Java runtime discovery, manual Java selection, JVM arguments, and window-size presets.
-- Existing-instance edits include an instance picker so the editor can switch to another installed instance without returning to Library. Switching with unsaved changes asks for confirmation.
-- CurseForge modpack edits replace the writable Minecraft version picker with a read-only locked version and let you pick another CurseForge file version to upgrade or downgrade on save.
-- The instance editor is its own page; the Library sidebar item is not selected while editing.
-- Library keeps list + quick actions; detailed settings live on the editor page.
+- The editor is a sectioned instance hub: Overview, Mods & Content, Java & Performance, and Version & Pack.
+- Overview shows identity, size, content counts, duplication, repair, and guarded delete.
+- Mods & Content lists mods, resource packs, shader packs, and worlds with enable/disable, delete, reveal, and a CurseForge mod browser/installer for the Mods category.
+- Java & Performance offers memory presets, Java discovery, manual Java selection, compatibility warnings, matching-runtime install CTA, JVM arguments, and window presets.
+- Library Import / Export for MinePortal-native `.mineportal.zip` archives (instance.json + minecraft/ game dir) with open/save pickers and format validation.
 - Instance duplication and deletion.
-- Per-instance game directory, memory, Java path, JVM arguments, and window size.
-- Native folder selection for instance and global Minecraft directories.
-- Native executable selection for per-instance and global Java paths.
-- Discover page with CurseForge artwork, image-led results, selected-pack details, and loading/empty/error states.
-- JSON persistence for launcher settings and instances.
-- Nonfunctional Import/Export controls are intentionally hidden until the feature is implemented.
+- Discover supports CurseForge and Modrinth providers with artwork-led results.
 
 ### Minecraft engine and loaders
 
-`CmlibMinecraftLauncherService` wraps CmlLib.Core and provides:
-
-- Minecraft version listing and metadata installation.
-- Game file installation.
-- Managed Java runtime installation.
-- Authenticated and offline sessions.
-- Vanilla and modded process construction and launch.
-- Forge, NeoForge, Fabric, and Quilt preparation.
-- Per-instance launch arguments and settings.
-
-Forge and NeoForge use their official installers when required. Fabric and Quilt use loader profile metadata. CurseForge loader mapping and launch preparation are already working and should be changed only to fix observed failures.
+`CmlibMinecraftLauncherService` wraps CmlLib.Core and provides version listing, installs, managed Java runtimes, authenticated/offline sessions, vanilla and modded launch, and Forge/NeoForge/Fabric/Quilt preparation. Launch is gated by version-specific Java compatibility checks (`IJavaCompatibilityService`).
 
 ### CurseForge
 
-`CurseForgeService` provides:
+Search, install, repair, update, parallel required-file downloads, loader mapping, and in-editor individual mod search/install into an instance `mods/` folder.
 
-- Official API-backed modpack search.
-- Modpack archive download and manifest parsing.
-- Overrides extraction.
-- Required-file downloads with bounded parallelism.
-- Loader detection for Forge, NeoForge, Fabric, and Quilt.
-- Installed-pack repair.
-- Compatible update detection and installation.
-- Update backups.
-- Manifest and managed-file snapshots.
-- Removal of obsolete managed mods while preserving user-added files.
-- Persisted CurseForge project, file, loader, and update metadata.
+### Modrinth
 
-Install, repair, and update operations are cancellable. Downloads write to temporary partial files and replace their destination only after successful completion.
+Separate `IModrinthService`: modpack search, version listing, `.mrpack` install (overrides + mod downloads), and `CreateModrinthInstanceAsync` with Modrinth metadata on instances. Discover provider switch selects CurseForge or Modrinth. Update/repair parity with CurseForge remains a follow-up.
 
 ### Downloads
 
-- Live in-memory download queue for active operations only.
-- Task and byte progress reporting.
-- Aggregate current speed.
-- Cancellation from the Downloads page.
-- Cancellation propagation into Minecraft installs, runtime installs, loader installers, CurseForge archives, and parallel mod downloads.
-- Cancelled external loader installer processes are terminated.
-- Persisted download history for useful terminal operations (Minecraft install, Java runtime install, CurseForge install/update/repair). Ephemeral launch and metadata prep ops stay live-only.
-- History stored in `config/download-history.json`, capped, clearable, and shown separately from the active queue.
-- Downloads page keeps routine progress on active items and omits the old always-on logs dump.
+- Live active queue plus persisted history (`config/download-history.json`) for useful terminal ops.
+- Cancellation from Downloads; ephemeral launch/metadata prep is not persisted.
 
 ### Java
 
-- Windows, macOS, and Linux discovery.
-- `JAVA_HOME`, `PATH`, common installation paths, and MinePortal-managed runtimes.
-- Java major-version detection and recommendation.
-- Managed runtime installation.
-- Manual executable selection.
-- Runtime installation cancellation.
-
-Version-specific Java requirement validation and richer installation UX remain open.
+- Discovery, major-version probing, managed runtime install, and pre-launch compatibility validation against CmlLib version Java requirements.
+- Play/Home surface failures; Play and the instance editor can install a matching runtime.
 
 ### Authentication
 
 - Microsoft OAuth through MSAL and an embedded login view.
-- Silent account restoration.
-- Logout.
-- Authenticated Minecraft sessions.
-- Offline fallback when no valid account is available.
-- Accounts page shows signed-in profile state, session details, and a Minecraft head avatar when the profile UUID can be resolved.
-
-Still open:
-
-- OS credential storage for refresh tokens.
-- Multi-account support and account switching.
-- Better interactive cancellation and error presentation.
+- JE/MSAL account cache protected via `ISecureTokenStore` (Windows DPAPI; portable AES fallback elsewhere) with migration from plaintext `accounts.json`.
+- Multi-account registry: list, set active, remove, and add via Accounts page.
+- Authenticated sessions with offline fallback.
+- Active account id stored in launcher settings.
 
 ### Diagnostics
 
-- Per-instance launch logs under the instance `logs` directory.
-- Latest-log discovery.
-- Likely-error extraction.
-- Open-log and copy-error actions.
-- Crash diagnostics shown only when launch fails or the game exits non-zero.
-
-Routine launch logs should remain hidden during normal use.
+Per-instance launch logs, likely-error extraction, and crash UI only after failure or non-zero exit.
 
 ## Validation and known working behavior
 
@@ -152,28 +97,22 @@ The current code builds with:
 0 errors
 ```
 
-The last relevant test-suite result was twenty-two passing tests with no warnings or errors. Tests cover launch-log reading/error extraction, CurseForge metadata persistence/compatibility, instance content scanning/toggling/deletion, instance editor initialization, download history persistence/classification/clearing, and existing view-model behavior. No test run is required for unrelated UI or service work.
+The last relevant test-suite result was twenty-four passing tests with no warnings or errors. Tests cover launch-log reading/error extraction, CurseForge metadata persistence/compatibility, instance content scanning/toggling/deletion, instance editor initialization, download history persistence, instance import/export round-trip/validation, and existing view-model behavior.
 
 Previously validated locally:
 
-- Vanilla launch.
-- Forge launch.
-- NeoForge launch.
-- Fabric launch.
-- Quilt launch.
+- Vanilla / Forge / NeoForge / Fabric / Quilt launch.
 - CurseForge repair and updates.
 - Microsoft authentication and offline fallback.
 - Managed Java runtime installation.
 
-Avoid repeating launch smoke tests unless one of these systems changes or a concrete failure needs diagnosis.
-
 ## Next priorities
 
-1. Implement real instance import/export with format validation and native pickers.
-2. Add version-specific Java compatibility validation before launch.
-3. Move Microsoft refresh-token storage to OS credential storage and then add multi-account support.
-4. Add Modrinth support through a separate provider service that reuses generic instance and download infrastructure.
-5. Add a mod browser/installer inside the instance content section instead of file-only management.
+1. Modrinth update/repair parity with CurseForge.
+2. Richer multi-account silent restore for non-default JE accounts.
+3. Better interactive cancellation and dismissible error banners.
+4. Dependency-aware mod installs in the content browser.
+5. Prism/MultiMC import (still deferred from foreign formats).
 
 ## Deferred work
 
@@ -187,7 +126,7 @@ Only add or run focused tests when working on the corresponding behavior:
 
 Longer-term backlog:
 
-- Resource-pack and shader-pack management.
+- Resource-pack and shader-pack remote browsing.
 - Prism/MultiMC import.
 - Better progress grouping and empty states.
 - Launcher self-update support.
