@@ -1,6 +1,7 @@
 <views:InitializableUserControl xmlns="https://github.com/avaloniaui"
                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                                 xmlns:controls="using:MinePortal.Controls"
+                                xmlns:models="using:MinePortal.Models"
                                 xmlns:views="using:MinePortal.Views"
                                 xmlns:vm="using:MinePortal.ViewModels"
                                 x:Class="MinePortal.Views.AccountsView"
@@ -124,71 +125,53 @@
             </Border>
 
             <Border Grid.Column="1" Classes="card">
-                <StackPanel Spacing="14">
-                    <TextBlock Text="Minecraft identity"
-                               FontSize="18"
-                               FontWeight="SemiBold" />
-
-                    <Border Classes="icon-surface" Padding="12">
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="Profile UUID"
-                                       Classes="muted"
-                                       FontSize="11" />
-                            <TextBlock Text="{Binding AccountIdentifierLabel}"
-                                       FontSize="13"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Classes="icon-surface" Padding="12">
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="Xbox user id"
-                                       Classes="muted"
-                                       FontSize="11" />
-                            <TextBlock Text="{Binding XuidLabel}"
-                                       FontSize="13"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Classes="icon-surface" Padding="12">
-                        <StackPanel Spacing="5">
-                            <TextBlock Text="Minecraft session"
-                                       Classes="muted"
-                                       FontSize="11" />
-                            <TextBlock Text="{Binding SessionExpiryLabel}"
-                                       FontSize="13"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Padding="12"
-                            CornerRadius="8"
-                            Background="{DynamicResource PanelBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderSubtleBrush}"
-                            BorderThickness="1">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="Account capabilities"
-                                       FontWeight="SemiBold" />
-                            <TextBlock Text="• Microsoft login in a MinePortal-owned window"
-                                       Classes="secondary"
-                                       FontSize="13"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="• Xbox Live, XSTS, and Minecraft Services token exchange"
-                                       Classes="secondary"
-                                       FontSize="13"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="• Java Edition ownership and profile checks before launch"
-                                       Classes="secondary"
-                                       FontSize="13"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="• Silent restore from the local account cache"
-                                       Classes="secondary"
-                                       FontSize="13"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+                        <TextBlock Text="Saved accounts"
+                                   FontSize="18"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="Account cache is protected with OS credential storage. Choose which profile launches Minecraft."
+                                   Classes="secondary"
+                                   FontSize="12"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock Text="No saved accounts yet."
+                               Classes="secondary"
+                               IsVisible="{Binding !HasAccounts}" />
+                    <ScrollViewer IsVisible="{Binding HasAccounts}">
+                        <ItemsControl ItemsSource="{Binding Accounts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:Account">
+                                    <Border Classes="card" Padding="12" Margin="0,0,0,8">
+                                        <StackPanel Spacing="8">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{Binding Username}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Id}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="Active"
+                                                           Classes="muted"
+                                                           FontSize="11"
+                                                           IsVisible="{Binding IsActive}" />
+                                            </Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Button Content="Use"
+                                                        Command="{Binding $parent[views:AccountsView].DataContext.SetActiveAccountCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Padding="10,5" />
+                                                <Button Content="Remove"
+                                                        Command="{Binding $parent[views:AccountsView].DataContext.RemoveAccountCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Padding="10,5" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
             </Border>
         </Grid>
     </Grid>

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -21,6 +22,10 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
 
     [ObservableProperty]
     private bool _isBusy;
+
+    public ObservableCollection<Account> Accounts { get; } = [];
+
+    public bool HasAccounts => Accounts.Count > 0;
 
     [ObservableProperty]
     private bool _isLoadingMinecraftHead;
@@ -85,6 +90,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         try
         {
             CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
+            await RefreshAccountsAsync();
             StatusMessage = CurrentAccount is null
                 ? "No Microsoft account is connected."
                 : $"Signed in as {CurrentAccount.Username}.";
@@ -92,6 +98,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         catch (Exception exception)
         {
             CurrentAccount = null;
+            Accounts.Clear();
             StatusMessage = $"Account restore failed: {exception.Message}";
             ReportError(StatusMessage);
         }
@@ -110,6 +117,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         {
             StatusMessage = "Starting Microsoft login...";
             CurrentAccount = await _authenticationService.LoginWithMicrosoftAsync();
+            await RefreshAccountsAsync();
             StatusMessage = $"Signed in as {CurrentAccount.Username}.";
         }
         catch (Exception exception)
@@ -131,8 +139,9 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         try
         {
             await _authenticationService.LogoutAsync();
-            CurrentAccount = null;
-            StatusMessage = "Signed out.";
+            CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
+            await RefreshAccountsAsync();
+            StatusMessage = CurrentAccount is null ? "Signed out." : $"Active account is now {CurrentAccount.Username}.";
         }
         catch (Exception exception)
         {
@@ -154,7 +163,8 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         {
             StatusMessage = "Starting Microsoft login...";
             CurrentAccount = await _authenticationService.LoginWithMicrosoftAsync();
-            StatusMessage = $"Switched to {CurrentAccount.Username}.";
+            await RefreshAccountsAsync();
+            StatusMessage = $"Added and switched to {CurrentAccount.Username}.";
         }
         catch (Exception exception)
         {
@@ -165,6 +175,71 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         {
             IsBusy = false;
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanManageAccount))]
+    private async Task SetActiveAccountAsync(Account? account)
+    {
+        if (account is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await _authenticationService.SetActiveAccountAsync(account.Id);
+            CurrentAccount = await _authenticationService.GetCurrentAccountAsync() ?? account with { IsActive = true };
+            await RefreshAccountsAsync();
+            StatusMessage = $"Active account set to {account.Username}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not switch account: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanManageAccount))]
+    private async Task RemoveAccountAsync(Account? account)
+    {
+        if (account is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await _authenticationService.RemoveAccountAsync(account.Id);
+            CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
+            await RefreshAccountsAsync();
+            StatusMessage = $"Removed {account.Username}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not remove account: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task RefreshAccountsAsync()
+    {
+        Accounts.Clear();
+        foreach (var account in await _authenticationService.GetAccountsAsync())
+        {
+            Accounts.Add(account);
+        }
+
+        OnPropertyChanged(nameof(HasAccounts));
     }
 
     private bool CanStartLogin()
@@ -193,6 +268,8 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         LoginCommand.NotifyCanExecuteChanged();
         LogoutCommand.NotifyCanExecuteChanged();
         SwitchAccountCommand.NotifyCanExecuteChanged();
+        SetActiveAccountCommand.NotifyCanExecuteChanged();
+        RemoveAccountCommand.NotifyCanExecuteChanged();
         _ = LoadMinecraftHeadAsync(value);
     }
 
@@ -201,6 +278,8 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         LoginCommand.NotifyCanExecuteChanged();
         LogoutCommand.NotifyCanExecuteChanged();
         SwitchAccountCommand.NotifyCanExecuteChanged();
+        SetActiveAccountCommand.NotifyCanExecuteChanged();
+        RemoveAccountCommand.NotifyCanExecuteChanged();
     }
 
     private void SetStatusMessage(string message)

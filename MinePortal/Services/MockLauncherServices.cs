@@ -20,12 +20,39 @@ public sealed class AuthenticationService : IAuthenticationService
         return Task.FromResult(_currentAccount);
     }
 
+    public Task<IReadOnlyList<Account>> GetAccountsAsync(CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<Account> accounts = _currentAccount is null ? [] : [_currentAccount];
+        return Task.FromResult(accounts);
+    }
+
     public Task<Account> LoginWithMicrosoftAsync(CancellationToken cancellationToken = default)
     {
         AuthenticationStatusChanged?.Invoke(this, "Using preview authentication.");
         _currentAccount = new Account("microsoft-demo-account", "AlexPortal", "alex@example.com", null, true);
         CurrentAccountChanged?.Invoke(this, _currentAccount);
         return Task.FromResult(_currentAccount);
+    }
+
+    public Task SetActiveAccountAsync(string accountId, CancellationToken cancellationToken = default)
+    {
+        if (_currentAccount is null || _currentAccount.Id != accountId)
+        {
+            throw new InvalidOperationException("Preview account was not found.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAccountAsync(string accountId, CancellationToken cancellationToken = default)
+    {
+        if (_currentAccount?.Id == accountId)
+        {
+            _currentAccount = null;
+            CurrentAccountChanged?.Invoke(this, null);
+        }
+
+        return Task.CompletedTask;
     }
 
     public Task LogoutAsync(CancellationToken cancellationToken = default)

@@ -4,6 +4,8 @@ public sealed class LauncherSettings
 {
     public int SchemaVersion { get; set; } = 1;
 
+    public string ActiveAccountId { get; set; } = string.Empty;
+
     public int MinimumRamMb { get; set; } = 2048;
 
     public int MaximumRamMb { get; set; } = 6144;
