@@ -11,7 +11,8 @@ public sealed partial class PlayViewModel(
     IInstanceService instanceService,
     ILauncherService launcherService,
     ISettingsService settingsService,
-    ILaunchLogService launchLogService) : PageViewModelBase("Play"), IInitializableViewModel
+    ILaunchLogService launchLogService,
+    IJavaRuntimeInstaller javaRuntimeInstaller) : PageViewModelBase("Play"), IInitializableViewModel
 {
     [ObservableProperty]
     private MinecraftInstance? _selectedInstance;
@@ -33,6 +34,12 @@ public sealed partial class PlayViewModel(
 
     [ObservableProperty]
     private string _crashLogPath = "No launch log yet.";
+
+    [ObservableProperty]
+    private bool _canInstallCompatibleJava;
+
+    [ObservableProperty]
+    private string? _compatibleJavaVersionId;
 
     private bool _isSubscribedToLaunchEvents;
 
@@ -62,10 +69,22 @@ public sealed partial class PlayViewModel(
         try
         {
             HasCrashReport = false;
+            CanInstallCompatibleJava = false;
+            CompatibleJavaVersionId = null;
             CrashLogPath = "No launch log yet.";
             GameStatus = $"Preparing {SelectedInstance.Name}...";
             await launcherService.LaunchAsync(SelectedInstance, await settingsService.LoadAsync());
             GameStatus = $"{SelectedInstance.Name} process started.";
+        }
+        catch (JavaCompatibilityException exception)
+        {
+            GameStatus = exception.Message;
+            ReportError(GameStatus);
+            CrashTitle = "Java compatibility";
+            CrashMessage = exception.Message;
+            HasCrashReport = true;
+            CanInstallCompatibleJava = !string.IsNullOrWhiteSpace(exception.MinecraftVersionId);
+            CompatibleJavaVersionId = exception.MinecraftVersionId;
         }
         catch (Exception exception)
         {
@@ -77,6 +96,33 @@ public sealed partial class PlayViewModel(
             HasCrashReport = true;
         }
     }
+
+    [RelayCommand(CanExecute = nameof(CanInstallCompatibleJavaRuntime))]
+    private async Task InstallCompatibleJavaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(CompatibleJavaVersionId))
+        {
+            return;
+        }
+
+        try
+        {
+            GameStatus = $"Installing Java runtime for Minecraft {CompatibleJavaVersionId}...";
+            await javaRuntimeInstaller.InstallRuntimeForVersionAsync(CompatibleJavaVersionId);
+            CanInstallCompatibleJava = false;
+            GameStatus = $"Java runtime for Minecraft {CompatibleJavaVersionId} installed. Try launching again.";
+        }
+        catch (Exception exception)
+        {
+            GameStatus = $"Java install failed: {exception.Message}";
+            ReportError(GameStatus);
+        }
+    }
+
+    private bool CanInstallCompatibleJavaRuntime() => CanInstallCompatibleJava;
+
+    partial void OnCanInstallCompatibleJavaChanged(bool value) =>
+        InstallCompatibleJavaCommand.NotifyCanExecuteChanged();
 
     [RelayCommand(CanExecute = nameof(CanLaunch))]
     private async Task OpenLatestLogAsync()

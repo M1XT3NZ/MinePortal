@@ -162,9 +162,22 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     private async Task LaunchInstanceAsync(MinecraftInstance instance)
     {
-        StatusMessage = $"Launching {instance.Name}...";
-        await _launcherService.LaunchAsync(instance, await _settingsService.LoadAsync());
-        StatusMessage = $"{instance.Name} launch command prepared.";
+        try
+        {
+            StatusMessage = $"Launching {instance.Name}...";
+            await _launcherService.LaunchAsync(instance, await _settingsService.LoadAsync());
+            StatusMessage = $"{instance.Name} launch command prepared.";
+        }
+        catch (JavaCompatibilityException exception)
+        {
+            StatusMessage = exception.Message;
+            ReportError(exception.Message);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Launch failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
     }
 
     private async Task OpenInstanceFolderAsync(MinecraftInstance instance)

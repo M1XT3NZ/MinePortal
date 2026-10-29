@@ -83,6 +83,9 @@
                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
                             <Button Command="{Binding OpenLatestLogCommand}" Content="Open crash log" />
                             <Button Command="{Binding CopyLikelyErrorCommand}" Content="Copy error" />
+                            <Button Command="{Binding InstallCompatibleJavaCommand}"
+                                    Content="Install matching Java"
+                                    IsVisible="{Binding CanInstallCompatibleJava}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

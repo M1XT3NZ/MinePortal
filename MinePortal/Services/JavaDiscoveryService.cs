@@ -22,7 +22,7 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var installation = await ProbeAsync(candidate, cancellationToken);
+            var installation = await ProbeInstallationAsync(candidate, cancellationToken);
             if (installation is not null)
             {
                 installations.Add(installation);
@@ -235,6 +235,16 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
                 pending.Enqueue((childDirectory, depth + 1));
             }
         }
+    }
+
+    public Task<JavaInstallation?> ProbeInstallationAsync(string javaExecutablePath, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(javaExecutablePath))
+        {
+            return Task.FromResult<JavaInstallation?>(null);
+        }
+
+        return ProbeAsync(javaExecutablePath.Trim(), cancellationToken);
     }
 
     private static async Task<JavaInstallation?> ProbeAsync(string javaPath, CancellationToken cancellationToken)
