@@ -29,6 +29,8 @@ public sealed partial class InstanceEditorViewModel(
     ISettingsService settingsService,
     IFilePickerService filePickerService,
     IJavaService javaService,
+    IJavaCompatibilityService javaCompatibilityService,
+    IJavaRuntimeInstaller javaRuntimeInstaller,
     IInstanceContentService instanceContentService,
     IConfirmationDialogService confirmationDialogService,
     INavigationService navigationService,
@@ -116,6 +118,12 @@ public sealed partial class InstanceEditorViewModel(
     private JavaChoice? _selectedJavaChoice;
 
     [ObservableProperty]
+    private string _javaCompatibilityMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasJavaCompatibilityWarning;
+
+    [ObservableProperty]
     private int _systemMemoryMb = 8192;
 
     [ObservableProperty]
@@ -182,6 +190,24 @@ public sealed partial class InstanceEditorViewModel(
     public ObservableCollection<InstanceContentItem> ShaderPacks { get; } = [];
 
     public ObservableCollection<InstanceContentItem> Worlds { get; } = [];
+
+    public ObservableCollection<ContentMod> ModSearchResults { get; } = [];
+
+    public ObservableCollection<ContentModFile> ModFiles { get; } = [];
+
+    [ObservableProperty]
+    private bool _isModBrowserVisible;
+
+    [ObservableProperty]
+    private string _modSearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private ContentMod? _selectedContentMod;
+
+    [ObservableProperty]
+    private ContentModFile? _selectedModFile;
+
+    public bool HasModFiles => ModFiles.Count > 0;
 
     public bool IsEditingExistingInstance => !IsCreateMode;
 
@@ -539,6 +565,141 @@ public sealed partial class InstanceEditorViewModel(
 
         SelectedContentCategory = category;
     }
+
+    [RelayCommand(CanExecute = nameof(CanManageContent))]
+    private void ToggleModBrowser()
+    {
+        IsModBrowserVisible = !IsModBrowserVisible;
+        if (IsModBrowserVisible)
+        {
+            SelectedContentCategory = InstanceContentCategory.Mods;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanManageContent))]
+    private async Task SearchModsAsync()
+    {
+        var instance = SelectedEditableInstance;
+        if (instance is null)
+        {
+            return;
+        }
+
+        IsContentBusy = true;
+        ContentStatusMessage = "Searching CurseForge mods...";
+        try
+        {
+            var loader = instance.Type switch
+            {
+                InstanceType.Forge => "forge",
+                InstanceType.NeoForge => "neoforge",
+                InstanceType.Fabric => "fabric",
+                InstanceType.Quilt => "quilt",
+                InstanceType.CurseForge when !string.IsNullOrWhiteSpace(instance.ModLoaderVersion) =>
+                    instance.ModLoaderVersion.Contains("fabric", StringComparison.OrdinalIgnoreCase) ? "fabric"
+                    : instance.ModLoaderVersion.Contains("quilt", StringComparison.OrdinalIgnoreCase) ? "quilt"
+                    : instance.ModLoaderVersion.Contains("neo", StringComparison.OrdinalIgnoreCase) ? "neoforge"
+                    : "forge",
+                _ => null
+            };
+
+            var results = await curseForgeService.SearchModsAsync(
+                ModSearchQuery,
+                instance.MinecraftVersion,
+                loader);
+            ModSearchResults.Clear();
+            foreach (var mod in results)
+            {
+                ModSearchResults.Add(mod);
+            }
+
+            SelectedContentMod = ModSearchResults.FirstOrDefault();
+            ContentStatusMessage = ModSearchResults.Count == 0
+                ? "No mods matched that search."
+                : $"Found {ModSearchResults.Count} mods.";
+        }
+        catch (Exception exception)
+        {
+            ContentStatusMessage = $"Mod search failed: {exception.Message}";
+            ReportError(ContentStatusMessage);
+        }
+        finally
+        {
+            IsContentBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallSelectedMod))]
+    private async Task InstallSelectedModAsync()
+    {
+        var instance = SelectedEditableInstance;
+        if (instance is null || SelectedContentMod is null || SelectedModFile is null)
+        {
+            return;
+        }
+
+        IsContentBusy = true;
+        ContentStatusMessage = $"Installing {SelectedContentMod.Name}...";
+        try
+        {
+            await curseForgeService.InstallModAsync(instance, SelectedContentMod, SelectedModFile);
+            await LoadSnapshotAsync(includeSizes: true, showErrors: false);
+            ContentStatusMessage = $"Installed {SelectedContentMod.Name}.";
+            StatusMessage = ContentStatusMessage;
+        }
+        catch (Exception exception)
+        {
+            ContentStatusMessage = $"Mod install failed: {exception.Message}";
+            ReportError(ContentStatusMessage);
+        }
+        finally
+        {
+            IsContentBusy = false;
+        }
+    }
+
+    private bool CanInstallSelectedMod() =>
+        CanManageContent()
+        && SelectedContentMod is not null
+        && SelectedModFile is not null
+        && !IsContentBusy;
+
+    partial void OnSelectedContentModChanged(ContentMod? value) => _ = LoadModFilesAsync(value);
+
+    private async Task LoadModFilesAsync(ContentMod? mod)
+    {
+        ModFiles.Clear();
+        SelectedModFile = null;
+        OnPropertyChanged(nameof(HasModFiles));
+        InstallSelectedModCommand.NotifyCanExecuteChanged();
+
+        if (mod is null || mod.CurseForgeProjectId <= 0 || SelectedEditableInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var files = await curseForgeService.GetModFilesAsync(
+                mod.CurseForgeProjectId,
+                SelectedEditableInstance.MinecraftVersion);
+            foreach (var file in files)
+            {
+                ModFiles.Add(file);
+            }
+
+            SelectedModFile = ModFiles.FirstOrDefault();
+            OnPropertyChanged(nameof(HasModFiles));
+            InstallSelectedModCommand.NotifyCanExecuteChanged();
+        }
+        catch (Exception exception)
+        {
+            ContentStatusMessage = $"Could not load mod files: {exception.Message}";
+        }
+    }
+
+    partial void OnSelectedModFileChanged(ContentModFile? value) =>
+        InstallSelectedModCommand.NotifyCanExecuteChanged();
 
     [RelayCommand(CanExecute = nameof(CanApplyMemoryPreset))]
     private void ApplyMemoryPreset(int megabytes)
@@ -1011,6 +1172,7 @@ public sealed partial class InstanceEditorViewModel(
 
             _javaChoicesLoaded = true;
             SyncJavaChoice();
+            await RefreshJavaCompatibilityAsync();
             StatusMessage = installations.Count == 0
                 ? "No Java installations were found. Browse for a java executable manually."
                 : $"Found {installations.Count} Java installation(s).";
@@ -1025,6 +1187,89 @@ public sealed partial class InstanceEditorViewModel(
             IsBusy = false;
         }
     }
+
+    private async Task RefreshJavaCompatibilityAsync()
+    {
+        var versionId = _lockedMinecraftVersionId ?? SelectedMinecraftVersion?.Id;
+        if (string.IsNullOrWhiteSpace(versionId))
+        {
+            HasJavaCompatibilityWarning = false;
+            JavaCompatibilityMessage = string.Empty;
+            InstallMatchingJavaCommand.NotifyCanExecuteChanged();
+            return;
+        }
+
+        try
+        {
+            var settings = _settings ?? await settingsService.LoadAsync();
+            var probeInstance = new MinecraftInstance(
+                _editingInstanceId ?? "preview",
+                string.IsNullOrWhiteSpace(InstanceName) ? "Preview" : InstanceName.Trim(),
+                IsModpackInstance ? InstanceType.CurseForge : InstanceType.Vanilla,
+                versionId,
+                string.Empty,
+                string.Empty,
+                DateTimeOffset.MinValue,
+                0,
+                false,
+                false)
+            {
+                GameDirectory = GameDirectory,
+                JavaExecutablePath = JavaExecutablePath
+            };
+
+            var result = await javaCompatibilityService.CheckAsync(probeInstance, settings);
+            HasJavaCompatibilityWarning = !result.IsCompatible;
+            JavaCompatibilityMessage = result.RequiredMajorVersion <= 0 && result.IsCompatible
+                ? string.Empty
+                : result.Message;
+            if (result.IsCompatible && result.RequiredMajorVersion <= 0)
+            {
+                HasJavaCompatibilityWarning = false;
+            }
+        }
+        catch
+        {
+            HasJavaCompatibilityWarning = false;
+            JavaCompatibilityMessage = string.Empty;
+        }
+
+        InstallMatchingJavaCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallMatchingJava))]
+    private async Task InstallMatchingJavaAsync()
+    {
+        var versionId = _lockedMinecraftVersionId ?? SelectedMinecraftVersion?.Id;
+        if (string.IsNullOrWhiteSpace(versionId))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = $"Installing Java runtime for Minecraft {versionId}...";
+        try
+        {
+            await javaRuntimeInstaller.InstallRuntimeForVersionAsync(versionId);
+            _javaChoicesLoaded = false;
+            await LoadJavaChoicesAsync();
+            StatusMessage = $"Java runtime for Minecraft {versionId} installed.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Java install failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanInstallMatchingJava() =>
+        HasJavaCompatibilityWarning
+        && !IsBusy
+        && (!string.IsNullOrWhiteSpace(_lockedMinecraftVersionId) || SelectedMinecraftVersion is not null);
 
     private void SyncJavaChoice()
     {
@@ -1596,6 +1841,7 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         RefreshDirtyState();
+        _ = RefreshJavaCompatibilityAsync();
     }
 
     partial void OnJvmArgumentsChanged(string value) => RefreshDirtyState();

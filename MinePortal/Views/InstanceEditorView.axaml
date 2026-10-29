@@ -309,10 +309,55 @@
                                         <ProgressBar Width="48"
                                                      IsIndeterminate="True"
                                                      IsVisible="{Binding IsContentBusy}" />
+                                        <Button Command="{Binding ToggleModBrowserCommand}"
+                                                Content="Browse mods"
+                                                IsVisible="{Binding IsContentAvailable}" />
                                         <Button Command="{Binding RefreshContentCommand}" Content="Refresh" />
                                         <Button Command="{Binding OpenContentFolderCommand}" Content="Open folder" />
                                     </StackPanel>
                                 </Grid>
+
+                                <Border Classes="card"
+                                        IsVisible="{Binding IsModBrowserVisible}">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Text="Browse CurseForge mods"
+                                                   FontWeight="SemiBold" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <TextBox Text="{Binding ModSearchQuery}"
+                                                     PlaceholderText="Search mods for this Minecraft version" />
+                                            <Button Grid.Column="1"
+                                                    Command="{Binding SearchModsCommand}"
+                                                    Content="Search" />
+                                        </Grid>
+                                        <ListBox ItemsSource="{Binding ModSearchResults}"
+                                                 SelectedItem="{Binding SelectedContentMod}"
+                                                 MaxHeight="160">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="models:ContentMod">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" />
+                                                        <TextBlock Text="{Binding Author}" Classes="muted" FontSize="11" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <ComboBox ItemsSource="{Binding ModFiles}"
+                                                  SelectedItem="{Binding SelectedModFile}"
+                                                  IsVisible="{Binding HasModFiles}"
+                                                  HorizontalAlignment="Stretch">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="models:ContentModFile">
+                                                    <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <Button Command="{Binding InstallSelectedModCommand}"
+                                                Classes="primary"
+                                                Content="Install selected mod"
+                                                HorizontalAlignment="Left"
+                                                IsVisible="{Binding HasModFiles}" />
+                                    </StackPanel>
+                                </Border>
 
                                 <Border Padding="10,8"
                                         CornerRadius="8"
@@ -723,6 +768,21 @@
                                             Command="{Binding BrowseJavaExecutableCommand}"
                                             Content="Browse" />
                                 </Grid>
+                                <StackPanel Spacing="8" IsVisible="{Binding HasJavaCompatibilityWarning}">
+                                    <TextBlock Text="{Binding JavaCompatibilityMessage}"
+                                               Classes="secondary"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource ErrorBrush}" />
+                                    <Button Command="{Binding InstallMatchingJavaCommand}"
+                                            Content="Install matching Java"
+                                            HorizontalAlignment="Left" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding JavaCompatibilityMessage}"
+                                           Classes="muted"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding !HasJavaCompatibilityWarning}" />
                             </StackPanel>
                         </Border>
 

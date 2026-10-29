@@ -98,6 +98,22 @@ public sealed class InstanceEditorViewModelTests : IDisposable
                 [
                     new JavaInstallation("/java/bin/java", "21.0.1", 21, false, true)
                 ]),
+            nameof(IJavaService.ProbeInstallationAsync) =>
+                Task.FromResult<JavaInstallation?>(new JavaInstallation("/java/bin/java", "21.0.1", 21, false, true)),
+            _ => throw new NotSupportedException(method.Name)
+        });
+
+        var javaCompatibility = CreateProxy<IJavaCompatibilityService>((method, _) => method.Name switch
+        {
+            nameof(IJavaCompatibilityService.CheckAsync) =>
+                Task.FromResult(new JavaCompatibilityResult(true, "1.21.8", 21, 21, "/java/bin/java", "OK")),
+            _ => throw new NotSupportedException(method.Name)
+        });
+
+        var javaInstaller = CreateProxy<IJavaRuntimeInstaller>((method, _) => method.Name switch
+        {
+            nameof(IJavaRuntimeInstaller.InstallRuntimeForVersionAsync) => Task.CompletedTask,
+            nameof(IJavaRuntimeInstaller.InstallRecommendedRuntimeAsync) => Task.CompletedTask,
             _ => throw new NotSupportedException(method.Name)
         });
 
@@ -109,6 +125,8 @@ public sealed class InstanceEditorViewModelTests : IDisposable
             settingsService,
             Unused<IFilePickerService>(),
             javaService,
+            javaCompatibility,
+            javaInstaller,
             new InstanceContentService(new TestAppDataPaths(_tempDirectory)),
             Unused<IConfirmationDialogService>(),
             Unused<INavigationService>(),
