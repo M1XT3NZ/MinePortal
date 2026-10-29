@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:MinePortal.Views"
+        x:Class="MinePortal.Views.ConfirmActionWindow"
+        x:DataType="views:ConfirmActionWindow"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Title="Confirm">
+    <StackPanel Margin="24" Spacing="14">
+        <TextBlock Text="{Binding Heading}"
+                   FontSize="22"
+                   FontWeight="SemiBold"
+                   TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Message}"
+                   Classes="secondary"
+                   TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8"
+                    Margin="0,6,0,0">
+            <Button Click="Cancel_OnClick" Content="Cancel" />
+            <Button x:Name="ConfirmButton"
+                    Click="Confirm_OnClick"
+                    Content="{Binding ConfirmLabel}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

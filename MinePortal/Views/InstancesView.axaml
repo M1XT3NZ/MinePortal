@@ -159,7 +159,7 @@
                                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                                 BorderThickness="1"
                                 IsVisible="{Binding !HasSelectedInstance}">
-                            <TextBlock Text="Select an instance, then open Edit to change versions and launch settings."
+                            <TextBlock Text="Select an instance, then open Edit to manage mods, worlds, Java settings, and versions."
                                        Classes="secondary"
                                        TextWrapping="Wrap" />
                         </Border>

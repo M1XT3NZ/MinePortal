@@ -137,6 +137,34 @@ public interface IFilePickerService
         CancellationToken cancellationToken = default);
 }
 
+public interface IInstanceContentService
+{
+    Task<InstanceContentSnapshot> GetSnapshotAsync(
+        MinecraftInstance instance,
+        bool includeSizes = true,
+        CancellationToken cancellationToken = default);
+
+    Task SetEnabledAsync(
+        MinecraftInstance instance,
+        InstanceContentItem item,
+        bool enabled,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(
+        MinecraftInstance instance,
+        InstanceContentItem item,
+        CancellationToken cancellationToken = default);
+
+    Task RevealAsync(
+        MinecraftInstance instance,
+        InstanceContentItem item,
+        CancellationToken cancellationToken = default);
+
+    string GetGameDirectory(MinecraftInstance instance);
+
+    string GetCategoryDirectory(MinecraftInstance instance, InstanceContentCategory category);
+}
+
 public interface IModpackInstallDialogService
 {
     Task<ModpackInstallOptions?> ShowAsync(
@@ -149,6 +177,15 @@ public interface IModpackInstallDialogService
 public interface IConfirmationDialogService
 {
     Task<bool> ConfirmInstanceDeletionAsync(string instanceName, CancellationToken cancellationToken = default);
+
+    Task<bool> ConfirmContentDeletionAsync(
+        string itemName,
+        string instanceName,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> ConfirmDiscardInstanceChangesAsync(
+        string instanceName,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IInstanceService

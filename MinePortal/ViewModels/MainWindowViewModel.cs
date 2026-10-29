@@ -78,7 +78,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         DownloadsViewModel => "Monitor download queue progress and logs.",
         AccountsViewModel => "Manage Microsoft account sign-in for Minecraft.",
         SettingsViewModel => "Configure Java, memory, theme, and paths.",
-        InstanceEditorViewModel => "Create or edit an instance on a dedicated settings page.",
+        InstanceEditorViewModel => "Manage instance identity, content, Java settings, and pack versions.",
         _ => "Vanilla, CurseForge, accounts, downloads, and settings in one place."
     };
 

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using MinePortal.Views;
 
@@ -10,10 +11,46 @@ public sealed class ConfirmationDialogService : IConfirmationDialogService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        var dialog = new ConfirmInstanceDeletionWindow(instanceName);
+        return await ShowAsync(dialog);
+    }
+
+    public async Task<bool> ConfirmContentDeletionAsync(
+        string itemName,
+        string instanceName,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var dialog = new ConfirmActionWindow(
+            "Delete content",
+            $"Delete {itemName}?",
+            $"The file will be removed from {instanceName} permanently. This cannot be undone.",
+            "Delete",
+            destructive: true);
+        return await ShowAsync(dialog);
+    }
+
+    public async Task<bool> ConfirmDiscardInstanceChangesAsync(
+        string instanceName,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var dialog = new ConfirmActionWindow(
+            "Discard changes",
+            "Discard unsaved changes?",
+            $"Your pending changes to {instanceName} will be lost.",
+            "Discard changes",
+            destructive: true);
+        return await ShowAsync(dialog);
+    }
+
+    private static async Task<bool> ShowAsync(Window dialog)
+    {
         var owner = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
                     ?? throw new InvalidOperationException("A confirmation dialog cannot be opened before the main window is available.");
 
-        var dialog = new ConfirmInstanceDeletionWindow(instanceName);
         return await dialog.ShowDialog<bool>(owner);
     }
 }

@@ -47,8 +47,11 @@ dotnet test MinePortal.sln -warnaserror
 - Home, Library, Discover, Downloads, Accounts, and Settings flows.
 - Vanilla instance creation and editing.
 - Instance create/edit uses a dedicated editor page opened from Library, Home tiles, and the shell add button.
-- The editor is a focused settings page: instance identity, modpack file version switching, launch options, repair, and open folder. No decorative summary panel.
-- Existing-instance edits include an instance picker so the editor can switch to another installed instance without returning to Library.
+- The editor is a sectioned instance hub: Overview, Mods & Content, Java & Performance, and Version & Pack. It keeps save/back actions in a persistent header with inline validation and an unsaved-changes indicator.
+- Overview shows instance identity, size, mod/world counts, last-played state, game directory, duplication, repair, and a guarded delete action.
+- Mods & Content lists installed mods, resource packs, shader packs, and worlds from the instance folder. Items can be enabled/disabled (files and folders are renamed with a `.disabled` suffix), deleted after confirmation, and revealed in the file manager.
+- Java & Performance offers system-aware memory presets, Java runtime discovery, manual Java selection, JVM arguments, and window-size presets.
+- Existing-instance edits include an instance picker so the editor can switch to another installed instance without returning to Library. Switching with unsaved changes asks for confirmation.
 - CurseForge modpack edits replace the writable Minecraft version picker with a read-only locked version and let you pick another CurseForge file version to upgrade or downgrade on save.
 - The instance editor is its own page; the Library sidebar item is not selected while editing.
 - Library keeps list + quick actions; detailed settings live on the editor page.
@@ -149,7 +152,7 @@ The current code builds with:
 0 errors
 ```
 
-The last relevant test-suite result was six passing tests with no warnings or errors. Tests cover launch-log reading/error extraction and CurseForge metadata persistence/compatibility. No test run is required for unrelated UI or service work.
+The last relevant test-suite result was eighteen passing tests with no warnings or errors. Tests cover launch-log reading/error extraction, CurseForge metadata persistence/compatibility, instance content scanning/toggling/deletion, instance editor initialization, and existing view-model behavior. No test run is required for unrelated UI or service work.
 
 Previously validated locally:
 
@@ -166,13 +169,12 @@ Avoid repeating launch smoke tests unless one of these systems changes or a conc
 
 ## Next priorities
 
-1. Replace status-line-only failures with reusable, dismissible error banners.
-2. Add confirmation dialogs for destructive actions such as instance deletion.
-3. Persist useful download history while keeping routine logs unobtrusive.
-4. Implement real instance import/export with format validation and native pickers.
-5. Add version-specific Java compatibility validation before launch.
-6. Move Microsoft refresh-token storage to OS credential storage and then add multi-account support.
-7. Add Modrinth support through a separate provider service that reuses generic instance and download infrastructure.
+1. Persist useful download history while keeping routine logs unobtrusive.
+2. Implement real instance import/export with format validation and native pickers.
+3. Add version-specific Java compatibility validation before launch.
+4. Move Microsoft refresh-token storage to OS credential storage and then add multi-account support.
+5. Add Modrinth support through a separate provider service that reuses generic instance and download infrastructure.
+6. Add a mod browser/installer inside the instance content section instead of file-only management.
 
 ## Deferred work
 

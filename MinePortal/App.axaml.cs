@@ -63,6 +63,7 @@ public partial class App : Application
         services.AddSingleton<ILauncherDownloadReporter>(provider => provider.GetRequiredService<DownloadService>());
         services.AddSingleton<ILaunchLogService, LaunchLogService>();
         services.AddSingleton<IInstanceService, InstanceService>();
+        services.AddSingleton<IInstanceContentService, InstanceContentService>();
         services.AddSingleton<ISettingsService, SettingsService>();
 
         services.AddSingleton<MainWindowViewModel>();
