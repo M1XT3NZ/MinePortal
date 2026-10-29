@@ -132,6 +132,7 @@ public sealed class ModrinthService(
                 modpack.ModrinthProjectId,
                 version.Id,
                 modpack.Slug,
+                modpack.IconUrl,
                 cancellationToken);
 
             downloadReporter.CompleteOperation(operationId, $"{modpack.Name} installed.");

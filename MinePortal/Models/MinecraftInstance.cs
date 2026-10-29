@@ -52,4 +52,7 @@ public sealed record MinecraftInstance(
     public string ModrinthVersionId { get; init; } = string.Empty;
 
     public string ModrinthSlug { get; init; } = string.Empty;
+
+    /// <summary>Remote artwork URL from CurseForge/Modrinth install. Local cache via IconPath is a follow-up.</summary>
+    public string? IconUrl { get; init; }
 }

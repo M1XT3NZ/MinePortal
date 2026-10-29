@@ -1,28 +1,45 @@
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Models;
+using MinePortal.Services;
 
 namespace MinePortal.ViewModels;
 
 public sealed partial class PackTileViewModel : ObservableObject
 {
+    private readonly IRemoteImageService _remoteImageService;
     private readonly Func<PackTileViewModel, Task> _playAsync;
     private readonly Func<PackTileViewModel, Task> _openFolderAsync;
     private readonly Func<PackTileViewModel, Task> _openSettingsAsync;
+    private readonly Func<PackTileViewModel, Task>? _checkUpdatesAsync;
+    private readonly Func<PackTileViewModel, Task>? _installUpdateAsync;
     private readonly Func<PackTileViewModel, Task>? _repairAsync;
+    private readonly Func<PackTileViewModel, Task>? _deleteAsync;
+    private readonly Action<PackTileViewModel> _select;
 
     public PackTileViewModel(
         MinecraftInstance instance,
+        IRemoteImageService remoteImageService,
         Func<PackTileViewModel, Task> playAsync,
         Func<PackTileViewModel, Task> openFolderAsync,
         Func<PackTileViewModel, Task> openSettingsAsync,
-        Func<PackTileViewModel, Task>? repairAsync = null)
+        Func<PackTileViewModel, Task>? checkUpdatesAsync = null,
+        Func<PackTileViewModel, Task>? installUpdateAsync = null,
+        Func<PackTileViewModel, Task>? repairAsync = null,
+        Func<PackTileViewModel, Task>? deleteAsync = null,
+        Action<PackTileViewModel>? select = null)
     {
         Instance = instance;
+        _remoteImageService = remoteImageService;
         _playAsync = playAsync;
         _openFolderAsync = openFolderAsync;
         _openSettingsAsync = openSettingsAsync;
+        _checkUpdatesAsync = checkUpdatesAsync;
+        _installUpdateAsync = installUpdateAsync;
         _repairAsync = repairAsync;
+        _deleteAsync = deleteAsync;
+        _select = select ?? (_ => { });
     }
 
     public MinecraftInstance Instance { get; }
@@ -62,7 +79,43 @@ public sealed partial class PackTileViewModel : ObservableObject
 
     public bool HasUpdate => Instance.HasUpdate;
 
-    public bool CanRepair => Instance.Type == InstanceType.CurseForge && _repairAsync is not null;
+    public bool IsCurseForge => Instance.Type == InstanceType.CurseForge;
+
+    public bool CanCheckUpdates => IsCurseForge && _checkUpdatesAsync is not null;
+
+    public bool CanInstallUpdate => IsCurseForge && Instance.HasUpdate && _installUpdateAsync is not null;
+
+    public bool CanRepair => IsCurseForge && _repairAsync is not null;
+
+    public bool CanDelete => _deleteAsync is not null;
+
+    public bool HasArtwork => Artwork is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasArtwork))]
+    private IImage? _artwork;
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    public async Task LoadArtworkAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            Artwork = await _remoteImageService.LoadAsync(Instance.IconUrl, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // Artwork is optional; keep initials fallback.
+        }
+        catch (Exception)
+        {
+            // Artwork failures must not block launching.
+        }
+    }
+
+    [RelayCommand]
+    private void Select() => _select(this);
 
     [RelayCommand]
     private Task PlayAsync() => _playAsync(this);
@@ -73,6 +126,15 @@ public sealed partial class PackTileViewModel : ObservableObject
     [RelayCommand]
     private Task OpenSettingsAsync() => _openSettingsAsync(this);
 
+    [RelayCommand(CanExecute = nameof(CanCheckUpdates))]
+    private Task CheckUpdatesAsync() => _checkUpdatesAsync?.Invoke(this) ?? Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
+    private Task InstallUpdateAsync() => _installUpdateAsync?.Invoke(this) ?? Task.CompletedTask;
+
     [RelayCommand(CanExecute = nameof(CanRepair))]
     private Task RepairAsync() => _repairAsync?.Invoke(this) ?? Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private Task DeleteAsync() => _deleteAsync?.Invoke(this) ?? Task.CompletedTask;
 }

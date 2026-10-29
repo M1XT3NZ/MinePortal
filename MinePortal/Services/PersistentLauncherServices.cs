@@ -84,6 +84,7 @@ public sealed class InstanceService(
         string curseForgeSlug,
         string curseForgeManifestName,
         int curseForgeRequiredFileCount,
+        string? iconUrl = null,
         CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -115,7 +116,8 @@ public sealed class InstanceService(
                 CurseForgeFileId = Math.Max(0, curseForgeFileId),
                 CurseForgeSlug = curseForgeSlug.Trim(),
                 CurseForgeManifestName = curseForgeManifestName.Trim(),
-                CurseForgeRequiredFileCount = Math.Max(0, curseForgeRequiredFileCount)
+                CurseForgeRequiredFileCount = Math.Max(0, curseForgeRequiredFileCount),
+                IconUrl = string.IsNullOrWhiteSpace(iconUrl) ? null : iconUrl.Trim()
             };
 
             store.Instances.Insert(0, instance);
@@ -288,6 +290,7 @@ public sealed class InstanceService(
         string modrinthProjectId,
         string modrinthVersionId,
         string modrinthSlug,
+        string? iconUrl = null,
         CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -317,7 +320,8 @@ public sealed class InstanceService(
                 ScreenHeight = normalizedConfiguration.ScreenHeight,
                 ModrinthProjectId = modrinthProjectId.Trim(),
                 ModrinthVersionId = modrinthVersionId.Trim(),
-                ModrinthSlug = modrinthSlug.Trim()
+                ModrinthSlug = modrinthSlug.Trim(),
+                IconUrl = string.IsNullOrWhiteSpace(iconUrl) ? null : iconUrl.Trim()
             };
 
             store.Instances.Insert(0, instance);

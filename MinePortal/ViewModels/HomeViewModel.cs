@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Models;
@@ -15,7 +16,18 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private readonly ISettingsService _settingsService;
     private readonly IAuthenticationService _authenticationService;
     private readonly INavigationService _navigationService;
+    private readonly ILaunchLogService _launchLogService;
+    private readonly IJavaRuntimeInstaller _javaRuntimeInstaller;
+    private readonly IInstanceImportExportService _importExportService;
+    private readonly IFilePickerService _filePickerService;
+    private readonly ICurseForgeService _curseForgeService;
+    private readonly IModLoaderPreparationService _modLoaderPreparationService;
+    private readonly IConfirmationDialogService _confirmationDialogService;
+    private readonly IRemoteImageService _remoteImageService;
     private bool _isSubscribedToAccount;
+    private bool _isSubscribedToLaunchEvents;
+    private CancellationTokenSource? _maintenanceCancellationSource;
+    private MinecraftInstance? _diagnosticsInstance;
 
     [ObservableProperty]
     private string _statusMessage = "Ready";
@@ -24,14 +36,46 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private bool _isLoading = true;
 
     [ObservableProperty]
+    private bool _isBusy;
+
+    [ObservableProperty]
     private Account? _currentAccount;
+
+    [ObservableProperty]
+    private PackTileViewModel? _selectedTile;
+
+    [ObservableProperty]
+    private bool _hasCrashReport;
+
+    [ObservableProperty]
+    private string _crashTitle = "Minecraft closed unexpectedly.";
+
+    [ObservableProperty]
+    private string _crashMessage = "Open the launch log or copy the likely error section for troubleshooting.";
+
+    [ObservableProperty]
+    private string _crashLogPath = "No launch log yet.";
+
+    [ObservableProperty]
+    private bool _canInstallCompatibleJava;
+
+    [ObservableProperty]
+    private string? _compatibleJavaVersionId;
 
     public HomeViewModel(
         IInstanceService instanceService,
         ILauncherService launcherService,
         ISettingsService settingsService,
         IAuthenticationService authenticationService,
-        INavigationService navigationService)
+        INavigationService navigationService,
+        ILaunchLogService launchLogService,
+        IJavaRuntimeInstaller javaRuntimeInstaller,
+        IInstanceImportExportService importExportService,
+        IFilePickerService filePickerService,
+        ICurseForgeService curseForgeService,
+        IModLoaderPreparationService modLoaderPreparationService,
+        IConfirmationDialogService confirmationDialogService,
+        IRemoteImageService remoteImageService)
         : base("Home")
     {
         _instanceService = instanceService;
@@ -39,7 +83,17 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         _settingsService = settingsService;
         _authenticationService = authenticationService;
         _navigationService = navigationService;
+        _launchLogService = launchLogService;
+        _javaRuntimeInstaller = javaRuntimeInstaller;
+        _importExportService = importExportService;
+        _filePickerService = filePickerService;
+        _curseForgeService = curseForgeService;
+        _modLoaderPreparationService = modLoaderPreparationService;
+        _confirmationDialogService = confirmationDialogService;
+        _remoteImageService = remoteImageService;
     }
+
+    public string? PendingSelectedInstanceId { get; set; }
 
     public ObservableCollection<PackTileViewModel> InstanceTiles { get; } = [];
 
@@ -57,6 +111,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         ? "1 instance"
         : $"{InstanceTiles.Count} instances";
 
+    public bool CanExportSelected => SelectedTile is not null && !IsBusy;
+
+    public bool CanCancelMaintenance => IsBusy
+                                        && _maintenanceCancellationSource is { IsCancellationRequested: false };
+
     [RelayCommand]
     private async Task InitializeAsync()
     {
@@ -69,8 +128,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 _isSubscribedToAccount = true;
             }
 
+            SubscribeToLaunchEvents();
             CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
-            await RefreshInstancesAsync();
+            var selectedInstanceId = PendingSelectedInstanceId;
+            PendingSelectedInstanceId = null;
+            await RefreshInstancesAsync(selectedInstanceId);
             StatusMessage = HasInstances ? "Ready" : "Create an instance to get started.";
         }
         finally
@@ -114,10 +176,189 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         _navigationService.NavigateTo<ModpacksViewModel>();
     }
 
-    [RelayCommand]
-    private void GoToLibrary()
+    [RelayCommand(CanExecute = nameof(CanRunManageAction))]
+    private async Task ImportAsync()
     {
-        _navigationService.NavigateTo<InstancesViewModel>();
+        try
+        {
+            var archivePath = await _filePickerService.PickOpenFileAsync(
+                "Import MinePortal instance",
+                [new FilePickerTypeFilter("MinePortal instance", ["*.mineportal.zip", "*.zip"])]);
+            if (string.IsNullOrWhiteSpace(archivePath))
+            {
+                return;
+            }
+
+            IsBusy = true;
+            StatusMessage = "Importing instance archive...";
+            var imported = await _importExportService.ImportAsync(archivePath);
+            StatusMessage = $"Imported {imported.Name}.";
+            await RefreshInstancesAsync(imported.Id);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Import failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExportSelected))]
+    private async Task ExportAsync()
+    {
+        if (SelectedTile is null)
+        {
+            return;
+        }
+
+        var instance = SelectedTile.Instance;
+        try
+        {
+            var safeName = string.Concat(instance.Name.Select(ch =>
+                Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
+            var destinationPath = await _filePickerService.PickSaveFileAsync(
+                "Export MinePortal instance",
+                [new FilePickerTypeFilter("MinePortal instance", ["*.mineportal.zip"])],
+                $"{safeName}.mineportal.zip");
+            if (string.IsNullOrWhiteSpace(destinationPath))
+            {
+                return;
+            }
+
+            if (!destinationPath.EndsWith(".mineportal.zip", StringComparison.OrdinalIgnoreCase)
+                && !destinationPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                destinationPath += ".mineportal.zip";
+            }
+
+            IsBusy = true;
+            StatusMessage = $"Exporting {instance.Name}...";
+            await _importExportService.ExportAsync(instance, destinationPath);
+            StatusMessage = $"Exported {instance.Name}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Export failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallCompatibleJavaRuntime))]
+    private async Task InstallCompatibleJavaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(CompatibleJavaVersionId))
+        {
+            return;
+        }
+
+        try
+        {
+            StatusMessage = $"Installing Java runtime for Minecraft {CompatibleJavaVersionId}...";
+            await _javaRuntimeInstaller.InstallRuntimeForVersionAsync(CompatibleJavaVersionId);
+            CanInstallCompatibleJava = false;
+            StatusMessage = $"Java runtime for Minecraft {CompatibleJavaVersionId} installed. Try launching again.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Java install failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShowDiagnosticsActions))]
+    private async Task OpenLatestLogAsync()
+    {
+        if (_diagnosticsInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _launchLogService.OpenLatestLogAsync(_diagnosticsInstance);
+            StatusMessage = $"Opened latest launch log for {_diagnosticsInstance.Name}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open launch log: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShowDiagnosticsActions))]
+    private async Task CopyLikelyErrorAsync()
+    {
+        if (_diagnosticsInstance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await _launchLogService.ReadLikelyErrorAsync(_diagnosticsInstance, 80);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                StatusMessage = $"No launch log exists for {_diagnosticsInstance.Name}.";
+                return;
+            }
+
+            await _launchLogService.CopyTextAsync(text);
+            StatusMessage = "Copied likely launch error.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not copy launch error: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    private void DismissCrashReport()
+    {
+        HasCrashReport = false;
+        CanInstallCompatibleJava = false;
+        CompatibleJavaVersionId = null;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCancelMaintenance))]
+    private void CancelMaintenance()
+    {
+        if (_maintenanceCancellationSource is not { IsCancellationRequested: false } cancellationSource)
+        {
+            return;
+        }
+
+        StatusMessage = "Cancelling operation...";
+        cancellationSource.Cancel();
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanRunManageAction() => !IsBusy;
+
+    private bool CanInstallCompatibleJavaRuntime() => CanInstallCompatibleJava;
+
+    private bool CanShowDiagnosticsActions() => _diagnosticsInstance is not null;
+
+    partial void OnCanInstallCompatibleJavaChanged(bool value) =>
+        InstallCompatibleJavaCommand.NotifyCanExecuteChanged();
+
+    partial void OnSelectedTileChanged(PackTileViewModel? value)
+    {
+        foreach (var tile in InstanceTiles)
+        {
+            tile.IsSelected = ReferenceEquals(tile, value);
+        }
+
+        OnPropertyChanged(nameof(CanExportSelected));
+        ExportCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnCurrentAccountChanged(Account? value)
@@ -132,60 +373,95 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         OnPropertyChanged(nameof(ShowEmptyInstances));
     }
 
-    private async Task RefreshInstancesAsync()
+    partial void OnIsBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        OnPropertyChanged(nameof(CanExportSelected));
+        ImportCommand.NotifyCanExecuteChanged();
+        ExportCommand.NotifyCanExecuteChanged();
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task RefreshInstancesAsync(string? selectedInstanceId = null)
     {
         var instances = await _instanceService.GetInstancesAsync();
+        var previousSelectedId = selectedInstanceId ?? SelectedTile?.Instance.Id;
 
         InstanceTiles.Clear();
-        foreach (var instance in instances.OrderByDescending(instance => instance.LastPlayed ?? DateTimeOffset.MinValue))
+        foreach (var instance in instances.OrderByDescending(candidate => candidate.LastPlayed ?? DateTimeOffset.MinValue))
         {
-            InstanceTiles.Add(new PackTileViewModel(
+            var tile = new PackTileViewModel(
                 instance,
-                tile => LaunchInstanceAsync(tile.Instance),
-                tile => OpenInstanceFolderAsync(tile.Instance),
-                tile =>
-                {
-                    OpenInstanceSettings(tile.Instance);
-                    return Task.CompletedTask;
-                },
-                instance.Type == InstanceType.CurseForge
-                    ? tile =>
-                    {
-                        RepairInstance(tile.Instance);
-                        return Task.CompletedTask;
-                    }
-                    : null));
+                _remoteImageService,
+                LaunchInstanceAsync,
+                OpenInstanceFolderAsync,
+                OpenInstanceSettingsAsync,
+                CheckUpdatesAsync,
+                InstallUpdateAsync,
+                RepairInstanceAsync,
+                DeleteInstanceAsync,
+                SelectTile);
+            InstanceTiles.Add(tile);
+            _ = tile.LoadArtworkAsync();
         }
+
+        SelectedTile = !string.IsNullOrWhiteSpace(previousSelectedId)
+            ? InstanceTiles.FirstOrDefault(tile => tile.Instance.Id == previousSelectedId) ?? InstanceTiles.FirstOrDefault()
+            : InstanceTiles.FirstOrDefault();
 
         NotifyHomeState();
     }
 
-    private async Task LaunchInstanceAsync(MinecraftInstance instance)
+    private void SelectTile(PackTileViewModel tile)
     {
+        SelectedTile = tile;
+    }
+
+    private async Task LaunchInstanceAsync(PackTileViewModel tile)
+    {
+        SelectedTile = tile;
+        _diagnosticsInstance = tile.Instance;
+        OpenLatestLogCommand.NotifyCanExecuteChanged();
+        CopyLikelyErrorCommand.NotifyCanExecuteChanged();
+
         try
         {
-            StatusMessage = $"Launching {instance.Name}...";
-            await _launcherService.LaunchAsync(instance, await _settingsService.LoadAsync());
-            StatusMessage = $"{instance.Name} launch command prepared.";
+            HasCrashReport = false;
+            CanInstallCompatibleJava = false;
+            CompatibleJavaVersionId = null;
+            CrashLogPath = "No launch log yet.";
+            StatusMessage = $"Launching {tile.Instance.Name}...";
+            await _launcherService.LaunchAsync(tile.Instance, await _settingsService.LoadAsync());
+            StatusMessage = $"{tile.Instance.Name} process started.";
         }
         catch (JavaCompatibilityException exception)
         {
             StatusMessage = exception.Message;
             ReportError(exception.Message);
+            CrashTitle = "Java compatibility";
+            CrashMessage = exception.Message;
+            HasCrashReport = true;
+            CanInstallCompatibleJava = !string.IsNullOrWhiteSpace(exception.MinecraftVersionId);
+            CompatibleJavaVersionId = exception.MinecraftVersionId;
         }
         catch (Exception exception)
         {
             StatusMessage = $"Launch failed: {exception.Message}";
             ReportError(StatusMessage);
+            CrashTitle = "Launch failed.";
+            CrashMessage = exception.Message;
+            await RefreshCrashLogAsync(tile.Instance);
+            HasCrashReport = true;
         }
     }
 
-    private async Task OpenInstanceFolderAsync(MinecraftInstance instance)
+    private async Task OpenInstanceFolderAsync(PackTileViewModel tile)
     {
+        SelectedTile = tile;
         var settings = await _settingsService.LoadAsync();
-        var path = string.IsNullOrWhiteSpace(instance.GameDirectory)
+        var path = string.IsNullOrWhiteSpace(tile.Instance.GameDirectory)
             ? settings.MinecraftDirectory
-            : instance.GameDirectory;
+            : tile.Instance.GameDirectory;
 
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
         {
@@ -194,26 +470,202 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         }
 
         OpenPath(path);
-        StatusMessage = $"Opened folder for {instance.Name}.";
+        StatusMessage = $"Opened folder for {tile.Instance.Name}.";
     }
 
-    private void OpenInstanceSettings(MinecraftInstance instance)
+    private Task OpenInstanceSettingsAsync(PackTileViewModel tile)
     {
-        _navigationService.NavigateTo<InstanceEditorViewModel>(viewModel => viewModel.OpenForEdit(instance.Id));
+        SelectedTile = tile;
+        _navigationService.NavigateTo<InstanceEditorViewModel>(viewModel => viewModel.OpenForEdit(tile.Instance.Id));
+        return Task.CompletedTask;
     }
 
-    private void RepairInstance(MinecraftInstance instance)
+    private async Task CheckUpdatesAsync(PackTileViewModel tile)
     {
-        _navigationService.NavigateTo<InstancesViewModel>(viewModel =>
+        SelectedTile = tile;
+        var cancellationToken = BeginMaintenanceOperation();
+        IsBusy = true;
+        try
         {
-            viewModel.PendingSelectedInstanceId = instance.Id;
-            viewModel.PendingRepairOnInitialize = true;
+            StatusMessage = $"Checking updates for {tile.Instance.Name}...";
+            var updated = await _curseForgeService.CheckForUpdatesAsync(tile.Instance, cancellationToken);
+            StatusMessage = updated.HasUpdate
+                ? $"{updated.Name} has an available CurseForge update."
+                : $"{updated.Name} is up to date.";
+            await RefreshInstancesAsync(updated.Id);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Update check cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Update check failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+            EndMaintenanceOperation();
+        }
+    }
+
+    private async Task InstallUpdateAsync(PackTileViewModel tile)
+    {
+        SelectedTile = tile;
+        var cancellationToken = BeginMaintenanceOperation();
+        IsBusy = true;
+        try
+        {
+            StatusMessage = $"Installing update for {tile.Instance.Name}. Progress is available on Downloads.";
+            var updated = await _curseForgeService.InstallUpdateAsync(tile.Instance, cancellationToken);
+            StatusMessage = $"{updated.Name} updated to CurseForge file {updated.CurseForgeFileId}.";
+            await RefreshInstancesAsync(updated.Id);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Update installation cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Update install failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+            EndMaintenanceOperation();
+        }
+    }
+
+    private async Task RepairInstanceAsync(PackTileViewModel tile)
+    {
+        SelectedTile = tile;
+        var cancellationToken = BeginMaintenanceOperation();
+        IsBusy = true;
+        try
+        {
+            StatusMessage = $"Repairing {tile.Instance.Name}. Progress is available on Downloads.";
+            var repaired = await _curseForgeService.RepairInstanceAsync(tile.Instance, cancellationToken);
+            var settings = await _settingsService.LoadAsync(cancellationToken);
+            await _modLoaderPreparationService.PrepareModLoaderAsync(repaired, settings, cancellationToken);
+            StatusMessage = $"{repaired.Name} repair completed. Loader artifacts are ready.";
+            await RefreshInstancesAsync(repaired.Id);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Repair cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Repair failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+            EndMaintenanceOperation();
+        }
+    }
+
+    private async Task DeleteInstanceAsync(PackTileViewModel tile)
+    {
+        SelectedTile = tile;
+        var deletedName = tile.Instance.Name;
+
+        try
+        {
+            if (!await _confirmationDialogService.ConfirmInstanceDeletionAsync(deletedName))
+            {
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not confirm deletion: {exception.Message}";
+            ReportError(StatusMessage);
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await _instanceService.DeleteInstanceAsync(tile.Instance.Id);
+            StatusMessage = $"Deleted {deletedName}.";
+            await RefreshInstancesAsync();
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Delete failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void SubscribeToLaunchEvents()
+    {
+        if (_isSubscribedToLaunchEvents)
+        {
+            return;
+        }
+
+        _launcherService.LaunchProcessExited += OnLaunchProcessExited;
+        _isSubscribedToLaunchEvents = true;
+    }
+
+    private void OnLaunchProcessExited(object? sender, LaunchProcessResult result)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_diagnosticsInstance?.Id != result.InstanceId)
+            {
+                return;
+            }
+
+            CrashLogPath = result.LogPath;
+            if (result.ExitCode == 0)
+            {
+                HasCrashReport = false;
+                StatusMessage = $"{result.InstanceName} closed.";
+                return;
+            }
+
+            CrashTitle = $"{result.InstanceName} crashed.";
+            CrashMessage = $"Minecraft exited with code {result.ExitCode}.";
+            HasCrashReport = true;
+            StatusMessage = CrashMessage;
         });
+    }
+
+    private async Task RefreshCrashLogAsync(MinecraftInstance instance)
+    {
+        var log = await _launchLogService.GetLatestLogAsync(instance);
+        CrashLogPath = log?.Path ?? "No launch log yet.";
+    }
+
+    private CancellationToken BeginMaintenanceOperation()
+    {
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = new CancellationTokenSource();
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+        return _maintenanceCancellationSource.Token;
+    }
+
+    private void EndMaintenanceOperation()
+    {
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = null;
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
     }
 
     private void OnAccountChanged(object? sender, Account? account)
     {
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => CurrentAccount = account);
+        Dispatcher.UIThread.Post(() => CurrentAccount = account);
     }
 
     private void NotifyHomeState()
@@ -221,6 +673,8 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         OnPropertyChanged(nameof(HasInstances));
         OnPropertyChanged(nameof(ShowEmptyInstances));
         OnPropertyChanged(nameof(InstanceCountLabel));
+        OnPropertyChanged(nameof(CanExportSelected));
+        ExportCommand.NotifyCanExecuteChanged();
     }
 
     private static void OpenPath(string path)

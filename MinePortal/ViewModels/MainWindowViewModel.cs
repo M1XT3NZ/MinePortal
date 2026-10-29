@@ -44,8 +44,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         NavigationItems =
         [
             new("Home", "Ho", typeof(HomeViewModel), Navigate),
-            new("Play", "Pl", typeof(PlayViewModel), Navigate),
-            new("Library", "Li", typeof(InstancesViewModel), Navigate),
             new("Discover", "Di", typeof(ModpacksViewModel), Navigate),
             new("Downloads", "Dl", typeof(DownloadsViewModel), Navigate),
             new("Accounts", "Ac", typeof(AccountsViewModel), Navigate),
@@ -71,10 +69,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public string PageDescription => CurrentViewModel switch
     {
-        HomeViewModel => "Launch recent worlds and review launcher status.",
-        PlayViewModel => "Choose an instance and launch with optional JVM arguments.",
-        InstancesViewModel => "Create, edit, and maintain installed instances.",
-        ModpacksViewModel => "Browse and install CurseForge modpacks.",
+        HomeViewModel => "Launch instances, manage packs, and recover from crashes.",
+        ModpacksViewModel => "Browse and install CurseForge or Modrinth modpacks.",
         DownloadsViewModel => "Monitor active downloads and recent install history.",
         AccountsViewModel => "Manage Microsoft account sign-in for Minecraft.",
         SettingsViewModel => "Configure Java, memory, theme, and paths.",
@@ -173,14 +169,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (item.ViewModelType == typeof(HomeViewModel))
         {
             _navigationService.NavigateTo<HomeViewModel>();
-        }
-        else if (item.ViewModelType == typeof(PlayViewModel))
-        {
-            _navigationService.NavigateTo<PlayViewModel>();
-        }
-        else if (item.ViewModelType == typeof(InstancesViewModel))
-        {
-            _navigationService.NavigateTo<InstancesViewModel>();
         }
         else if (item.ViewModelType == typeof(ModpacksViewModel))
         {

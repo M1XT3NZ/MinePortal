@@ -833,7 +833,7 @@ public sealed partial class InstanceEditorViewModel(
                     : $"Updated {savedInstance.Name}.";
             }
 
-            ReturnToLibrary(savedInstance.Id);
+            ReturnToHome(savedInstance.Id);
         }
         catch (OperationCanceledException)
         {
@@ -871,7 +871,7 @@ public sealed partial class InstanceEditorViewModel(
             }
         }
 
-        ReturnToLibrary(_editingInstanceId);
+        ReturnToHome(_editingInstanceId);
     }
 
     [RelayCommand(CanExecute = nameof(CanRunInstanceAction))]
@@ -902,7 +902,7 @@ public sealed partial class InstanceEditorViewModel(
         {
             await instanceService.DeleteInstanceAsync(instance.Id);
             StatusMessage = $"Deleted {instance.Name}.";
-            ReturnToLibrary(null);
+            ReturnToHome(null);
         }
         catch (Exception exception)
         {
@@ -1640,9 +1640,9 @@ public sealed partial class InstanceEditorViewModel(
         return rounded;
     }
 
-    private void ReturnToLibrary(string? selectedInstanceId)
+    private void ReturnToHome(string? selectedInstanceId)
     {
-        navigationService.NavigateTo<InstancesViewModel>(viewModel =>
+        navigationService.NavigateTo<HomeViewModel>(viewModel =>
         {
             viewModel.PendingSelectedInstanceId = selectedInstanceId;
         });

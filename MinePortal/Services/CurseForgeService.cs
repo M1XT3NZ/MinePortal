@@ -261,6 +261,7 @@ public sealed class CurseForgeService(
                 modpack.Slug,
                 manifest.Name,
                 requiredFiles.Count,
+                modpack.IconUrl,
                 cancellationToken);
 
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} installed.");

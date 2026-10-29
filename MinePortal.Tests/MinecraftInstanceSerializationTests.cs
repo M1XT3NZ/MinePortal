@@ -38,6 +38,7 @@ public sealed class MinecraftInstanceSerializationTests
         Assert.Equal(string.Empty, instance.CurseForgeSlug);
         Assert.Equal(string.Empty, instance.CurseForgeManifestName);
         Assert.Equal(0, instance.CurseForgeRequiredFileCount);
+        Assert.Null(instance.IconUrl);
     }
 
     [Fact]
@@ -60,7 +61,8 @@ public sealed class MinecraftInstanceSerializationTests
             CurseForgeFileId = 8323938,
             CurseForgeSlug = "all-the-mods-10",
             CurseForgeManifestName = "All the Mods 10",
-            CurseForgeRequiredFileCount = 412
+            CurseForgeRequiredFileCount = 412,
+            IconUrl = "https://example.com/pack.png"
         };
 
         var json = JsonSerializer.Serialize(instance, JsonOptions);
@@ -72,5 +74,6 @@ public sealed class MinecraftInstanceSerializationTests
         Assert.Equal("all-the-mods-10", roundTripped.CurseForgeSlug);
         Assert.Equal("All the Mods 10", roundTripped.CurseForgeManifestName);
         Assert.Equal(412, roundTripped.CurseForgeRequiredFileCount);
+        Assert.Equal("https://example.com/pack.png", roundTripped.IconUrl);
     }
 }

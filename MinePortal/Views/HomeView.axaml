@@ -44,6 +44,32 @@
 
             <controls:ErrorBanner />
 
+            <Border Classes="card"
+                    Padding="16"
+                    IsVisible="{Binding HasCrashReport}">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{Binding CrashTitle}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding CrashMessage}" Classes="secondary" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding CrashLogPath}" Classes="muted" TextWrapping="Wrap" FontSize="11" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Command="{Binding DismissCrashReportCommand}"
+                                Classes="ghost"
+                                Content="Dismiss"
+                                VerticalAlignment="Top" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                        <Button Command="{Binding OpenLatestLogCommand}" Content="Open crash log" />
+                        <Button Command="{Binding CopyLikelyErrorCommand}" Content="Copy error" />
+                        <Button Command="{Binding InstallCompatibleJavaCommand}"
+                                Content="Install matching Java"
+                                IsVisible="{Binding CanInstallCompatibleJava}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -58,19 +84,38 @@
                                      IsIndeterminate="True"
                                      VerticalAlignment="Center"
                                      IsVisible="{Binding IsLoading}" />
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Classes="muted"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="320" />
                     </StackPanel>
-                    <Button Grid.Column="1"
-                            Command="{Binding GoToLibraryCommand}"
-                            Classes="secondary"
-                            Content="Manage"
-                            VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center">
+                        <Button Command="{Binding ImportCommand}"
+                                Classes="secondary"
+                                Content="Import" />
+                        <Button Command="{Binding ExportCommand}"
+                                Classes="secondary"
+                                Content="Export" />
+                        <Button Command="{Binding CancelMaintenanceCommand}"
+                                Classes="ghost"
+                                Content="Cancel"
+                                IsVisible="{Binding CanCancelMaintenance}" />
+                        <Button Command="{Binding CreateInstanceCommand}"
+                                Classes="secondary"
+                                Content="Create" />
+                    </StackPanel>
                 </Grid>
 
                 <Border Classes="card"
                         Padding="28"
                         IsVisible="{Binding ShowEmptyInstances}">
                     <StackPanel Spacing="10" HorizontalAlignment="Center">
-                        <TextBlock Text="Your library is empty"
+                        <TextBlock Text="No instances yet"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center"
                                    FontSize="16" />
@@ -91,6 +136,9 @@
                             <Button Command="{Binding CreateInstanceCommand}"
                                     Classes="secondary"
                                     Content="Create Vanilla" />
+                            <Button Command="{Binding ImportCommand}"
+                                    Classes="ghost"
+                                    Content="Import archive" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

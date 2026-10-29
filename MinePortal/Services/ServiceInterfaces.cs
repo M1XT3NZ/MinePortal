@@ -266,6 +266,7 @@ public interface IInstanceService
         string curseForgeSlug,
         string curseForgeManifestName,
         int curseForgeRequiredFileCount,
+        string? iconUrl = null,
         CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> CreateModrinthInstanceAsync(
@@ -274,6 +275,7 @@ public interface IInstanceService
         string modrinthProjectId,
         string modrinthVersionId,
         string modrinthSlug,
+        string? iconUrl = null,
         CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> UpdateInstanceAsync(string instanceId, MinecraftInstanceConfiguration configuration, CancellationToken cancellationToken = default);

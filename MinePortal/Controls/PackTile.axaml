@@ -3,15 +3,36 @@
              xmlns:vm="using:MinePortal.ViewModels"
              x:Class="MinePortal.Controls.PackTile"
              x:DataType="vm:PackTileViewModel"
-             Width="200"
+             Width="220"
              Margin="0,0,12,12">
     <Border Classes="card"
             Padding="0"
-            ClipToBounds="True">
+            ClipToBounds="True"
+            BorderThickness="1"
+            BorderBrush="{Binding IsSelected, Converter={StaticResource NavSelectionBrushConverter}}"
+            PointerPressed="OnTilePointerPressed">
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="Folder"
+                          Command="{Binding OpenFolderCommand}" />
+                <MenuItem Header="Updates"
+                          Command="{Binding CheckUpdatesCommand}"
+                          IsVisible="{Binding CanCheckUpdates}" />
+                <MenuItem Header="Install update"
+                          Command="{Binding InstallUpdateCommand}"
+                          IsVisible="{Binding CanInstallUpdate}" />
+                <MenuItem Header="Repair"
+                          Command="{Binding RepairCommand}"
+                          IsVisible="{Binding CanRepair}" />
+                <Separator IsVisible="{Binding CanDelete}" />
+                <MenuItem Header="Delete"
+                          Command="{Binding DeleteCommand}"
+                          IsVisible="{Binding CanDelete}" />
+            </ContextMenu>
+        </Border.ContextMenu>
         <Border.Styles>
             <Style Selector="Border.card:pointerover">
                 <Setter Property="Background" Value="{DynamicResource CardHoverBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
             </Style>
         </Border.Styles>
         <Grid RowDefinitions="140,*,Auto">
@@ -25,7 +46,11 @@
                                Classes="muted"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
-                               Opacity="0.45" />
+                               Opacity="0.45"
+                               IsVisible="{Binding !HasArtwork}" />
+                    <Image Source="{Binding Artwork}"
+                           Stretch="UniformToFill"
+                           IsVisible="{Binding HasArtwork}" />
                     <Border Classes="badge"
                             Margin="10"
                             HorizontalAlignment="Left"

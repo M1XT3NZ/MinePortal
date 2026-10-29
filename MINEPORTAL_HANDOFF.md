@@ -12,7 +12,7 @@ MinePortal is a cross-platform Minecraft launcher built with:
 - MVVM and dependency injection
 - JSON-backed local persistence
 
-The application uses a monochrome, library-focused launcher interface. The selected or most recent instance is the primary action, routine logs stay out of the normal flow, and crash diagnostics appear only after a launch failure or non-zero game exit.
+The application uses a monochrome, Home-centric launcher interface. Home tiles are the primary surface for launch, manage, and crash recovery. Routine logs stay out of the normal flow; crash diagnostics appear only after a launch failure or non-zero game exit.
 
 ## Architecture rules
 
@@ -41,18 +41,20 @@ dotnet test MinePortal.sln -warnaserror
 
 ## Implemented systems
 
-### Application shell and instance library
+### Application shell and Home
 
-- Home, Library, Discover, Downloads, Accounts, and Settings flows.
-- Vanilla instance creation and editing.
-- Instance create/edit uses a dedicated editor page opened from Library, Home tiles, and the shell add button.
+- Sidebar: Home, Discover, Downloads, Accounts, Settings (Play and Library pages removed).
+- Home lists instance tiles with play/edit, import/export/create toolbar actions, and per-tile CurseForge update/repair/delete/open-folder actions.
+- Home shows dismissible crash/Java recovery after launch failure or non-zero exit.
+- Instance create/edit uses a dedicated editor page opened from Home tiles and the shell add button; editor back navigates to Home.
 - The editor is a sectioned instance hub: Overview, Mods & Content, Java & Performance, and Version & Pack.
 - Overview shows identity, size, content counts, duplication, repair, and guarded delete.
 - Mods & Content lists mods, resource packs, shader packs, and worlds with enable/disable, delete, reveal, and a CurseForge mod browser/installer for the Mods category.
 - Java & Performance offers memory presets, Java discovery, manual Java selection, compatibility warnings, matching-runtime install CTA, JVM arguments, and window presets.
-- Library Import / Export for MinePortal-native `.mineportal.zip` archives (instance.json + minecraft/ game dir) with open/save pickers and format validation.
+- Import / Export for MinePortal-native `.mineportal.zip` archives (instance.json + minecraft/ game dir) lives on Home.
 - Instance duplication and deletion.
 - Discover supports CurseForge and Modrinth providers with artwork-led results.
+- Installed CurseForge/Modrinth packs persist `IconUrl` on the instance; Home PackTiles load remote artwork (initials fallback for vanilla/legacy).
 
 ### Minecraft engine and loaders
 
@@ -74,7 +76,7 @@ Separate `IModrinthService`: modpack search, version listing, `.mrpack` install 
 ### Java
 
 - Discovery, major-version probing, managed runtime install, and pre-launch compatibility validation against CmlLib version Java requirements.
-- Play/Home surface failures; Play and the instance editor can install a matching runtime.
+- Home and the instance editor surface failures and can install a matching runtime.
 
 ### Authentication
 
@@ -86,7 +88,7 @@ Separate `IModrinthService`: modpack search, version listing, `.mrpack` install 
 
 ### Diagnostics
 
-Per-instance launch logs, likely-error extraction, and crash UI only after failure or non-zero exit.
+Per-instance launch logs, likely-error extraction, and crash UI on Home only after failure or non-zero exit.
 
 ## Validation and known working behavior
 
@@ -97,7 +99,7 @@ The current code builds with:
 0 errors
 ```
 
-The last relevant test-suite result was twenty-four passing tests with no warnings or errors. Tests cover launch-log reading/error extraction, CurseForge metadata persistence/compatibility, instance content scanning/toggling/deletion, instance editor initialization, download history persistence, instance import/export round-trip/validation, and existing view-model behavior.
+The last relevant test-suite result was twenty-four passing tests with no warnings or errors. Tests cover launch-log reading/error extraction, CurseForge metadata persistence/compatibility (including `IconUrl`), instance content scanning/toggling/deletion, instance editor initialization, download history persistence, instance import/export round-trip/validation, and Home delete confirmation.
 
 Previously validated locally:
 
@@ -109,10 +111,11 @@ Previously validated locally:
 ## Next priorities
 
 1. Modrinth update/repair parity with CurseForge.
-2. Richer multi-account silent restore for non-default JE accounts.
-3. Better interactive cancellation and dismissible error banners.
-4. Dependency-aware mod installs in the content browser.
-5. Prism/MultiMC import (still deferred from foreign formats).
+2. Local on-disk icon cache for instance tiles (`IconPath`).
+3. Richer multi-account silent restore for non-default JE accounts.
+4. Better interactive cancellation and dismissible error banners.
+5. Dependency-aware mod installs in the content browser.
+6. Prism/MultiMC import (still deferred from foreign formats).
 
 ## Deferred work
 

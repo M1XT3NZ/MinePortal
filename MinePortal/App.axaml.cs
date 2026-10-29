@@ -72,8 +72,6 @@ public partial class App : Application
 
         services.AddSingleton<MainWindowViewModel>();
         services.AddTransient<HomeViewModel>();
-        services.AddTransient<PlayViewModel>();
-        services.AddTransient<InstancesViewModel>();
         services.AddTransient<InstanceEditorViewModel>();
         services.AddTransient<ModpacksViewModel>();
         services.AddTransient<DownloadsViewModel>();

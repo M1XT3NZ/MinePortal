@@ -24,7 +24,9 @@ public sealed class InstanceServiceTests : IDisposable
             8323938,
             "pack",
             "Pack",
-            400);
+            400,
+            "https://example.com/icon.png");
+        Assert.Equal("https://example.com/icon.png", created.IconUrl);
         await service.SetInstanceUpdateStateAsync(created.Id, true);
 
         var updated = await service.UpdateCurseForgeMetadataAsync(
