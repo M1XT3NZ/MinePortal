@@ -1,13 +1,23 @@
+using MinePortal.Helpers;
 using MinePortal.Models;
 
 namespace MinePortal.Services;
 
-public sealed class DownloadService : IDownloadService, ILauncherDownloadReporter
+public sealed class DownloadService(
+    IJsonFileStore jsonFileStore,
+    IAppDataPaths appDataPaths) : IDownloadService, ILauncherDownloadReporter
 {
+    public const int MaxHistoryEntries = 100;
+
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _historyGate = new(1, 1);
     private readonly Dictionary<string, DownloadOperationState> _operations = [];
+    private readonly List<DownloadHistoryEntry> _history = [];
+    private bool _historyLoaded;
 
     public event EventHandler? QueueChanged;
+
+    public event EventHandler? HistoryChanged;
 
     public Task<IReadOnlyList<DownloadTask>> GetQueueAsync(CancellationToken cancellationToken = default)
     {
@@ -23,13 +33,53 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
         }
     }
 
+    public async Task<IReadOnlyList<DownloadHistoryEntry>> GetHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsureHistoryLoadedAsync(cancellationToken);
+
+        lock (_gate)
+        {
+            return _history.ToList();
+        }
+    }
+
+    public async Task ClearHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsureHistoryLoadedAsync(cancellationToken);
+        await _historyGate.WaitAsync(cancellationToken);
+        try
+        {
+            lock (_gate)
+            {
+                _history.Clear();
+            }
+
+            await jsonFileStore.WriteAsync(
+                appDataPaths.DownloadHistoryFilePath,
+                new DownloadHistoryDocument
+                {
+                    SchemaVersion = DownloadHistoryDocument.CurrentSchemaVersion,
+                    Entries = []
+                },
+                cancellationToken);
+        }
+        finally
+        {
+            _historyGate.Release();
+        }
+
+        NotifyHistoryChanged();
+    }
+
     public DownloadOperationHandle StartOperation(
         string name,
         string logMessage,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool persistToHistory = false)
     {
         var operationId = Guid.NewGuid().ToString("N");
         var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var startedAt = DateTimeOffset.UtcNow;
 
         lock (_gate)
         {
@@ -43,10 +93,12 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
                     0,
                     DownloadStatus.Downloading,
                     logMessage),
-                cancellationSource);
+                cancellationSource,
+                persistToHistory,
+                startedAt);
         }
 
-        NotifyChanged();
+        NotifyQueueChanged();
         return new DownloadOperationHandle(operationId, cancellationSource.Token);
     }
 
@@ -73,7 +125,7 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
         }
 
         cancellationSource.Cancel();
-        NotifyChanged();
+        NotifyQueueChanged();
         return Task.CompletedTask;
     }
 
@@ -101,7 +153,7 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
             operation.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
-        NotifyChanged();
+        NotifyQueueChanged();
     }
 
     public void ReportByteProgress(string operationId, long progressedBytes, long totalBytes)
@@ -133,68 +185,32 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
             operation.UpdatedAt = now;
         }
 
-        NotifyChanged();
+        NotifyQueueChanged();
     }
 
     public void CompleteOperation(string operationId, string logMessage)
     {
-        lock (_gate)
-        {
-            if (!_operations.TryGetValue(operationId, out var operation))
-            {
-                return;
-            }
-
-            if (!operation.Task.CanCancel)
-            {
-                operation.CancellationSource.Dispose();
-                return;
-            }
-
-            operation.Task = operation.Task with
-            {
-                Progress = 1,
-                SpeedBytesPerSecond = 0,
-                Status = DownloadStatus.Completed,
-                LogMessage = logMessage
-            };
-            operation.UpdatedAt = DateTimeOffset.UtcNow;
-            operation.CancellationSource.Dispose();
-        }
-
-        NotifyChanged();
+        FinalizeOperation(operationId, DownloadStatus.Completed, logMessage, requireCancellable: true);
     }
 
     public void FailOperation(string operationId, string logMessage)
     {
-        lock (_gate)
-        {
-            if (!_operations.TryGetValue(operationId, out var operation))
-            {
-                return;
-            }
-
-            if (!operation.Task.CanCancel)
-            {
-                operation.CancellationSource.Dispose();
-                return;
-            }
-
-            operation.Task = operation.Task with
-            {
-                SpeedBytesPerSecond = 0,
-                Status = DownloadStatus.Failed,
-                LogMessage = logMessage
-            };
-            operation.UpdatedAt = DateTimeOffset.UtcNow;
-            operation.CancellationSource.Dispose();
-        }
-
-        NotifyChanged();
+        FinalizeOperation(operationId, DownloadStatus.Failed, logMessage, requireCancellable: true);
     }
 
     public void CancelOperation(string operationId, string logMessage)
     {
+        FinalizeOperation(operationId, DownloadStatus.Cancelled, logMessage, requireCancellable: false);
+    }
+
+    private void FinalizeOperation(
+        string operationId,
+        DownloadStatus status,
+        string logMessage,
+        bool requireCancellable)
+    {
+        DownloadHistoryEntry? historyEntry = null;
+
         lock (_gate)
         {
             if (!_operations.TryGetValue(operationId, out var operation))
@@ -202,36 +218,171 @@ public sealed class DownloadService : IDownloadService, ILauncherDownloadReporte
                 return;
             }
 
-            operation.Task = operation.Task with
+            if (requireCancellable && !operation.Task.CanCancel)
             {
+                // Soft-cancelled ops stay until CancelOperation finalizes them.
+                operation.CancellationSource.Dispose();
+                return;
+            }
+
+            var completedAt = DateTimeOffset.UtcNow;
+            var task = operation.Task with
+            {
+                Progress = status == DownloadStatus.Completed ? 1 : operation.Task.Progress,
                 SpeedBytesPerSecond = 0,
-                Status = DownloadStatus.Cancelled,
+                Status = status,
                 LogMessage = logMessage
             };
-            operation.UpdatedAt = DateTimeOffset.UtcNow;
+
+            if (operation.PersistToHistory)
+            {
+                historyEntry = new DownloadHistoryEntry(
+                    task.Id,
+                    task.Name,
+                    status,
+                    operation.StartedAt,
+                    completedAt,
+                    logMessage,
+                    task.BytesDownloaded,
+                    task.TotalBytes);
+            }
+
             operation.CancellationSource.Dispose();
+            _operations.Remove(operationId);
         }
 
-        NotifyChanged();
+        NotifyQueueChanged();
+
+        if (historyEntry is not null)
+        {
+            _ = AppendHistoryAsync(historyEntry);
+        }
     }
 
-    private void NotifyChanged()
+    private async Task AppendHistoryAsync(DownloadHistoryEntry historyEntry)
+    {
+        try
+        {
+            await EnsureHistoryLoadedAsync(CancellationToken.None);
+            await _historyGate.WaitAsync();
+            try
+            {
+                List<DownloadHistoryEntry> snapshot;
+                lock (_gate)
+                {
+                    if (_history.All(entry => entry.Id != historyEntry.Id))
+                    {
+                        _history.Insert(0, historyEntry);
+                    }
+
+                    while (_history.Count > MaxHistoryEntries)
+                    {
+                        _history.RemoveAt(_history.Count - 1);
+                    }
+
+                    snapshot = _history.ToList();
+                }
+
+                await jsonFileStore.WriteAsync(
+                    appDataPaths.DownloadHistoryFilePath,
+                    new DownloadHistoryDocument
+                    {
+                        SchemaVersion = DownloadHistoryDocument.CurrentSchemaVersion,
+                        Entries = snapshot
+                    },
+                    CancellationToken.None);
+            }
+            finally
+            {
+                _historyGate.Release();
+            }
+
+            NotifyHistoryChanged();
+        }
+        catch
+        {
+            // History persistence failures must not interrupt download completion.
+        }
+    }
+
+    private async Task EnsureHistoryLoadedAsync(CancellationToken cancellationToken)
+    {
+        if (_historyLoaded)
+        {
+            return;
+        }
+
+        await _historyGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_historyLoaded)
+            {
+                return;
+            }
+
+            var document = await jsonFileStore.ReadAsync(
+                appDataPaths.DownloadHistoryFilePath,
+                () => new DownloadHistoryDocument(),
+                cancellationToken);
+
+            lock (_gate)
+            {
+                var pending = _history.ToList();
+                _history.Clear();
+                _history.AddRange(
+                    document.Entries
+                        .Where(entry => !string.IsNullOrWhiteSpace(entry.Id)));
+
+                foreach (var entry in pending.AsEnumerable().Reverse())
+                {
+                    if (_history.All(existing => existing.Id != entry.Id))
+                    {
+                        _history.Insert(0, entry);
+                    }
+                }
+
+                while (_history.Count > MaxHistoryEntries)
+                {
+                    _history.RemoveAt(_history.Count - 1);
+                }
+
+                _historyLoaded = true;
+            }
+        }
+        finally
+        {
+            _historyGate.Release();
+        }
+    }
+
+    private void NotifyQueueChanged()
     {
         QueueChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private void NotifyHistoryChanged()
+    {
+        HistoryChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private sealed class DownloadOperationState(
         DownloadTask task,
-        CancellationTokenSource cancellationSource)
+        CancellationTokenSource cancellationSource,
+        bool persistToHistory,
+        DateTimeOffset startedAt)
     {
         public DownloadTask Task { get; set; } = task;
 
         public CancellationTokenSource CancellationSource { get; } = cancellationSource;
 
+        public bool PersistToHistory { get; } = persistToHistory;
+
+        public DateTimeOffset StartedAt { get; } = startedAt;
+
         public long LastProgressedBytes { get; set; }
 
-        public DateTimeOffset LastByteSampleAt { get; set; } = DateTimeOffset.UtcNow;
+        public DateTimeOffset LastByteSampleAt { get; set; } = startedAt;
 
-        public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+        public DateTimeOffset UpdatedAt { get; set; } = startedAt;
     }
 }

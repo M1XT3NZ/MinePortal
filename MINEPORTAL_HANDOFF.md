@@ -97,15 +97,15 @@ Install, repair, and update operations are cancellable. Downloads write to tempo
 
 ### Downloads
 
-- Live in-memory download queue.
+- Live in-memory download queue for active operations only.
 - Task and byte progress reporting.
 - Aggregate current speed.
-- Status and operation logs.
 - Cancellation from the Downloads page.
 - Cancellation propagation into Minecraft installs, runtime installs, loader installers, CurseForge archives, and parallel mod downloads.
 - Cancelled external loader installer processes are terminated.
-
-Persisted download history is not implemented.
+- Persisted download history for useful terminal operations (Minecraft install, Java runtime install, CurseForge install/update/repair). Ephemeral launch and metadata prep ops stay live-only.
+- History stored in `config/download-history.json`, capped, clearable, and shown separately from the active queue.
+- Downloads page keeps routine progress on active items and omits the old always-on logs dump.
 
 ### Java
 
@@ -152,7 +152,7 @@ The current code builds with:
 0 errors
 ```
 
-The last relevant test-suite result was eighteen passing tests with no warnings or errors. Tests cover launch-log reading/error extraction, CurseForge metadata persistence/compatibility, instance content scanning/toggling/deletion, instance editor initialization, and existing view-model behavior. No test run is required for unrelated UI or service work.
+The last relevant test-suite result was twenty-two passing tests with no warnings or errors. Tests cover launch-log reading/error extraction, CurseForge metadata persistence/compatibility, instance content scanning/toggling/deletion, instance editor initialization, download history persistence/classification/clearing, and existing view-model behavior. No test run is required for unrelated UI or service work.
 
 Previously validated locally:
 
@@ -169,12 +169,11 @@ Avoid repeating launch smoke tests unless one of these systems changes or a conc
 
 ## Next priorities
 
-1. Persist useful download history while keeping routine logs unobtrusive.
-2. Implement real instance import/export with format validation and native pickers.
-3. Add version-specific Java compatibility validation before launch.
-4. Move Microsoft refresh-token storage to OS credential storage and then add multi-account support.
-5. Add Modrinth support through a separate provider service that reuses generic instance and download infrastructure.
-6. Add a mod browser/installer inside the instance content section instead of file-only management.
+1. Implement real instance import/export with format validation and native pickers.
+2. Add version-specific Java compatibility validation before launch.
+3. Move Microsoft refresh-token storage to OS credential storage and then add multi-account support.
+4. Add Modrinth support through a separate provider service that reuses generic instance and download infrastructure.
+5. Add a mod browser/installer inside the instance content section instead of file-only management.
 
 ## Deferred work
 

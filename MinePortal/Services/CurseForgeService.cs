@@ -73,7 +73,8 @@ public sealed class CurseForgeService(
         var operation = downloadReporter.StartOperation(
             $"Install {modpack.Name}",
             $"Preparing CurseForge modpack {modpack.Name}.",
-            cancellationToken);
+            cancellationToken,
+            persistToHistory: true);
         var operationId = operation.Id;
         cancellationToken = operation.CancellationToken;
 
@@ -262,7 +263,8 @@ public sealed class CurseForgeService(
         var operation = downloadReporter.StartOperation(
             $"Update {instance.Name}",
             $"Installing CurseForge file {fileId} for {instance.Name}.",
-            cancellationToken);
+            cancellationToken,
+            persistToHistory: true);
         var operationId = operation.Id;
         cancellationToken = operation.CancellationToken;
 
@@ -367,7 +369,8 @@ public sealed class CurseForgeService(
         var operation = downloadReporter.StartOperation(
             $"Repair {instance.Name}",
             $"Repairing CurseForge instance {instance.Name}.",
-            cancellationToken);
+            cancellationToken,
+            persistToHistory: true);
         var operationId = operation.Id;
         cancellationToken = operation.CancellationToken;
 

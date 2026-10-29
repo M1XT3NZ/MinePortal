@@ -75,7 +75,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         PlayViewModel => "Choose an instance and launch with optional JVM arguments.",
         InstancesViewModel => "Create, edit, and maintain installed instances.",
         ModpacksViewModel => "Browse and install CurseForge modpacks.",
-        DownloadsViewModel => "Monitor download queue progress and logs.",
+        DownloadsViewModel => "Monitor active downloads and recent install history.",
         AccountsViewModel => "Manage Microsoft account sign-in for Minecraft.",
         SettingsViewModel => "Configure Java, memory, theme, and paths.",
         InstanceEditorViewModel => "Manage instance identity, content, Java settings, and pack versions.",

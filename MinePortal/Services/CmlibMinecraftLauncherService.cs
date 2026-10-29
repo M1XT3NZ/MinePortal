@@ -48,7 +48,8 @@ public sealed class CmlibMinecraftLauncherService(
         var operation = downloadReporter.StartOperation(
             $"Install Minecraft {versionId}",
             $"Installing Minecraft {versionId}.",
-            cancellationToken);
+            cancellationToken,
+            persistToHistory: true);
         var operationId = operation.Id;
         cancellationToken = operation.CancellationToken;
 
@@ -133,7 +134,8 @@ public sealed class CmlibMinecraftLauncherService(
         var operation = downloadReporter.StartOperation(
             $"Java runtime {versionId}",
             $"Installing Java runtime required by Minecraft {versionId}.",
-            cancellationToken);
+            cancellationToken,
+            persistToHistory: true);
         var operationId = operation.Id;
         cancellationToken = operation.CancellationToken;
 

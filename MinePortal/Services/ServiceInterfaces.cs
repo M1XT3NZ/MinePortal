@@ -86,7 +86,13 @@ public interface IDownloadService
 {
     event EventHandler? QueueChanged;
 
+    event EventHandler? HistoryChanged;
+
     Task<IReadOnlyList<DownloadTask>> GetQueueAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DownloadHistoryEntry>> GetHistoryAsync(CancellationToken cancellationToken = default);
+
+    Task ClearHistoryAsync(CancellationToken cancellationToken = default);
 
     Task CancelAsync(string taskId, CancellationToken cancellationToken = default);
 }
@@ -111,7 +117,8 @@ public interface ILauncherDownloadReporter
     DownloadOperationHandle StartOperation(
         string name,
         string logMessage,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool persistToHistory = false);
 
     void ReportTaskProgress(string operationId, string name, int progressedTasks, int totalTasks, string logMessage);
 

@@ -12,9 +12,13 @@ public sealed partial class DownloadsViewModel(IDownloadService downloadService)
 
     public ObservableCollection<DownloadTask> Queue { get; } = [];
 
+    public ObservableCollection<DownloadHistoryEntry> History { get; } = [];
+
     public string CurrentSpeed => $"{Queue.Where(task => task.Status == DownloadStatus.Downloading).Sum(task => task.SpeedBytesPerSecond) / 1_000_000:0.0} MB/s";
 
-    public string Logs => string.Join(Environment.NewLine, Queue.Select(task => $"[{task.Status}] {task.Name}: {task.LogMessage}"));
+    public bool HasActiveDownloads => Queue.Count > 0;
+
+    public bool HasHistory => History.Count > 0;
 
     [RelayCommand]
     private async Task InitializeAsync()
@@ -22,10 +26,12 @@ public sealed partial class DownloadsViewModel(IDownloadService downloadService)
         if (!_isSubscribed)
         {
             downloadService.QueueChanged += OnQueueChanged;
+            downloadService.HistoryChanged += OnHistoryChanged;
             _isSubscribed = true;
         }
 
-        await RefreshAsync();
+        await RefreshQueueAsync();
+        await RefreshHistoryAsync();
     }
 
     [RelayCommand]
@@ -39,12 +45,24 @@ public sealed partial class DownloadsViewModel(IDownloadService downloadService)
         await downloadService.CancelAsync(task.Id);
     }
 
-    private void OnQueueChanged(object? sender, EventArgs e)
+    [RelayCommand]
+    private async Task ClearHistoryAsync()
     {
-        _ = Dispatcher.UIThread.InvokeAsync(RefreshAsync);
+        await downloadService.ClearHistoryAsync();
+        await RefreshHistoryAsync();
     }
 
-    private async Task RefreshAsync()
+    private void OnQueueChanged(object? sender, EventArgs e)
+    {
+        _ = Dispatcher.UIThread.InvokeAsync(RefreshQueueAsync);
+    }
+
+    private void OnHistoryChanged(object? sender, EventArgs e)
+    {
+        _ = Dispatcher.UIThread.InvokeAsync(RefreshHistoryAsync);
+    }
+
+    private async Task RefreshQueueAsync()
     {
         Queue.Clear();
         foreach (var task in await downloadService.GetQueueAsync())
@@ -53,6 +71,17 @@ public sealed partial class DownloadsViewModel(IDownloadService downloadService)
         }
 
         OnPropertyChanged(nameof(CurrentSpeed));
-        OnPropertyChanged(nameof(Logs));
+        OnPropertyChanged(nameof(HasActiveDownloads));
+    }
+
+    private async Task RefreshHistoryAsync()
+    {
+        History.Clear();
+        foreach (var entry in await downloadService.GetHistoryAsync())
+        {
+            History.Add(entry);
+        }
+
+        OnPropertyChanged(nameof(HasHistory));
     }
 }

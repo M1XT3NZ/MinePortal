@@ -15,6 +15,8 @@ public interface IAppDataPaths
     string InstancesFilePath { get; }
 
     string AccountsFilePath { get; }
+
+    string DownloadHistoryFilePath { get; }
 }
 
 public sealed class AppDataPaths : IAppDataPaths
@@ -28,6 +30,7 @@ public sealed class AppDataPaths : IAppDataPaths
         SettingsFilePath = Path.Combine(ConfigDirectory, "settings.json");
         InstancesFilePath = Path.Combine(InstancesDirectory, "instances.json");
         AccountsFilePath = Path.Combine(ConfigDirectory, "accounts.json");
+        DownloadHistoryFilePath = Path.Combine(ConfigDirectory, "download-history.json");
     }
 
     public string RootDirectory { get; }
@@ -43,6 +46,8 @@ public sealed class AppDataPaths : IAppDataPaths
     public string InstancesFilePath { get; }
 
     public string AccountsFilePath { get; }
+
+    public string DownloadHistoryFilePath { get; }
 
     private static string ResolveRootDirectory()
     {

@@ -166,5 +166,7 @@ public sealed class InstanceEditorViewModelTests : IDisposable
         public string InstancesFilePath { get; } = Path.Combine(rootDirectory, "instances", "instances.json");
 
         public string AccountsFilePath { get; } = Path.Combine(rootDirectory, "config", "accounts.json");
+
+        public string DownloadHistoryFilePath { get; } = Path.Combine(rootDirectory, "config", "download-history.json");
     }
 }
