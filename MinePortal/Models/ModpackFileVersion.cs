@@ -8,6 +8,8 @@ public sealed record ModpackFileVersion(
     string MinecraftVersionLabel,
     IReadOnlyList<string> GameVersions)
 {
+    public string ModrinthVersionId { get; init; } = string.Empty;
+
     public string SummaryLabel => string.IsNullOrWhiteSpace(MinecraftVersionLabel)
         ? DisplayName
         : $"{DisplayName} · {MinecraftVersionLabel}";

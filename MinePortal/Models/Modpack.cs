@@ -16,6 +16,12 @@ public sealed record Modpack(
 
     public int CurseForgeFileId { get; init; }
 
+    public string ModrinthProjectId { get; init; } = string.Empty;
+
+    public string ModrinthVersionId { get; init; } = string.Empty;
+
+    public string Provider { get; init; } = "CurseForge";
+
     public string Slug { get; init; } = string.Empty;
 
     public string? IconUrl { get; init; }

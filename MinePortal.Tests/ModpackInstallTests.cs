@@ -92,6 +92,7 @@ public sealed class ModpackInstallTests
         var remoteImageService = Unused<IRemoteImageService>();
         var viewModel = new ModpacksViewModel(
             curseForgeService,
+            Unused<IModrinthService>(),
             remoteImageService,
             settingsService,
             dialogService)

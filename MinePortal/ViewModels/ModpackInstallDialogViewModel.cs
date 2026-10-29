@@ -137,7 +137,10 @@ public sealed partial class ModpackInstallDialogViewModel : ViewModelBase
                 JvmArguments = JvmArguments.Trim(),
                 ScreenWidth = ScreenWidth,
                 ScreenHeight = ScreenHeight
-            });
+            })
+        {
+            ModrinthVersionId = SelectedVersion.ModrinthVersionId
+        };
     }
 
     private static string ValidateDirectory(string path)

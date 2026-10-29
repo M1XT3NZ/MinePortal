@@ -4,6 +4,7 @@ public enum InstanceType
 {
     Vanilla,
     CurseForge,
+    Modrinth,
     Fabric,
     Forge,
     NeoForge,
@@ -45,4 +46,10 @@ public sealed record MinecraftInstance(
     public string CurseForgeManifestName { get; init; } = string.Empty;
 
     public int CurseForgeRequiredFileCount { get; init; }
+
+    public string ModrinthProjectId { get; init; } = string.Empty;
+
+    public string ModrinthVersionId { get; init; } = string.Empty;
+
+    public string ModrinthSlug { get; init; } = string.Empty;
 }

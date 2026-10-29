@@ -8,6 +8,7 @@ namespace MinePortal.ViewModels;
 
 public sealed partial class ModpacksViewModel(
     ICurseForgeService curseForgeService,
+    IModrinthService modrinthService,
     IRemoteImageService remoteImageService,
     ISettingsService settingsService,
     IModpackInstallDialogService installDialogService) : PageViewModelBase("Discover"), IInitializableViewModel
@@ -21,10 +22,13 @@ public sealed partial class ModpacksViewModel(
     private string _selectedCategory = "All";
 
     [ObservableProperty]
+    private string _selectedProvider = "CurseForge";
+
+    [ObservableProperty]
     private ModpackCardViewModel? _selectedModpack;
 
     [ObservableProperty]
-    private string _statusMessage = "Browse CurseForge modpacks.";
+    private string _statusMessage = "Browse CurseForge and Modrinth modpacks.";
 
     [ObservableProperty]
     private bool _isBusy;
@@ -32,7 +36,11 @@ public sealed partial class ModpacksViewModel(
     [ObservableProperty]
     private bool _isSearching;
 
+    public ObservableCollection<string> Providers { get; } = ["CurseForge", "Modrinth"];
+
     public ObservableCollection<string> Categories { get; } = ["All", "Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
+
+    public bool IsCurseForgeProvider => SelectedProvider == "CurseForge";
 
     public ObservableCollection<ModpackCardViewModel> Modpacks { get; } = [];
 
@@ -60,13 +68,16 @@ public sealed partial class ModpacksViewModel(
         ClearError();
         IsSearching = true;
         IsBusy = true;
-        StatusMessage = "Searching CurseForge...";
+        StatusMessage = $"Searching {SelectedProvider}...";
 
         try
         {
             Modpacks.Clear();
             NotifyResultState();
-            foreach (var modpack in await curseForgeService.SearchModpacksAsync(SearchQuery, SelectedCategory))
+            var results = IsCurseForgeProvider
+                ? await curseForgeService.SearchModpacksAsync(SearchQuery, SelectedCategory)
+                : await modrinthService.SearchModpacksAsync(SearchQuery);
+            foreach (var modpack in results)
             {
                 var card = new ModpackCardViewModel(modpack, remoteImageService);
                 Modpacks.Add(card);
@@ -76,13 +87,13 @@ public sealed partial class ModpacksViewModel(
             SelectedModpack = Modpacks.FirstOrDefault();
             StatusMessage = HasResults
                 ? $"{ResultCountLabel} found."
-                : "No CurseForge modpacks matched this search.";
+                : $"No {SelectedProvider} modpacks matched this search.";
             NotifyResultState();
         }
         catch (Exception exception)
         {
             StatusMessage = "Search failed.";
-            ReportError($"CurseForge search failed: {exception.Message}");
+            ReportError($"{SelectedProvider} search failed: {exception.Message}");
             NotifyResultState();
         }
         finally
@@ -107,8 +118,9 @@ public sealed partial class ModpacksViewModel(
         try
         {
             StatusMessage = $"Preparing {SelectedModpack.Name} installation options...";
-            var versions = await curseForgeService.GetModpackFilesAsync(
-                SelectedModpack.Modpack.CurseForgeProjectId);
+            var versions = IsCurseForgeProvider
+                ? await curseForgeService.GetModpackFilesAsync(SelectedModpack.Modpack.CurseForgeProjectId)
+                : await modrinthService.GetModpackVersionsAsync(SelectedModpack.Modpack.ModrinthProjectId);
             var settings = await settingsService.LoadAsync();
             var options = await installDialogService.ShowAsync(
                 SelectedModpack.Modpack,
@@ -126,10 +138,9 @@ public sealed partial class ModpacksViewModel(
             OnPropertyChanged(nameof(CanCancelInstall));
             CancelInstallCommand.NotifyCanExecuteChanged();
             StatusMessage = $"Installing {options.Configuration.Name}. Progress is available on Downloads.";
-            var instance = await curseForgeService.InstallModpackAsync(
-                SelectedModpack.Modpack,
-                options,
-                cancellationSource.Token);
+            var instance = IsCurseForgeProvider
+                ? await curseForgeService.InstallModpackAsync(SelectedModpack.Modpack, options, cancellationSource.Token)
+                : await modrinthService.InstallModpackAsync(SelectedModpack.Modpack, options, cancellationSource.Token);
             StatusMessage = $"{instance.Name} installed.";
         }
         catch (OperationCanceledException)
@@ -208,6 +219,8 @@ public sealed partial class ModpacksViewModel(
         InstallCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasSelectedModpack));
     }
+
+    partial void OnSelectedProviderChanged(string value) => _ = SearchAsync();
 
     partial void OnIsBusyChanged(bool value)
     {
