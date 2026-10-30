@@ -9,11 +9,15 @@
         MinHeight="560"
         CanResize="True"
         WindowStartupLocation="CenterOwner"
-        Title="Configure modpack instance">
-    <Grid RowDefinitions="Auto,*,Auto" Margin="24" RowSpacing="18">
+        Title="Configure modpack instance"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Icon="/Assets/mineportal-mark.ico">
+    <Grid RowDefinitions="Auto,*,Auto"
+          Margin="{StaticResource PagePadding}"
+          RowSpacing="{StaticResource SectionSpacing}">
         <StackPanel Spacing="4">
-            <TextBlock Text="Configure installation" FontSize="24" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding ModpackName}" Classes="secondary" />
+            <TextBlock Text="Configure installation" Classes="title" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding ModpackName}" Classes="secondary body" />
         </StackPanel>
 
         <ScrollViewer Grid.Row="1">
@@ -99,11 +103,14 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource ToolbarSpacing}">
             <TextBlock Text="The download starts only after you confirm."
-                       Classes="muted"
+                       Classes="muted caption"
                        VerticalAlignment="Center" />
-            <Button Grid.Column="1" Click="Cancel_OnClick" Content="Cancel" />
+            <Button Grid.Column="1"
+                    Classes="secondary"
+                    Click="Cancel_OnClick"
+                    Content="Cancel" />
             <Button Grid.Column="2"
                     Click="Install_OnClick"
                     Classes="primary"

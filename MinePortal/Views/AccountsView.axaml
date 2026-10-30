@@ -9,14 +9,8 @@
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="18">
         <Border Classes="card">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Account"
-                               FontSize="30"
-                               FontWeight="Bold" />
-                    <TextBlock Text="Manage the Microsoft profile MinePortal uses for authenticated Minecraft launches."
-                               Classes="secondary"
-                               TextWrapping="Wrap" />
-                </StackPanel>
+                <controls:PageHeader ShowTitle="False"
+                                       Subtitle="Manage the Microsoft profile MinePortal uses for authenticated Minecraft launches." />
 
                 <Border Grid.Column="1"
                         Classes="badge"

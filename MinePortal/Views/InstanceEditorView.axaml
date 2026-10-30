@@ -393,73 +393,62 @@
 
                                 <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8"
                                       IsVisible="{Binding IsContentAvailable}">
-                                    <Button Command="{Binding ShowContentCategoryCommand}"
-                                            CommandParameter="Mods"
-                                            Classes="nav">
-                                        <Border CornerRadius="8"
-                                                Padding="10,8"
-                                                Background="{Binding IsModsCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock Text="Mods" FontWeight="SemiBold" FontSize="12" />
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding EnabledModCount}"
-                                                           Classes="muted"
-                                                           FontSize="11"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                    </Button>
-                                    <Button Grid.Column="1"
-                                            Command="{Binding ShowContentCategoryCommand}"
-                                            CommandParameter="ResourcePacks"
-                                            Classes="nav">
-                                        <Border CornerRadius="8"
-                                                Padding="10,8"
-                                                Background="{Binding IsResourcePacksCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock Text="Resource packs" FontWeight="SemiBold" FontSize="12" />
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding ResourcePackCount}"
-                                                           Classes="muted"
-                                                           FontSize="11"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                    </Button>
-                                    <Button Grid.Column="2"
-                                            Command="{Binding ShowContentCategoryCommand}"
-                                            CommandParameter="ShaderPacks"
-                                            Classes="nav">
-                                        <Border CornerRadius="8"
-                                                Padding="10,8"
-                                                Background="{Binding IsShaderPacksCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock Text="Shaders" FontWeight="SemiBold" FontSize="12" />
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding ShaderPackCount}"
-                                                           Classes="muted"
-                                                           FontSize="11"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                    </Button>
-                                    <Button Grid.Column="3"
-                                            Command="{Binding ShowContentCategoryCommand}"
-                                            CommandParameter="Worlds"
-                                            Classes="nav">
-                                        <Border CornerRadius="8"
-                                                Padding="10,8"
-                                                Background="{Binding IsWorldsCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock Text="Worlds" FontWeight="SemiBold" FontSize="12" />
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding WorldCount}"
-                                                           Classes="muted"
-                                                           FontSize="11"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                    </Button>
+                                    <controls:SegmentedNav Grid.ColumnSpan="4">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Command="{Binding ShowContentCategoryCommand}"
+                                                    CommandParameter="Mods"
+                                                    Classes="segment"
+                                                    Classes.selected="{Binding IsModsCategory}">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <TextBlock Text="Mods" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding EnabledModCount}"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                            <Button Command="{Binding ShowContentCategoryCommand}"
+                                                    CommandParameter="ResourcePacks"
+                                                    Classes="segment"
+                                                    Classes.selected="{Binding IsResourcePacksCategory}">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <TextBlock Text="Resource packs" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding ResourcePackCount}"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                            <Button Command="{Binding ShowContentCategoryCommand}"
+                                                    CommandParameter="ShaderPacks"
+                                                    Classes="segment"
+                                                    Classes.selected="{Binding IsShaderPacksCategory}">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <TextBlock Text="Shaders" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding ShaderPackCount}"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                            <Button Command="{Binding ShowContentCategoryCommand}"
+                                                    CommandParameter="Worlds"
+                                                    Classes="segment"
+                                                    Classes.selected="{Binding IsWorldsCategory}">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <TextBlock Text="Worlds" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding WorldCount}"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                        </StackPanel>
+                                    </controls:SegmentedNav>
                                 </Grid>
 
                                 <TextBlock Text="{Binding ContentStatusMessage}"

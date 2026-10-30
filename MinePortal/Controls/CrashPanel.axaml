@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MinePortal.Controls.CrashPanel"
+             x:Name="Root">
+    <Border Classes="card"
+            Padding="{StaticResource CardPadding}"
+            IsVisible="{Binding IsVisibleOverride, ElementName=Root}">
+        <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Title, ElementName=Root}"
+                               Classes="heading"
+                               FontSize="{StaticResource FontSizeBody}"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Message, ElementName=Root}"
+                               Classes="secondary body"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding LogPath, ElementName=Root}"
+                               Classes="muted label"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding HasLogPath, ElementName=Root}" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Command="{Binding DismissCommand, ElementName=Root}"
+                        Classes="ghost"
+                        Content="Dismiss"
+                        VerticalAlignment="Top"
+                        IsVisible="{Binding HasDismissCommand, ElementName=Root}" />
+            </Grid>
+            <ContentPresenter Content="{Binding Actions, ElementName=Root}"
+                              Margin="0,4,0,0" />
+        </StackPanel>
+    </Border>
+</UserControl>

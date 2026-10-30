@@ -7,7 +7,7 @@
                                 x:Class="MinePortal.Views.InstanceDetailView"
                                 x:DataType="vm:InstanceDetailViewModel"
                                 x:Name="DetailRoot">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="{StaticResource SectionSpacing}">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
             <Button Command="{Binding BackCommand}"
                     Classes="ghost"
@@ -15,58 +15,68 @@
                     VerticalAlignment="Center" />
             <TextBlock Grid.Column="1"
                        Text="{Binding StatusMessage}"
-                       Classes="muted"
-                       FontSize="12"
+                       Classes="muted caption"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" />
         </Grid>
 
-        <Border Grid.Row="1" Classes="card" Padding="16">
-            <Grid ColumnDefinitions="96,*" ColumnSpacing="16">
-                <Border Width="96"
-                        Height="96"
-                        CornerRadius="12"
+        <Border Grid.Row="1"
+                Padding="0,0,0,20"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="172,*" ColumnSpacing="22">
+                <Border Width="172"
+                        Height="172"
+                        CornerRadius="{StaticResource RadiusCard}"
                         ClipToBounds="True"
-                        Background="{DynamicResource CardElevatedBrush}">
+                        Background="{DynamicResource PanelBackgroundBrush}"
+                        BorderBrush="{DynamicResource HairlineBrush}"
+                        BorderThickness="1">
                     <Panel>
                         <TextBlock Text="{Binding Instance.Name, Converter={StaticResource InitialsConverter}}"
-                                   FontSize="28"
+                                   FontSize="36"
                                    FontWeight="Bold"
                                    Classes="muted"
+                                   Opacity="0.4"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    IsVisible="{Binding !HasArtwork}" />
                         <Image Source="{Binding Artwork}"
-                               Stretch="Uniform"
-                               Margin="8"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
+                               Stretch="UniformToFill"
+                               HorizontalAlignment="Stretch"
+                               VerticalAlignment="Stretch"
                                IsVisible="{Binding HasArtwork}" />
                     </Panel>
                 </Border>
-                <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Instance.Name, TargetNullValue='Instance'}"
-                               FontSize="26"
-                               FontWeight="Bold"
-                               TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Border Classes="badge" Padding="8,4">
-                            <TextBlock Text="{Binding VersionBadge}" FontSize="11" />
-                        </Border>
-                        <Border Classes="badge" Padding="8,4">
-                            <TextBlock Text="{Binding LoaderBadge}" FontSize="11" />
-                        </Border>
-                        <TextBlock Text="{Binding LastPlayedLabel}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   VerticalAlignment="Center" />
+
+                <StackPanel Grid.Column="1"
+                            Spacing="12"
+                            VerticalAlignment="Center">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{Binding Instance.Name, TargetNullValue='Instance'}"
+                                   FontSize="{StaticResource FontSizeTitle}"
+                                   FontWeight="Bold"
+                                   TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Classes="badge" Padding="8,4">
+                                <TextBlock Text="{Binding VersionBadge}" FontSize="11" />
+                            </Border>
+                            <Border Classes="badge" Padding="8,4">
+                                <TextBlock Text="{Binding LoaderBadge}" FontSize="11" />
+                            </Border>
+                            <TextBlock Text="{Binding LastPlayedLabel}"
+                                       Classes="muted"
+                                       FontSize="12"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
                     </StackPanel>
+
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Command="{Binding PlayCommand}"
                                 Classes="primary"
                                 Content="Play"
-                                MinWidth="120"
-                                MinHeight="40" />
+                                MinWidth="140"
+                                MinHeight="44" />
                         <Button Command="{Binding InstallUpdateCommand}"
                                 Classes="secondary"
                                 Content="Update available"
@@ -104,94 +114,96 @@
 
         <controls:ErrorBanner Grid.Row="2" />
 
-        <Border Grid.Row="3"
-                Classes="card"
-                Padding="14"
-                IsVisible="{Binding HasCrashReport}">
-            <StackPanel Spacing="8">
-                <TextBlock Text="{Binding CrashTitle}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding CrashMessage}" Classes="secondary" TextWrapping="Wrap" MaxHeight="120" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding CrashLogPath}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
+        <controls:CrashPanel Grid.Row="3"
+                               Title="{Binding CrashTitle}"
+                               Message="{Binding CrashMessage}"
+                               LogPath="{Binding CrashLogPath}"
+                               DismissCommand="{Binding DismissCrashReportCommand}"
+                               IsVisibleOverride="{Binding HasCrashReport}">
+            <controls:CrashPanel.Actions>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ToolbarSpacing}">
                     <Button Command="{Binding OpenLatestLogCommand}" Content="Open crash log" />
                     <Button Command="{Binding CopyLikelyErrorCommand}" Content="Copy error" />
                     <Button Command="{Binding InstallCompatibleJavaCommand}"
                             Content="Install matching Java"
                             IsVisible="{Binding CanInstallCompatibleJava}" />
-                    <Button Command="{Binding DismissCrashReportCommand}"
-                            Classes="ghost"
-                            Content="Dismiss" />
                 </StackPanel>
-            </StackPanel>
-        </Border>
+            </controls:CrashPanel.Actions>
+        </controls:CrashPanel>
 
-        <Grid Grid.Row="4" RowDefinitions="Auto,*" RowSpacing="10">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Command="{Binding SelectOverviewTabCommand}"
-                        Classes="ghost"
-                        Classes.secondary="{Binding IsOverviewTab}"
-                        Content="Overview" />
-                <Button Command="{Binding SelectModsTabCommand}"
-                        Classes="ghost"
-                        Classes.secondary="{Binding IsModsTab}"
-                        Content="Mods" />
-                <Button Command="{Binding SelectScreenshotsTabCommand}"
-                        Classes="ghost"
-                        Classes.secondary="{Binding IsScreenshotsTab}"
-                        Content="Screenshots" />
-                <Button Command="{Binding SelectServersTabCommand}"
-                        Classes="ghost"
-                        Classes.secondary="{Binding IsServersTab}"
-                        Content="Servers" />
+        <Grid Grid.Row="4" RowDefinitions="Auto,*" RowSpacing="14">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <controls:SegmentedNav>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Command="{Binding SelectOverviewTabCommand}"
+                                Classes="segment"
+                                Classes.selected="{Binding IsOverviewTab}"
+                                Content="Overview" />
+                        <Button Command="{Binding SelectModsTabCommand}"
+                                Classes="segment"
+                                Classes.selected="{Binding IsModsTab}"
+                                Content="Mods" />
+                        <Button Command="{Binding SelectScreenshotsTabCommand}"
+                                Classes="segment"
+                                Classes.selected="{Binding IsScreenshotsTab}"
+                                Content="Screenshots" />
+                        <Button Command="{Binding SelectServersTabCommand}"
+                                Classes="segment"
+                                Classes.selected="{Binding IsServersTab}"
+                                Content="Servers" />
+                    </StackPanel>
+                </controls:SegmentedNav>
                 <ProgressBar Width="56"
-                             Height="4"
+                             Height="3"
                              IsIndeterminate="True"
                              VerticalAlignment="Center"
                              IsVisible="{Binding IsOverviewBusy}" />
                 <ProgressBar Width="56"
-                             Height="4"
+                             Height="3"
                              IsIndeterminate="True"
                              VerticalAlignment="Center"
                              IsVisible="{Binding IsContentBusy}" />
             </StackPanel>
 
             <Border Grid.Row="1"
-                    Classes="card"
-                    Padding="0"
+                    BorderBrush="{DynamicResource HairlineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusCard}"
                     ClipToBounds="True"
+                    Padding="0"
                     IsVisible="{Binding IsOverviewTab}">
                 <NativeWebView x:Name="OverviewWebView"
                               MinHeight="320" />
             </Border>
 
-            <Border Grid.Row="1"
-                    Classes="card"
-                    Padding="12"
-                    IsVisible="{Binding IsModsTab}">
-                <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBlock Text="{Binding ContentStatusMessage}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                            <Button Command="{Binding ManageContentCommand}"
-                                    Classes="secondary"
-                                    Content="Manage content" />
-                            <Button Command="{Binding RefreshContentCommand}"
-                                    Classes="ghost"
-                                    Content="Refresh" />
-                            <Button Command="{Binding OpenFolderCommand}"
-                                    Classes="ghost"
-                                    Content="Open folder" />
-                        </StackPanel>
-                    </Grid>
+            <StackPanel Grid.Row="1"
+                        Spacing="12"
+                        IsVisible="{Binding IsModsTab}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding ContentStatusMessage}"
+                               Classes="muted caption"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button Command="{Binding ManageContentCommand}"
+                                Classes="secondary"
+                                Content="Manage content" />
+                        <Button Command="{Binding RefreshContentCommand}"
+                                Classes="ghost"
+                                Content="Refresh" />
+                        <Button Command="{Binding OpenFolderCommand}"
+                                Classes="ghost"
+                                Content="Open folder" />
+                    </StackPanel>
+                </Grid>
 
-                    <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                <Border Padding="0,0,0,10"
+                        BorderBrush="{DynamicResource HairlineBrush}"
+                        BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
                         <Button Command="{Binding ShowContentCategoryCommand}"
                                 CommandParameter="Mods"
                                 Classes="nav">
-                            <Border CornerRadius="8"
+                            <Border CornerRadius="{StaticResource RadiusControl}"
                                     Padding="10,8"
                                     Background="{Binding IsModsCategory, Converter={StaticResource NavSelectionBrushConverter}}">
                                 <TextBlock Text="Mods" FontWeight="SemiBold" FontSize="12" />
@@ -201,7 +213,7 @@
                                 Command="{Binding ShowContentCategoryCommand}"
                                 CommandParameter="ResourcePacks"
                                 Classes="nav">
-                            <Border CornerRadius="8"
+                            <Border CornerRadius="{StaticResource RadiusControl}"
                                     Padding="10,8"
                                     Background="{Binding IsResourcePacksCategory, Converter={StaticResource NavSelectionBrushConverter}}">
                                 <TextBlock Text="Resource packs" FontWeight="SemiBold" FontSize="12" />
@@ -211,7 +223,7 @@
                                 Command="{Binding ShowContentCategoryCommand}"
                                 CommandParameter="ShaderPacks"
                                 Classes="nav">
-                            <Border CornerRadius="8"
+                            <Border CornerRadius="{StaticResource RadiusControl}"
                                     Padding="10,8"
                                     Background="{Binding IsShaderPacksCategory, Converter={StaticResource NavSelectionBrushConverter}}">
                                 <TextBlock Text="Shader packs" FontWeight="SemiBold" FontSize="12" />
@@ -221,181 +233,171 @@
                                 Command="{Binding ShowContentCategoryCommand}"
                                 CommandParameter="Worlds"
                                 Classes="nav">
-                            <Border CornerRadius="8"
+                            <Border CornerRadius="{StaticResource RadiusControl}"
                                     Padding="10,8"
                                     Background="{Binding IsWorldsCategory, Converter={StaticResource NavSelectionBrushConverter}}">
                                 <TextBlock Text="Worlds" FontWeight="SemiBold" FontSize="12" />
                             </Border>
                         </Button>
                     </Grid>
+                </Border>
 
-                    <TextBox Grid.Row="2"
-                             Text="{Binding ContentFilter}"
-                             PlaceholderText="Filter..."
-                             IsVisible="{Binding !ShowEmptyContent}" />
+                <TextBox Text="{Binding ContentFilter}"
+                         PlaceholderText="Filter..."
+                         IsVisible="{Binding !ShowEmptyContent}" />
 
-                    <TextBlock Grid.Row="3"
-                               Text="{Binding ContentEmptyMessage}"
-                               Classes="secondary"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding ShowEmptyContent}" />
+                <TextBlock Text="{Binding ContentEmptyMessage}"
+                           Classes="secondary"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="0,24"
+                           IsVisible="{Binding ShowEmptyContent}" />
 
-                    <TextBlock Grid.Row="3"
-                               Text="{Binding ContentStatusMessage}"
-                               Classes="secondary"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding ShowNoFilterMatches}" />
+                <TextBlock Text="{Binding ContentStatusMessage}"
+                           Classes="secondary"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="0,24"
+                           IsVisible="{Binding ShowNoFilterMatches}" />
 
-                    <ListBox Grid.Row="3"
-                             ItemsSource="{Binding FilteredContentItems}"
-                             IsVisible="{Binding ShowContentList}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:InstanceContentItem">
-                                <Border Padding="10"
-                                        Margin="0,0,0,6"
-                                        CornerRadius="8"
-                                        Background="{DynamicResource PanelBackgroundBrush}">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                        <StackPanel Spacing="2">
-                                            <TextBlock Text="{Binding DisplayName}"
-                                                       FontWeight="SemiBold"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding FileName}"
-                                                       Classes="muted"
-                                                       FontSize="11"
-                                                       TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1"
-                                                    Orientation="Horizontal"
-                                                    Spacing="6">
-                                            <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).ToggleContentItemCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    IsVisible="{Binding CanToggle}"
-                                                    Content="{Binding ToggleLabel}" />
-                                            <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealContentItemCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    Classes="ghost"
-                                                    Content="Show" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Grid>
-            </Border>
-
-            <Border Grid.Row="1"
-                    Classes="card"
-                    Padding="12"
-                    IsVisible="{Binding IsScreenshotsTab}">
-                <Grid RowDefinitions="Auto,*" RowSpacing="8">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBlock Text="{Binding ScreenshotsStatusMessage}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                            <Button Command="{Binding RefreshScreenshotsCommand}" Classes="ghost" Content="Refresh" />
-                            <Button Command="{Binding OpenScreenshotsFolderCommand}" Classes="ghost" Content="Open folder" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Grid.Row="1"
-                               Text="No screenshots found."
-                               Classes="secondary"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding ShowEmptyScreenshots}" />
-                    <ListBox Grid.Row="1"
-                             ItemsSource="{Binding Screenshots}"
-                             IsVisible="{Binding !ShowEmptyScreenshots}"
-                             Background="Transparent"
-                             BorderThickness="0">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:InstanceScreenshot">
-                                <Border Padding="10" Margin="0,0,0,6" CornerRadius="8"
-                                        Background="{DynamicResource PanelBackgroundBrush}">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                        <StackPanel Spacing="2">
-                                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding TakenAtLabel}" Classes="muted" FontSize="11" />
-                                            <TextBlock Text="{Binding SizeLabel}" Classes="muted" FontSize="11" />
-                                        </StackPanel>
-                                        <Button Grid.Column="1"
-                                                Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealScreenshotCommand}"
+                <ListBox ItemsSource="{Binding FilteredContentItems}"
+                         IsVisible="{Binding ShowContentList}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:InstanceContentItem">
+                            <Border Classes="list-row"
+                                    Margin="0,0,0,6">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Classes="muted"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1"
+                                                Orientation="Horizontal"
+                                                Spacing="6">
+                                        <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).ToggleContentItemCommand}"
+                                                CommandParameter="{Binding}"
+                                                IsVisible="{Binding CanToggle}"
+                                                Content="{Binding ToggleLabel}" />
+                                        <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealContentItemCommand}"
                                                 CommandParameter="{Binding}"
                                                 Classes="ghost"
-                                                Content="Open" />
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Grid>
-            </Border>
+                                                Content="Show" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
 
-            <Border Grid.Row="1"
-                    Classes="card"
-                    Padding="12"
-                    IsVisible="{Binding IsServersTab}">
-                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBlock Text="{Binding ServersStatusMessage}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                            <Button Command="{Binding RefreshServersCommand}" Classes="ghost" Content="Refresh" />
-                            <Button Command="{Binding SaveServersCommand}" Classes="secondary" Content="Save" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-                        <TextBox Text="{Binding DraftServerName}" PlaceholderText="Server name" />
-                        <TextBox Grid.Column="1" Text="{Binding DraftServerAddress}" PlaceholderText="address:port" />
-                        <Button Grid.Column="2" Command="{Binding AddServerCommand}" Content="Add" />
-                    </Grid>
-                    <TextBlock Grid.Row="2"
-                               Text="No servers yet."
-                               Classes="secondary"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding ShowEmptyServers}" />
-                    <ListBox Grid.Row="2"
-                             ItemsSource="{Binding Servers}"
-                             IsVisible="{Binding !ShowEmptyServers}"
-                             Background="Transparent"
-                             BorderThickness="0">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:InstanceServerEntry">
-                                <Border Padding="10" Margin="0,0,0,6" CornerRadius="8"
-                                        Background="{DynamicResource PanelBackgroundBrush}">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                        <StackPanel Spacing="2">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding Address}" Classes="muted" FontSize="11" />
-                                        </StackPanel>
-                                        <Button Grid.Column="1"
-                                                Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RemoveServerCommand}"
-                                                CommandParameter="{Binding}"
-                                                Classes="ghost"
-                                                Content="Remove" />
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+            <StackPanel Grid.Row="1"
+                        Spacing="12"
+                        IsVisible="{Binding IsScreenshotsTab}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding ScreenshotsStatusMessage}"
+                               Classes="muted caption"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button Command="{Binding RefreshScreenshotsCommand}" Classes="ghost" Content="Refresh" />
+                        <Button Command="{Binding OpenScreenshotsFolderCommand}" Classes="ghost" Content="Open folder" />
+                    </StackPanel>
                 </Grid>
-            </Border>
+                <Border BorderBrush="{DynamicResource HairlineBrush}"
+                        BorderThickness="0,0,0,1" />
+                <TextBlock Text="No screenshots found."
+                           Classes="secondary"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="0,24"
+                           IsVisible="{Binding ShowEmptyScreenshots}" />
+                <ListBox ItemsSource="{Binding Screenshots}"
+                         IsVisible="{Binding !ShowEmptyScreenshots}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:InstanceScreenshot">
+                            <Border Classes="list-row"
+                                    Margin="0,0,0,6">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding TakenAtLabel}" Classes="muted" FontSize="11" />
+                                        <TextBlock Text="{Binding SizeLabel}" Classes="muted" FontSize="11" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealScreenshotCommand}"
+                                            CommandParameter="{Binding}"
+                                            Classes="ghost"
+                                            Content="Open" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+
+            <StackPanel Grid.Row="1"
+                        Spacing="12"
+                        IsVisible="{Binding IsServersTab}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding ServersStatusMessage}"
+                               Classes="muted caption"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button Command="{Binding RefreshServersCommand}" Classes="ghost" Content="Refresh" />
+                        <Button Command="{Binding SaveServersCommand}" Classes="secondary" Content="Save" />
+                    </StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
+                    <TextBox Text="{Binding DraftServerName}" PlaceholderText="Server name" />
+                    <TextBox Grid.Column="1" Text="{Binding DraftServerAddress}" PlaceholderText="address:port" />
+                    <Button Grid.Column="2" Command="{Binding AddServerCommand}" Content="Add" />
+                </Grid>
+                <Border BorderBrush="{DynamicResource HairlineBrush}"
+                        BorderThickness="0,0,0,1" />
+                <TextBlock Text="No servers yet."
+                           Classes="secondary"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="0,24"
+                           IsVisible="{Binding ShowEmptyServers}" />
+                <ListBox ItemsSource="{Binding Servers}"
+                         IsVisible="{Binding !ShowEmptyServers}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:InstanceServerEntry">
+                            <Border Classes="list-row"
+                                    Margin="0,0,0,6">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Address}" Classes="muted" FontSize="11" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RemoveServerCommand}"
+                                            CommandParameter="{Binding}"
+                                            Classes="ghost"
+                                            Content="Remove" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
         </Grid>
     </Grid>
 </views:InitializableUserControl>

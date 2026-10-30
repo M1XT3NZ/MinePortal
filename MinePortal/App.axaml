@@ -13,6 +13,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://MinePortal/Styles/Colors.axaml" />
+                <ResourceInclude Source="avares://MinePortal/Styles/Tokens.axaml" />
             </ResourceDictionary.MergedDictionaries>
             <converters:BooleanToSelectionBrushConverter x:Key="NavSelectionBrushConverter" />
             <converters:BooleanToOpacityConverter x:Key="BooleanToOpacityConverter" />

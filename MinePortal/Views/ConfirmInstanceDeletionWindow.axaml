@@ -7,20 +7,31 @@
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Title="Delete instance">
-    <StackPanel Margin="24" Spacing="16">
-        <TextBlock Text="Delete instance?" FontSize="22" FontWeight="SemiBold" />
-        <TextBlock Text="{Binding InstanceName, StringFormat='Remove {0} from your library?' }"
-                   TextWrapping="Wrap"
-                   FontWeight="SemiBold" />
-        <TextBlock Text="Its game files will remain on disk and can be removed manually if you no longer need them."
-                   Classes="secondary"
-                   TextWrapping="Wrap" />
-        <StackPanel Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Spacing="8">
-            <Button Click="Cancel_OnClick" Content="Cancel" />
-            <Button Click="Delete_OnClick" Classes="primary" Content="Delete" />
+        Title="Delete instance"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Icon="/Assets/mineportal-mark.ico">
+    <Border Classes="card" Margin="16">
+        <StackPanel Spacing="14">
+            <TextBlock Text="Delete instance?"
+                       Classes="title"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="{Binding InstanceName, StringFormat='Remove {0} from your library?' }"
+                       TextWrapping="Wrap"
+                       FontWeight="SemiBold"
+                       Classes="body" />
+            <TextBlock Text="Its game files will remain on disk and can be removed manually if you no longer need them."
+                       Classes="secondary body"
+                       TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="{StaticResource ToolbarSpacing}">
+                <Button Classes="secondary"
+                        Click="Cancel_OnClick"
+                        Content="Cancel" />
+                <Button Classes="danger"
+                        Click="Delete_OnClick"
+                        Content="Delete" />
+            </StackPanel>
         </StackPanel>
-    </StackPanel>
+    </Border>
 </Window>

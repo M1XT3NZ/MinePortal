@@ -12,7 +12,7 @@ MinePortal is a cross-platform Minecraft launcher built with:
 - MVVM and dependency injection
 - JSON-backed local persistence
 
-The application uses a monochrome, Home-centric launcher interface. Home tiles are the primary surface for launch, manage, and crash recovery. Routine logs stay out of the normal flow; crash diagnostics appear only after a launch failure or non-zero game exit.
+The application uses a monochrome, Home-centric Avalonia launcher (dark-first; green only for Ready/online). Shared UI tokens and controls (`PageHeader`, `EmptyState`, `ListRow`, `CrashPanel`, `SegmentedNav`) keep density consistent. The shell owns page titles; Home stays selected when viewing instance detail/editor. Home tiles are the primary surface for launch, manage, and crash recovery. Routine logs stay out of the normal flow; crash diagnostics appear only after a launch failure or non-zero game exit.
 
 ## Architecture rules
 
@@ -43,11 +43,13 @@ dotnet test MinePortal.sln -warnaserror
 
 ### Application shell and Home
 
-- Sidebar: Home, Discover, Downloads, Accounts, Settings.
-- Home tiles: Import / Import Prism / Export / Export game files / Export Prism / Create; Play/Edit; detail with overview WebView, content categories (mods/packs/shaders/worlds), screenshots, servers.
-- Instance editor: empty Vanilla + Forge/NeoForge/Fabric/Quilt; CF/MR pack maintenance; content browser for CF and Modrinth mods/resource packs/shaders with dependency-aware installs; Add files / drag-drop.
-- Native `.mineportal.zip`, plain `minecraft/` zip export, Prism/MultiMC folder import and export (`mmc-pack.json` + `instance.cfg`).
-- Discover: CF/MR providers, category facets for both, load-more paging (25 per page).
+- Sidebar with MinePortal mark: Home, Discover, Downloads, Accounts, Settings (Home remains highlighted on detail/editor).
+- Design tokens in `Styles/Tokens.axaml` (type, spacing, radii); control styles use them.
+- Home toolbar: Create + Browse packs primary; Import/Export menus (archive, Prism, plain game zip); shared `EmptyState` / `CrashPanel`.
+- Instance detail: `SegmentedNav` tabs (Overview / Content / Screenshots / Servers); list-row chrome; overview WebView.
+- Instance editor: section rail; empty Vanilla + Forge/NeoForge/Fabric/Quilt; CF/MR content browser; Add files / drag-drop.
+- Discover: CF/MR providers, category facets, load-more; filter card without duplicate shell title.
+- Native `.mineportal.zip`, plain game zip, Prism/MultiMC folder import/export.
 - Pack icons: `IconUrl` + on-disk `IconPath` under `cache/icons/`.
 
 ### Minecraft engine and loaders

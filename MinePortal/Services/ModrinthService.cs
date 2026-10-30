@@ -19,6 +19,8 @@ public sealed class ModrinthService(
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
+        // Modrinth v2 is snake_case (icon_url, project_id); Web defaults alone expect camelCase.
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         PropertyNameCaseInsensitive = true,
         Converters = { new JsonStringEnumConverter() }
     };
@@ -1045,6 +1047,7 @@ public sealed class ModrinthService(
 
     private sealed class ModrinthSearchHit
     {
+        [JsonPropertyName("project_id")]
         public string ProjectId { get; set; } = string.Empty;
 
         public string Title { get; set; } = string.Empty;
@@ -1055,6 +1058,7 @@ public sealed class ModrinthService(
 
         public string? Author { get; set; }
 
+        [JsonPropertyName("icon_url")]
         public string? IconUrl { get; set; }
 
         public long Downloads { get; set; }
@@ -1066,6 +1070,7 @@ public sealed class ModrinthService(
 
     private sealed class ModrinthProject
     {
+        [JsonPropertyName("icon_url")]
         public string? IconUrl { get; set; }
 
         [JsonPropertyName("description")]

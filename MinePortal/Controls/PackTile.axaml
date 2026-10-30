@@ -3,18 +3,17 @@
              xmlns:vm="using:MinePortal.ViewModels"
              x:Class="MinePortal.Controls.PackTile"
              x:DataType="vm:PackTileViewModel"
-             Width="220"
-             Margin="0,0,12,12">
-    <Border Classes="card"
-            Padding="0"
-            ClipToBounds="True"
+             Width="268"
+             Margin="0,0,16,16">
+    <Border Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource HairlineBrush}"
             BorderThickness="1"
-            BorderBrush="{Binding IsSelected, Converter={StaticResource NavSelectionBrushConverter}}"
+            CornerRadius="{StaticResource RadiusTile}"
+            ClipToBounds="True"
             ToolTip.Tip="Click for overview · Right-click for more actions">
         <Border.ContextMenu>
             <ContextMenu>
-                <MenuItem Header="Folder"
-                          Command="{Binding OpenFolderCommand}" />
+                <MenuItem Header="Folder" Command="{Binding OpenFolderCommand}" />
                 <MenuItem Header="Updates"
                           Command="{Binding CheckUpdatesCommand}"
                           IsVisible="{Binding CanCheckUpdates}" />
@@ -31,39 +30,65 @@
             </ContextMenu>
         </Border.ContextMenu>
         <Border.Styles>
-            <Style Selector="Border.card:pointerover">
+            <Style Selector="Border:pointerover">
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
                 <Setter Property="Background" Value="{DynamicResource CardHoverBrush}" />
             </Style>
         </Border.Styles>
-        <Grid RowDefinitions="140,*,Auto">
-            <Border Background="{DynamicResource CardElevatedBrush}"
-                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                    BorderThickness="0,0,0,1"
+        <Grid RowDefinitions="188,Auto">
+            <!-- Art-first plane -->
+            <Border Background="{DynamicResource PanelBackgroundBrush}"
                     PointerPressed="OnTilePointerPressed"
                     Cursor="Hand">
                 <Panel>
                     <TextBlock Text="{Binding Initials}"
-                               FontSize="36"
+                               FontSize="48"
                                FontWeight="Bold"
                                Classes="muted"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
-                               Opacity="0.45"
+                               Opacity="0.35"
                                IsVisible="{Binding !HasArtwork}" />
                     <Image Source="{Binding Artwork}"
-                           Stretch="Uniform"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           Margin="12"
+                           Stretch="UniformToFill"
+                           HorizontalAlignment="Stretch"
+                           VerticalAlignment="Stretch"
                            IsVisible="{Binding HasArtwork}" />
-                    <Border Classes="badge"
+
+                    <!-- Bottom scrim for title overlay -->
+                    <Border VerticalAlignment="Bottom"
+                            Height="72"
+                            Background="{DynamicResource HeroScrimBrush}" />
+
+                    <StackPanel VerticalAlignment="Bottom"
+                                Margin="12,0,12,10"
+                                Spacing="2">
+                        <TextBlock Text="{Binding Name}"
+                                   FontWeight="SemiBold"
+                                   FontSize="15"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxLines="2"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding LoaderLabel}"
+                                   Classes="muted"
+                                   FontSize="11"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <Border Background="{DynamicResource CardElevatedBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource RadiusBadge}"
+                            Padding="7,3"
                             Margin="10"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Top"
                             IsVisible="{Binding HasUpdate}">
-                        <TextBlock Text="Update" Classes="warning" FontSize="10" />
+                        <TextBlock Text="Update" Classes="warning" FontSize="10" FontWeight="SemiBold" />
                     </Border>
-                    <Border Classes="badge"
+                    <Border Background="#9908090B"
+                            CornerRadius="{StaticResource RadiusBadge}"
+                            Padding="7,3"
                             Margin="10"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
@@ -73,47 +98,28 @@
                                      Height="6"
                                      Fill="{DynamicResource SuccessBrush}"
                                      VerticalAlignment="Center" />
-                            <TextBlock Text="Ready" Classes="success" FontSize="10" />
+                            <TextBlock Text="Ready" Classes="success" FontSize="10" FontWeight="SemiBold" />
                         </StackPanel>
                     </Border>
                 </Panel>
             </Border>
 
-            <StackPanel Grid.Row="1"
-                        Spacing="4"
-                        Margin="12,10,12,8"
-                        PointerPressed="OnTilePointerPressed"
-                        Cursor="Hand">
-                <TextBlock Text="{Binding Name}"
-                           FontWeight="SemiBold"
-                           FontSize="14"
-                           TextTrimming="CharacterEllipsis"
-                           MaxLines="2"
-                           TextWrapping="Wrap" />
-                <TextBlock Text="{Binding MinecraftVersion, StringFormat='Minecraft {0}'}"
-                           Classes="muted"
-                           FontSize="11" />
-                <TextBlock Text="{Binding LoaderLabel}"
-                           Classes="secondary"
-                           FontSize="11"
-                           TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-
-            <Border Grid.Row="2"
-                    Padding="12,0,12,12"
-                    BorderBrush="{DynamicResource BorderSubtleBrush}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                    <Button Command="{Binding PlayCommand}"
-                            Classes="primary"
-                            HorizontalAlignment="Stretch"
-                            Content="Play" />
-                    <Button Grid.Column="1"
-                            Command="{Binding OpenSettingsCommand}"
-                            Classes="secondary"
-                            Content="Edit"
-                            ToolTip.Tip="Instance settings" />
-                </Grid>
-            </Border>
+            <Grid Grid.Row="1"
+                  ColumnDefinitions="*,Auto"
+                  ColumnSpacing="8"
+                  Margin="10,10,10,10">
+                <Button Command="{Binding PlayCommand}"
+                        Classes="primary"
+                        HorizontalAlignment="Stretch"
+                        MinHeight="36"
+                        Content="Play" />
+                <Button Grid.Column="1"
+                        Command="{Binding OpenSettingsCommand}"
+                        Classes="ghost"
+                        Content="Edit"
+                        MinWidth="56"
+                        ToolTip.Tip="Instance settings" />
+            </Grid>
         </Grid>
     </Border>
 </UserControl>

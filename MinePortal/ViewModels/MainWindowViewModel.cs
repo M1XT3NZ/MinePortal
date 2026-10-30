@@ -191,9 +191,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private void UpdateNavigationSelection(Type selectedViewModelType)
     {
+        // Detail/editor are Home flows — keep Home selected in the sidebar.
+        var highlightType = selectedViewModelType == typeof(InstanceDetailViewModel)
+                            || selectedViewModelType == typeof(InstanceEditorViewModel)
+            ? typeof(HomeViewModel)
+            : selectedViewModelType;
+
         foreach (var item in NavigationItems)
         {
-            item.IsSelected = item.ViewModelType == selectedViewModelType;
+            item.IsSelected = item.ViewModelType == highlightType;
         }
     }
 

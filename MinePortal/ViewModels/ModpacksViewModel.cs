@@ -82,6 +82,8 @@ public sealed partial class ModpacksViewModel(
 
     public string LoadingResultsLabel => $"Loading {SelectedProvider} modpacks...";
 
+    public string ViewOnProviderLabel => $"View on {SelectedProvider}";
+
     [RelayCommand]
     private async Task InitializeAsync()
     {
@@ -325,6 +327,7 @@ public sealed partial class ModpacksViewModel(
     {
         OnPropertyChanged(nameof(IsCurseForgeProvider));
         OnPropertyChanged(nameof(LoadingResultsLabel));
+        OnPropertyChanged(nameof(ViewOnProviderLabel));
         RefreshCategoriesForProvider();
         _ = SearchAsync();
     }

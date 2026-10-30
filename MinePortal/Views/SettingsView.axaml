@@ -10,10 +10,8 @@
         <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="18">
             <Border Classes="card">
                 <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel>
-                        <TextBlock Text="Settings" FontSize="30" FontWeight="Bold" />
-                        <TextBlock Text="{Binding StatusMessage}" Classes="secondary" />
-                    </StackPanel>
+                    <controls:PageHeader ShowTitle="False"
+                                           Subtitle="{Binding StatusMessage}" />
                     <Button Grid.Column="1"
                             Command="{Binding SaveCommand}"
                             Classes="primary"

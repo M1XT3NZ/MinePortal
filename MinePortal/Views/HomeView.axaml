@@ -6,157 +6,137 @@
                                 x:Class="MinePortal.Views.HomeView"
                                 x:DataType="vm:HomeViewModel">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="20">
-            <Border Classes="card"
-                    Padding="14,12"
+        <StackPanel Spacing="{StaticResource SectionSpacing}">
+            <!-- Sign-in strip: hairline, not a heavy card -->
+            <Border Padding="0,0,0,4"
+                    BorderBrush="{DynamicResource HairlineBrush}"
+                    BorderThickness="0,0,0,1"
                     IsVisible="{Binding !IsAccountSignedIn}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,14">
                     <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="Sign in required" FontWeight="SemiBold" FontSize="15" />
-                        <TextBlock Text="Sign in with Microsoft to launch online."
-                                   Classes="secondary"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
+                        <TextBlock Text="Sign in to launch online"
+                                   FontWeight="SemiBold"
+                                   FontSize="15" />
+                        <TextBlock Text="Microsoft account required for authenticated sessions."
+                                   Classes="muted caption" />
                     </StackPanel>
                     <Button Grid.Column="1"
                             Command="{Binding SignInCommand}"
                             Classes="primary"
                             Content="Sign in"
+                            MinHeight="36"
                             VerticalAlignment="Center" />
                 </Grid>
             </Border>
 
             <controls:ErrorBanner />
 
-            <Border Classes="card"
-                    Padding="16"
-                    IsVisible="{Binding HasCrashReport}">
-                <StackPanel Spacing="8">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="{Binding CrashTitle}" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding CrashMessage}" Classes="secondary" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding CrashLogPath}" Classes="muted" TextWrapping="Wrap" FontSize="11" />
-                        </StackPanel>
-                        <Button Grid.Column="1"
-                                Command="{Binding DismissCrashReportCommand}"
-                                Classes="ghost"
-                                Content="Dismiss"
-                                VerticalAlignment="Top" />
-                    </Grid>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+            <controls:CrashPanel Title="{Binding CrashTitle}"
+                                 Message="{Binding CrashMessage}"
+                                 LogPath="{Binding CrashLogPath}"
+                                 DismissCommand="{Binding DismissCrashReportCommand}"
+                                 IsVisibleOverride="{Binding HasCrashReport}">
+                <controls:CrashPanel.Actions>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource ToolbarSpacing}">
                         <Button Command="{Binding OpenLatestLogCommand}" Content="Open crash log" />
                         <Button Command="{Binding CopyLikelyErrorCommand}" Content="Copy error" />
                         <Button Command="{Binding InstallCompatibleJavaCommand}"
                                 Content="Install matching Java"
                                 IsVisible="{Binding CanInstallCompatibleJava}" />
                     </StackPanel>
-                </StackPanel>
-            </Border>
+                </controls:CrashPanel.Actions>
+            </controls:CrashPanel>
 
-            <StackPanel Spacing="12">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <TextBlock Text="My Instances" FontSize="18" FontWeight="SemiBold" />
+            <!-- Library header: brand-like section, tiles are the product -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="4" VerticalAlignment="Bottom">
+                    <TextBlock Text="Library"
+                               FontSize="{StaticResource FontSizeTitleLarge}"
+                               FontWeight="Bold" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
                         <TextBlock Text="{Binding InstanceCountLabel}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   VerticalAlignment="Center"
+                                   Classes="muted caption"
                                    IsVisible="{Binding HasInstances}" />
-                        <ProgressBar Width="56"
-                                     Height="4"
+                        <ProgressBar Width="48"
+                                     Height="3"
                                      IsIndeterminate="True"
                                      VerticalAlignment="Center"
                                      IsVisible="{Binding IsLoading}" />
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Classes="muted caption"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="360"
+                                   IsVisible="{Binding ShowStatusMessage}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                VerticalAlignment="Center">
-                        <Button Command="{Binding ImportCommand}"
-                                Classes="secondary"
-                                Content="Import" />
-                        <Button Command="{Binding ImportPrismFolderCommand}"
-                                Classes="secondary"
-                                Content="Import Prism/MultiMC" />
-                        <Button Command="{Binding ExportCommand}"
-                                Classes="secondary"
-                                Content="{Binding ExportButtonLabel}"
-                                ToolTip.Tip="{Binding ExportButtonTooltip}" />
-                        <Button Command="{Binding ExportPlainGameFilesCommand}"
-                                Classes="secondary"
-                                Content="Export game files"
-                                ToolTip.Tip="Zip only the Minecraft game folder (no instance metadata)" />
-                        <Button Command="{Binding ExportPrismFolderCommand}"
-                                Classes="secondary"
-                                Content="Export Prism/MultiMC"
-                                ToolTip.Tip="Write instance.cfg, mmc-pack.json, and a minecraft/ folder for Prism or MultiMC" />
-                        <Button Command="{Binding OpenDownloadsCommand}"
-                                Classes="ghost"
-                                Content="Downloads"
-                                IsVisible="{Binding IsBusy}" />
-                        <Button Command="{Binding CancelMaintenanceCommand}"
-                                Classes="ghost"
-                                Content="Cancel"
-                                IsVisible="{Binding CanCancelMaintenance}" />
-                        <Button Command="{Binding CreateInstanceCommand}"
-                                Classes="secondary"
-                                Content="Create" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource ToolbarSpacing}"
+                            VerticalAlignment="Bottom">
+                    <Button Command="{Binding OpenDownloadsCommand}"
+                            Classes="ghost"
+                            Content="Downloads"
+                            IsVisible="{Binding IsBusy}" />
+                    <Button Command="{Binding CancelMaintenanceCommand}"
+                            Classes="ghost"
+                            Content="Cancel"
+                            IsVisible="{Binding CanCancelMaintenance}" />
+                    <Button Command="{Binding CreateInstanceCommand}"
+                            Classes="primary"
+                            Content="Create"
+                            MinHeight="36" />
+                    <Button Command="{Binding GoToDiscoverCommand}"
+                            Classes="secondary"
+                            Content="Browse"
+                            MinHeight="36" />
+                    <Button Classes="ghost" Content="Import">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Import archive" Command="{Binding ImportCommand}" />
+                                <MenuItem Header="Import Prism/MultiMC" Command="{Binding ImportPrismFolderCommand}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button Classes="ghost"
+                            Content="Export"
+                            ToolTip.Tip="{Binding ExportButtonTooltip}">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="{Binding ExportButtonLabel}" Command="{Binding ExportCommand}" />
+                                <MenuItem Header="Export game files" Command="{Binding ExportPlainGameFilesCommand}" />
+                                <MenuItem Header="Export Prism/MultiMC" Command="{Binding ExportPrismFolderCommand}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <controls:EmptyState Title="Your library is empty"
+                                 Message="Browse Discover for a modpack, or create a Vanilla instance."
+                                 IsVisible="{Binding ShowEmptyInstances}">
+                <controls:EmptyState.Actions>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource ToolbarSpacing}">
+                        <Button Command="{Binding GoToDiscoverCommand}" Classes="primary" Content="Browse packs" />
+                        <Button Command="{Binding CreateInstanceCommand}" Classes="secondary" Content="Create Vanilla" />
                     </StackPanel>
-                </Grid>
+                </controls:EmptyState.Actions>
+            </controls:EmptyState>
 
-                <TextBlock Text="{Binding StatusMessage}"
-                           Classes="muted"
-                           FontSize="12"
-                           TextTrimming="CharacterEllipsis"
-                           IsVisible="{Binding ShowStatusMessage}" />
-
-                <Border Classes="card"
-                        Padding="28"
-                        IsVisible="{Binding ShowEmptyInstances}">
-                    <StackPanel Spacing="10" HorizontalAlignment="Center">
-                        <TextBlock Text="No instances yet"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center"
-                                   FontSize="16" />
-                        <TextBlock Text="Install something from Discover or create a Vanilla instance to get started."
-                                   Classes="secondary"
-                                   FontSize="13"
-                                   HorizontalAlignment="Center"
-                                   TextWrapping="Wrap"
-                                   TextAlignment="Center"
-                                   MaxWidth="420" />
-                        <StackPanel Orientation="Horizontal"
-                                    Spacing="8"
-                                    HorizontalAlignment="Center"
-                                    Margin="0,4,0,0">
-                            <Button Command="{Binding GoToDiscoverCommand}"
-                                    Classes="primary"
-                                    Content="Browse packs" />
-                            <Button Command="{Binding CreateInstanceCommand}"
-                                    Classes="secondary"
-                                    Content="Create Vanilla" />
-                            <Button Command="{Binding ImportCommand}"
-                                    Classes="ghost"
-                                    Content="Import archive" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <ItemsControl ItemsSource="{Binding InstanceTiles}"
-                              IsVisible="{Binding HasInstances}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:PackTileViewModel">
-                            <controls:PackTile />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
+            <ItemsControl ItemsSource="{Binding InstanceTiles}"
+                          IsVisible="{Binding HasInstances}"
+                          Margin="0,4,0,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PackTileViewModel">
+                        <controls:PackTile />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
         </StackPanel>
     </ScrollViewer>
 </views:InitializableUserControl>
