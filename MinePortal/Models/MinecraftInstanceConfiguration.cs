@@ -19,4 +19,8 @@ public sealed class MinecraftInstanceConfiguration
     public int ScreenWidth { get; set; } = 1280;
 
     public int ScreenHeight { get; set; } = 720;
+
+    public InstanceType InstanceType { get; set; } = InstanceType.Vanilla;
+
+    public string? ModLoaderVersion { get; set; }
 }

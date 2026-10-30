@@ -10,7 +10,7 @@
             ClipToBounds="True"
             BorderThickness="1"
             BorderBrush="{Binding IsSelected, Converter={StaticResource NavSelectionBrushConverter}}"
-            PointerPressed="OnTilePointerPressed">
+            ToolTip.Tip="Click for overview · Right-click for more actions">
         <Border.ContextMenu>
             <ContextMenu>
                 <MenuItem Header="Folder"
@@ -38,7 +38,9 @@
         <Grid RowDefinitions="140,*,Auto">
             <Border Background="{DynamicResource CardElevatedBrush}"
                     BorderBrush="{DynamicResource BorderSubtleBrush}"
-                    BorderThickness="0,0,0,1">
+                    BorderThickness="0,0,0,1"
+                    PointerPressed="OnTilePointerPressed"
+                    Cursor="Hand">
                 <Panel>
                     <TextBlock Text="{Binding Initials}"
                                FontSize="36"
@@ -49,7 +51,10 @@
                                Opacity="0.45"
                                IsVisible="{Binding !HasArtwork}" />
                     <Image Source="{Binding Artwork}"
-                           Stretch="UniformToFill"
+                           Stretch="Uniform"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="12"
                            IsVisible="{Binding HasArtwork}" />
                     <Border Classes="badge"
                             Margin="10"
@@ -74,7 +79,11 @@
                 </Panel>
             </Border>
 
-            <StackPanel Grid.Row="1" Spacing="4" Margin="12,10,12,8">
+            <StackPanel Grid.Row="1"
+                        Spacing="4"
+                        Margin="12,10,12,8"
+                        PointerPressed="OnTilePointerPressed"
+                        Cursor="Hand">
                 <TextBlock Text="{Binding Name}"
                            FontWeight="SemiBold"
                            FontSize="14"

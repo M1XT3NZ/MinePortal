@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MinePortal.Helpers;
 using MinePortal.Models;
 using MinePortal.Services;
 
@@ -10,7 +11,9 @@ public sealed partial class SettingsViewModel(
     ISettingsService settingsService,
     IJavaService javaService,
     IJavaRuntimeInstaller javaRuntimeInstaller,
-    IFilePickerService filePickerService) : PageViewModelBase("Settings"), IInitializableViewModel
+    IFilePickerService filePickerService,
+    ILauncherUpdateService launcherUpdateService,
+    IPluginService pluginService) : PageViewModelBase("Settings"), IInitializableViewModel
 {
     private CancellationTokenSource? _runtimeInstallCancellationSource;
 
@@ -29,17 +32,46 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     private bool _isInstallingJavaRuntime;
 
+    [ObservableProperty]
+    private bool _isCheckingUpdates;
+
+    [ObservableProperty]
+    private bool _isDownloadingUpdate;
+
+    [ObservableProperty]
+    private string _updateStatusMessage = $"MinePortal {Constants.ApplicationVersion}";
+
+    [ObservableProperty]
+    private LauncherUpdateCheckResult? _updateCheckResult;
+
+    [ObservableProperty]
+    private string _pluginsStatusMessage = "Plugins have not been scanned yet.";
+
     public ObservableCollection<string> Themes { get; } = ["Dark", "Light", "System"];
 
     public ObservableCollection<string> Languages { get; } = ["English", "Deutsch", "Español", "Français"];
 
     public ObservableCollection<JavaInstallation> JavaInstallations { get; } = [];
 
+    public ObservableCollection<LoadedPluginInfo> Plugins { get; } = [];
+
+    public string CurrentVersionLabel => $"Version {Constants.ApplicationVersion}";
+
+    public string PluginsDirectoryLabel => pluginService.PluginsDirectory;
+
+    public bool CanOpenUpdateDownload => UpdateCheckResult?.UpdateAvailable == true
+                                         && !string.IsNullOrWhiteSpace(UpdateCheckResult.DownloadUrl);
+
     [RelayCommand]
     private async Task InitializeAsync()
     {
         Settings = await settingsService.LoadAsync();
         await RefreshJavaInstallationsAsync();
+        await RefreshPluginsAsync();
+        if (Settings.EnableAutomaticUpdates)
+        {
+            await CheckForUpdatesAsync();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanInstallJavaRuntime))]
@@ -139,6 +171,103 @@ public sealed partial class SettingsViewModel(
         await RefreshJavaInstallationsAsync();
     }
 
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        IsCheckingUpdates = true;
+        try
+        {
+            UpdateCheckResult = await launcherUpdateService.CheckForUpdatesAsync();
+            UpdateStatusMessage = UpdateCheckResult.Message;
+            StatusMessage = UpdateCheckResult.Message;
+        }
+        catch (Exception exception)
+        {
+            UpdateStatusMessage = $"Update check failed: {exception.Message}";
+            ReportError(UpdateStatusMessage);
+        }
+        finally
+        {
+            IsCheckingUpdates = false;
+            OnPropertyChanged(nameof(CanOpenUpdateDownload));
+            OpenUpdateDownloadCommand.NotifyCanExecuteChanged();
+            DownloadUpdateCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpenUpdateDownload))]
+    private async Task OpenUpdateDownloadAsync()
+    {
+        if (UpdateCheckResult is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await launcherUpdateService.OpenDownloadPageAsync(UpdateCheckResult);
+            StatusMessage = "Opened the update download page.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open update download: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpenUpdateDownload))]
+    private async Task DownloadUpdateAsync()
+    {
+        if (UpdateCheckResult is null)
+        {
+            return;
+        }
+
+        IsDownloadingUpdate = true;
+        try
+        {
+            await launcherUpdateService.DownloadUpdateAsync(UpdateCheckResult);
+            StatusMessage = "Update package downloaded. See Downloads and the updates folder.";
+            UpdateStatusMessage = StatusMessage;
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Update download cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Update download failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsDownloadingUpdate = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshPluginsAsync()
+    {
+        try
+        {
+            await pluginService.LoadPluginsAsync();
+            Plugins.Clear();
+            foreach (var plugin in pluginService.LoadedPlugins)
+            {
+                Plugins.Add(plugin);
+            }
+
+            PluginsStatusMessage = Plugins.Count == 0
+                ? $"No plugins loaded. Drop .dll files into {pluginService.PluginsDirectory}."
+                : $"{Plugins.Count} plugin entr{(Plugins.Count == 1 ? "y" : "ies")}.";
+        }
+        catch (Exception exception)
+        {
+            PluginsStatusMessage = $"Could not load plugins: {exception.Message}";
+            ReportError(PluginsStatusMessage);
+        }
+    }
+
     private async Task RefreshJavaInstallationsAsync(CancellationToken cancellationToken = default)
     {
         JavaInstallations.Clear();
@@ -187,5 +316,12 @@ public sealed partial class SettingsViewModel(
     {
         InstallJavaRuntimeCommand.NotifyCanExecuteChanged();
         CancelJavaRuntimeInstallCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnUpdateCheckResultChanged(LauncherUpdateCheckResult? value)
+    {
+        OnPropertyChanged(nameof(CanOpenUpdateDownload));
+        OpenUpdateDownloadCommand.NotifyCanExecuteChanged();
+        DownloadUpdateCommand.NotifyCanExecuteChanged();
     }
 }

@@ -82,3 +82,14 @@ public sealed record InstanceContentSnapshot(
                            && ShaderPacks.Count == 0
                            && Worlds.Count == 0;
 }
+
+public sealed record InstanceContentSummary(
+    int EnabledModCount,
+    int DisabledModCount,
+    int ResourcePackCount,
+    int ShaderPackCount,
+    int WorldCount,
+    long InstanceSizeBytes)
+{
+    public static InstanceContentSummary Empty { get; } = new(0, 0, 0, 0, 0, 0);
+}

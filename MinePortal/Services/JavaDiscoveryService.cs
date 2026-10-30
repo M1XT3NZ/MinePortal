@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -9,25 +10,49 @@ namespace MinePortal.Services;
 public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : IJavaService
 {
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(3);
+    private const int MaxConcurrentProbes = 4;
+    private const int MaxBundledCandidates = 12;
+    private const int MaxPlatformCandidates = 24;
+
+    private readonly object _cacheGate = new();
+    private IReadOnlyList<JavaInstallation>? _cachedInstallations;
 
     public async Task<IReadOnlyList<JavaInstallation>> FindInstallationsAsync(CancellationToken cancellationToken = default)
     {
+        lock (_cacheGate)
+        {
+            if (_cachedInstallations is not null)
+            {
+                return _cachedInstallations;
+            }
+        }
+
         var candidates = DiscoverCandidatePaths(appDataPaths)
             .Where(File.Exists)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var installations = new List<JavaInstallation>();
-        foreach (var candidate in candidates)
+        var installations = new ConcurrentBag<JavaInstallation>();
+        using var gate = new SemaphoreSlim(MaxConcurrentProbes, MaxConcurrentProbes);
+        var probeTasks = candidates.Select(async candidate =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var installation = await ProbeInstallationAsync(candidate, cancellationToken);
-            if (installation is not null)
+            await gate.WaitAsync(cancellationToken);
+            try
             {
-                installations.Add(installation);
+                cancellationToken.ThrowIfCancellationRequested();
+                var installation = await ProbeInstallationAsync(candidate, cancellationToken);
+                if (installation is not null)
+                {
+                    installations.Add(installation);
+                }
             }
-        }
+            finally
+            {
+                gate.Release();
+            }
+        });
+
+        await Task.WhenAll(probeTasks);
 
         var recommendedPath = installations
             .OrderByDescending(java => java.MajorVersion >= 21)
@@ -36,17 +61,32 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
             .FirstOrDefault()
             ?.Path;
 
-        return installations
+        var ranked = installations
             .OrderByDescending(java => java.Path == recommendedPath)
             .ThenByDescending(java => java.MajorVersion)
             .ThenBy(java => java.Path)
             .Select(java => java with { IsRecommended = java.Path == recommendedPath })
             .ToList();
+
+        lock (_cacheGate)
+        {
+            _cachedInstallations = ranked;
+        }
+
+        return ranked;
+    }
+
+    public void InvalidateDiscoveryCache()
+    {
+        lock (_cacheGate)
+        {
+            _cachedInstallations = null;
+        }
     }
 
     private static IEnumerable<string> DiscoverCandidatePaths(IAppDataPaths appDataPaths)
     {
-        foreach (var pathCandidate in DiscoverBundledRuntimeCandidates(appDataPaths))
+        foreach (var pathCandidate in DiscoverBundledRuntimeCandidates(appDataPaths).Take(MaxBundledCandidates))
         {
             yield return pathCandidate;
         }
@@ -61,7 +101,7 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
             yield return pathCandidate;
         }
 
-        foreach (var pathCandidate in DiscoverPlatformCandidates())
+        foreach (var pathCandidate in DiscoverPlatformCandidates().Take(MaxPlatformCandidates))
         {
             yield return pathCandidate;
         }
@@ -69,11 +109,12 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
 
     private static IEnumerable<string> DiscoverBundledRuntimeCandidates(IAppDataPaths appDataPaths)
     {
+        // Only scan known runtime roots — never the whole Minecraft tree (libraries/versions drown discovery).
         foreach (var root in new[]
                  {
-                     appDataPaths.MinecraftDirectory,
                      Path.Combine(appDataPaths.MinecraftDirectory, "runtime"),
-                     Path.Combine(appDataPaths.MinecraftDirectory, "runtimes")
+                     Path.Combine(appDataPaths.MinecraftDirectory, "runtimes"),
+                     Path.Combine(appDataPaths.MinecraftDirectory, "java")
                  })
         {
             if (!Directory.Exists(root))
@@ -81,7 +122,7 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
                 continue;
             }
 
-            foreach (var javaPath in SafeEnumerateFiles(root, GetJavaExecutableName(), 7))
+            foreach (var javaPath in SafeEnumerateFiles(root, GetJavaExecutableName(), maxDepth: 5))
             {
                 yield return javaPath;
             }
@@ -122,7 +163,7 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
                     continue;
                 }
 
-                foreach (var javaPath in SafeEnumerateFiles(root, GetJavaExecutableName(), 5))
+                foreach (var javaPath in SafeEnumerateFiles(root, GetJavaExecutableName(), 4))
                 {
                     yield return javaPath;
                 }
@@ -145,7 +186,7 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
                     continue;
                 }
 
-                foreach (var javaPath in SafeEnumerateFiles(root, GetJavaExecutableName(), 6))
+                foreach (var javaPath in SafeEnumerateFiles(root, GetJavaExecutableName(), 5))
                 {
                     yield return javaPath;
                 }
@@ -160,7 +201,7 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
 
             if (Directory.Exists("/usr/lib/jvm"))
             {
-                foreach (var javaPath in SafeEnumerateFiles("/usr/lib/jvm", GetJavaExecutableName(), 5))
+                foreach (var javaPath in SafeEnumerateFiles("/usr/lib/jvm", GetJavaExecutableName(), 4))
                 {
                     yield return javaPath;
                 }

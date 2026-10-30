@@ -9,7 +9,7 @@ using MinePortal.Services;
 
 namespace MinePortal.ViewModels;
 
-public sealed partial class HomeViewModel : PageViewModelBase, IInitializableViewModel
+public sealed partial class HomeViewModel : PageViewModelBase, IInitializableViewModel, IDisposable
 {
     private readonly IInstanceService _instanceService;
     private readonly ILauncherService _launcherService;
@@ -21,11 +21,15 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private readonly IInstanceImportExportService _importExportService;
     private readonly IFilePickerService _filePickerService;
     private readonly ICurseForgeService _curseForgeService;
+    private readonly IModrinthService _modrinthService;
     private readonly IModLoaderPreparationService _modLoaderPreparationService;
     private readonly IConfirmationDialogService _confirmationDialogService;
     private readonly IRemoteImageService _remoteImageService;
+    private readonly IInstanceIconCacheService _iconCacheService;
     private bool _isSubscribedToAccount;
     private bool _isSubscribedToLaunchEvents;
+    private bool _iconBackfillStarted;
+    private bool _disposed;
     private CancellationTokenSource? _maintenanceCancellationSource;
     private MinecraftInstance? _diagnosticsInstance;
 
@@ -73,9 +77,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         IInstanceImportExportService importExportService,
         IFilePickerService filePickerService,
         ICurseForgeService curseForgeService,
+        IModrinthService modrinthService,
         IModLoaderPreparationService modLoaderPreparationService,
         IConfirmationDialogService confirmationDialogService,
-        IRemoteImageService remoteImageService)
+        IRemoteImageService remoteImageService,
+        IInstanceIconCacheService iconCacheService)
         : base("Home")
     {
         _instanceService = instanceService;
@@ -88,9 +94,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         _importExportService = importExportService;
         _filePickerService = filePickerService;
         _curseForgeService = curseForgeService;
+        _modrinthService = modrinthService;
         _modLoaderPreparationService = modLoaderPreparationService;
         _confirmationDialogService = confirmationDialogService;
         _remoteImageService = remoteImageService;
+        _iconCacheService = iconCacheService;
     }
 
     public string? PendingSelectedInstanceId { get; set; }
@@ -113,6 +121,20 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     public bool CanExportSelected => SelectedTile is not null && !IsBusy;
 
+    public string ExportButtonLabel => SelectedTile is null
+        ? "Export"
+        : $"Export · {TruncateLabel(SelectedTile.Name, 18)}";
+
+    public string ExportButtonTooltip => SelectedTile is null
+        ? "Select an instance tile, then export it"
+        : $"Export {SelectedTile.Name}";
+
+    public bool ShowStatusMessage =>
+        IsBusy
+        || IsLoading
+        || (!string.Equals(StatusMessage, "Ready", StringComparison.Ordinal)
+            && !StatusMessage.StartsWith("Create an instance", StringComparison.OrdinalIgnoreCase));
+
     public bool CanCancelMaintenance => IsBusy
                                         && _maintenanceCancellationSource is { IsCancellationRequested: false };
 
@@ -134,6 +156,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             PendingSelectedInstanceId = null;
             await RefreshInstancesAsync(selectedInstanceId);
             StatusMessage = HasInstances ? "Ready" : "Create an instance to get started.";
+            _ = BackfillMissingIconsAsync();
         }
         finally
         {
@@ -176,6 +199,12 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         _navigationService.NavigateTo<ModpacksViewModel>();
     }
 
+    [RelayCommand]
+    private void OpenDownloads()
+    {
+        _navigationService.NavigateTo<DownloadsViewModel>();
+    }
+
     [RelayCommand(CanExecute = nameof(CanRunManageAction))]
     private async Task ImportAsync()
     {
@@ -189,6 +218,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 return;
             }
 
+            ClearError();
             IsBusy = true;
             StatusMessage = "Importing instance archive...";
             var imported = await _importExportService.ImportAsync(archivePath);
@@ -198,6 +228,35 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         catch (Exception exception)
         {
             StatusMessage = $"Import failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRunManageAction))]
+    private async Task ImportPrismFolderAsync()
+    {
+        try
+        {
+            var folderPath = await _filePickerService.PickFolderAsync("Import Prism/MultiMC instance folder");
+            if (string.IsNullOrWhiteSpace(folderPath))
+            {
+                return;
+            }
+
+            ClearError();
+            IsBusy = true;
+            StatusMessage = "Importing Prism/MultiMC instance...";
+            var imported = await _importExportService.ImportFromPrismFolderAsync(folderPath);
+            StatusMessage = $"Imported {imported.Name}.";
+            await RefreshInstancesAsync(imported.Id);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Prism/MultiMC import failed: {exception.Message}";
             ReportError(StatusMessage);
         }
         finally
@@ -234,6 +293,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 destinationPath += ".mineportal.zip";
             }
 
+            ClearError();
             IsBusy = true;
             StatusMessage = $"Exporting {instance.Name}...";
             await _importExportService.ExportAsync(instance, destinationPath);
@@ -242,6 +302,84 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         catch (Exception exception)
         {
             StatusMessage = $"Export failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExportSelected))]
+    private async Task ExportPlainGameFilesAsync()
+    {
+        if (SelectedTile is null)
+        {
+            return;
+        }
+
+        var instance = SelectedTile.Instance;
+        try
+        {
+            var safeName = string.Concat(instance.Name.Select(ch =>
+                Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
+            var destinationPath = await _filePickerService.PickSaveFileAsync(
+                "Export Minecraft game files",
+                [new FilePickerTypeFilter("Zip archive", ["*.zip"])],
+                $"{safeName}-game.zip");
+            if (string.IsNullOrWhiteSpace(destinationPath))
+            {
+                return;
+            }
+
+            if (!destinationPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                destinationPath += ".zip";
+            }
+
+            ClearError();
+            IsBusy = true;
+            StatusMessage = $"Exporting game files for {instance.Name}...";
+            await _importExportService.ExportPlainGameDirectoryAsync(instance, destinationPath);
+            StatusMessage = $"Exported game files for {instance.Name}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Export failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExportSelected))]
+    private async Task ExportPrismFolderAsync()
+    {
+        if (SelectedTile is null)
+        {
+            return;
+        }
+
+        var instance = SelectedTile.Instance;
+        try
+        {
+            var folderPath = await _filePickerService.PickFolderAsync("Export Prism/MultiMC instance folder");
+            if (string.IsNullOrWhiteSpace(folderPath))
+            {
+                return;
+            }
+
+            ClearError();
+            IsBusy = true;
+            StatusMessage = $"Exporting {instance.Name} to Prism/MultiMC folder...";
+            await _importExportService.ExportToPrismFolderAsync(instance, folderPath);
+            StatusMessage = $"Exported {instance.Name} to Prism/MultiMC folder.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Prism/MultiMC export failed: {exception.Message}";
             ReportError(StatusMessage);
         }
         finally
@@ -358,8 +496,14 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         }
 
         OnPropertyChanged(nameof(CanExportSelected));
+        OnPropertyChanged(nameof(ExportButtonLabel));
+        OnPropertyChanged(nameof(ExportButtonTooltip));
         ExportCommand.NotifyCanExecuteChanged();
+        ExportPlainGameFilesCommand.NotifyCanExecuteChanged();
+        ExportPrismFolderCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnStatusMessageChanged(string value) => OnPropertyChanged(nameof(ShowStatusMessage));
 
     partial void OnCurrentAccountChanged(Account? value)
     {
@@ -371,14 +515,19 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     partial void OnIsLoadingChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowEmptyInstances));
+        OnPropertyChanged(nameof(ShowStatusMessage));
     }
 
     partial void OnIsBusyChanged(bool value)
     {
         OnPropertyChanged(nameof(CanCancelMaintenance));
         OnPropertyChanged(nameof(CanExportSelected));
+        OnPropertyChanged(nameof(ShowStatusMessage));
         ImportCommand.NotifyCanExecuteChanged();
+        ImportPrismFolderCommand.NotifyCanExecuteChanged();
         ExportCommand.NotifyCanExecuteChanged();
+        ExportPlainGameFilesCommand.NotifyCanExecuteChanged();
+        ExportPrismFolderCommand.NotifyCanExecuteChanged();
         CancelMaintenanceCommand.NotifyCanExecuteChanged();
     }
 
@@ -415,6 +564,8 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private void SelectTile(PackTileViewModel tile)
     {
         SelectedTile = tile;
+        _navigationService.NavigateTo<InstanceDetailViewModel>(viewModel =>
+            viewModel.OpenForInstance(tile.Instance.Id));
     }
 
     private async Task LaunchInstanceAsync(PackTileViewModel tile)
@@ -483,14 +634,15 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private async Task CheckUpdatesAsync(PackTileViewModel tile)
     {
         SelectedTile = tile;
+        ClearError();
         var cancellationToken = BeginMaintenanceOperation();
         IsBusy = true;
         try
         {
             StatusMessage = $"Checking updates for {tile.Instance.Name}...";
-            var updated = await _curseForgeService.CheckForUpdatesAsync(tile.Instance, cancellationToken);
+            var updated = await CheckUpdatesForInstanceAsync(tile.Instance, cancellationToken);
             StatusMessage = updated.HasUpdate
-                ? $"{updated.Name} has an available CurseForge update."
+                ? $"{updated.Name} has an available update."
                 : $"{updated.Name} is up to date.";
             await RefreshInstancesAsync(updated.Id);
         }
@@ -513,13 +665,16 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private async Task InstallUpdateAsync(PackTileViewModel tile)
     {
         SelectedTile = tile;
+        ClearError();
         var cancellationToken = BeginMaintenanceOperation();
         IsBusy = true;
         try
         {
             StatusMessage = $"Installing update for {tile.Instance.Name}. Progress is available on Downloads.";
-            var updated = await _curseForgeService.InstallUpdateAsync(tile.Instance, cancellationToken);
-            StatusMessage = $"{updated.Name} updated to CurseForge file {updated.CurseForgeFileId}.";
+            var updated = await InstallUpdateForInstanceAsync(tile.Instance, cancellationToken);
+            StatusMessage = updated.Type == InstanceType.Modrinth
+                ? $"{updated.Name} updated to Modrinth version {updated.ModrinthVersionId}."
+                : $"{updated.Name} updated to CurseForge file {updated.CurseForgeFileId}.";
             await RefreshInstancesAsync(updated.Id);
         }
         catch (OperationCanceledException)
@@ -541,12 +696,13 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private async Task RepairInstanceAsync(PackTileViewModel tile)
     {
         SelectedTile = tile;
+        ClearError();
         var cancellationToken = BeginMaintenanceOperation();
         IsBusy = true;
         try
         {
             StatusMessage = $"Repairing {tile.Instance.Name}. Progress is available on Downloads.";
-            var repaired = await _curseForgeService.RepairInstanceAsync(tile.Instance, cancellationToken);
+            var repaired = await RepairForInstanceAsync(tile.Instance, cancellationToken);
             var settings = await _settingsService.LoadAsync(cancellationToken);
             await _modLoaderPreparationService.PrepareModLoaderAsync(repaired, settings, cancellationToken);
             StatusMessage = $"{repaired.Name} repair completed. Loader artifacts are ready.";
@@ -587,6 +743,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             return;
         }
 
+        ClearError();
         IsBusy = true;
         try
         {
@@ -605,9 +762,30 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         }
     }
 
+    private Task<MinecraftInstance> CheckUpdatesForInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken) =>
+        instance.Type == InstanceType.Modrinth
+            ? _modrinthService.CheckForUpdatesAsync(instance, cancellationToken)
+            : _curseForgeService.CheckForUpdatesAsync(instance, cancellationToken);
+
+    private Task<MinecraftInstance> InstallUpdateForInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken) =>
+        instance.Type == InstanceType.Modrinth
+            ? _modrinthService.InstallUpdateAsync(instance, cancellationToken)
+            : _curseForgeService.InstallUpdateAsync(instance, cancellationToken);
+
+    private Task<MinecraftInstance> RepairForInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken) =>
+        instance.Type == InstanceType.Modrinth
+            ? _modrinthService.RepairInstanceAsync(instance, cancellationToken)
+            : _curseForgeService.RepairInstanceAsync(instance, cancellationToken);
+
     private void SubscribeToLaunchEvents()
     {
-        if (_isSubscribedToLaunchEvents)
+        if (_isSubscribedToLaunchEvents || _disposed)
         {
             return;
         }
@@ -618,9 +796,9 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     private void OnLaunchProcessExited(object? sender, LaunchProcessResult result)
     {
-        Dispatcher.UIThread.Post(() =>
+        Dispatcher.UIThread.Post(async () =>
         {
-            if (_diagnosticsInstance?.Id != result.InstanceId)
+            if (_disposed || _diagnosticsInstance?.Id != result.InstanceId)
             {
                 return;
             }
@@ -635,9 +813,49 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
             CrashTitle = $"{result.InstanceName} crashed.";
             CrashMessage = $"Minecraft exited with code {result.ExitCode}.";
+            try
+            {
+                var likelyError = await _launchLogService.ReadLikelyErrorAsync(_diagnosticsInstance, 80);
+                if (!string.IsNullOrWhiteSpace(likelyError))
+                {
+                    CrashMessage = likelyError.Length > 600
+                        ? likelyError[..600].TrimEnd() + "…"
+                        : likelyError.Trim();
+                }
+            }
+            catch
+            {
+                // Keep the exit-code fallback message.
+            }
+
             HasCrashReport = true;
-            StatusMessage = CrashMessage;
+            StatusMessage = $"{result.InstanceName} crashed.";
         });
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_isSubscribedToLaunchEvents)
+        {
+            _launcherService.LaunchProcessExited -= OnLaunchProcessExited;
+            _isSubscribedToLaunchEvents = false;
+        }
+
+        if (_isSubscribedToAccount)
+        {
+            _authenticationService.CurrentAccountChanged -= OnAccountChanged;
+            _isSubscribedToAccount = false;
+        }
+
+        _maintenanceCancellationSource?.Cancel();
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = null;
     }
 
     private async Task RefreshCrashLogAsync(MinecraftInstance instance)
@@ -674,7 +892,100 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         OnPropertyChanged(nameof(ShowEmptyInstances));
         OnPropertyChanged(nameof(InstanceCountLabel));
         OnPropertyChanged(nameof(CanExportSelected));
+        OnPropertyChanged(nameof(ExportButtonLabel));
+        OnPropertyChanged(nameof(ExportButtonTooltip));
+        OnPropertyChanged(nameof(ShowStatusMessage));
         ExportCommand.NotifyCanExecuteChanged();
+        ExportPlainGameFilesCommand.NotifyCanExecuteChanged();
+        ExportPrismFolderCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task BackfillMissingIconsAsync()
+    {
+        if (_iconBackfillStarted)
+        {
+            return;
+        }
+
+        _iconBackfillStarted = true;
+        var needsBackfill = InstanceTiles
+            .Where(tile =>
+                (string.IsNullOrWhiteSpace(tile.Instance.IconPath)
+                 || string.IsNullOrWhiteSpace(tile.Instance.IconUrl))
+                && (tile.Instance.CurseForgeProjectId > 0
+                    || !string.IsNullOrWhiteSpace(tile.Instance.ModrinthProjectId)))
+            .ToList();
+
+        foreach (var tile in needsBackfill)
+        {
+            try
+            {
+                var iconUrl = tile.Instance.IconUrl;
+                if (string.IsNullOrWhiteSpace(iconUrl))
+                {
+                    if (tile.Instance.CurseForgeProjectId > 0)
+                    {
+                        iconUrl = await _curseForgeService.GetProjectIconUrlAsync(tile.Instance.CurseForgeProjectId);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(tile.Instance.ModrinthProjectId))
+                    {
+                        iconUrl = await _modrinthService.GetProjectIconUrlAsync(tile.Instance.ModrinthProjectId);
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(iconUrl))
+                {
+                    continue;
+                }
+
+                var iconPath = tile.Instance.IconPath;
+                if (string.IsNullOrWhiteSpace(iconPath) || !File.Exists(iconPath))
+                {
+                    iconPath = await _iconCacheService.EnsureCachedAsync(tile.Instance.Id, iconUrl);
+                }
+
+                var updated = await _instanceService.SetInstanceIconAsync(tile.Instance.Id, iconUrl, iconPath);
+                var index = InstanceTiles.IndexOf(tile);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                var wasSelected = ReferenceEquals(SelectedTile, tile);
+                var refreshed = new PackTileViewModel(
+                    updated,
+                    _remoteImageService,
+                    LaunchInstanceAsync,
+                    OpenInstanceFolderAsync,
+                    OpenInstanceSettingsAsync,
+                    CheckUpdatesAsync,
+                    InstallUpdateAsync,
+                    RepairInstanceAsync,
+                    DeleteInstanceAsync,
+                    SelectTile);
+                InstanceTiles[index] = refreshed;
+                if (wasSelected)
+                {
+                    SelectedTile = refreshed;
+                }
+
+                _ = refreshed.LoadArtworkAsync();
+            }
+            catch
+            {
+                // Icon backfill is best-effort and must not disrupt Home.
+            }
+        }
+    }
+
+    private static string TruncateLabel(string value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length <= maxLength)
+        {
+            return value;
+        }
+
+        return value[..(maxLength - 1)] + "…";
     }
 
     private static void OpenPath(string path)

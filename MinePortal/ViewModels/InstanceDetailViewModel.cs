@@ -1,0 +1,1409 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MinePortal.Helpers;
+using MinePortal.Models;
+using MinePortal.Services;
+
+namespace MinePortal.ViewModels;
+
+public enum InstanceDetailTab
+{
+    Overview,
+    Mods,
+    Screenshots,
+    Servers
+}
+
+public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitializableViewModel, IDisposable
+{
+    private static readonly Regex CurseForgeFolderIdRegex = new(
+        @"cf-(?<projectId>\d+)-",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private readonly IInstanceService _instanceService;
+    private readonly ILauncherService _launcherService;
+    private readonly ISettingsService _settingsService;
+    private readonly ILaunchLogService _launchLogService;
+    private readonly IJavaRuntimeInstaller _javaRuntimeInstaller;
+    private readonly ICurseForgeService _curseForgeService;
+    private readonly IModrinthService _modrinthService;
+    private readonly IModLoaderPreparationService _modLoaderPreparationService;
+    private readonly IConfirmationDialogService _confirmationDialogService;
+    private readonly INavigationService _navigationService;
+    private readonly IRemoteImageService _remoteImageService;
+    private readonly IInstanceContentService _instanceContentService;
+    private readonly IInstanceScreenshotService _instanceScreenshotService;
+    private readonly IInstanceServerListService _instanceServerListService;
+    private readonly IAppDataPaths _appDataPaths;
+    private string? _instanceId;
+    private bool _isSubscribedToLaunchEvents;
+    private bool _contentLoaded;
+    private bool _screenshotsLoaded;
+    private bool _serversLoaded;
+    private bool _disposed;
+    private CancellationTokenSource? _maintenanceCancellationSource;
+    private CancellationTokenSource? _detailCancellationSource;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    private string _pageTitle = "Instance";
+
+    [ObservableProperty]
+    private MinecraftInstance? _instance;
+
+    [ObservableProperty]
+    private IImage? _artwork;
+
+    [ObservableProperty]
+    private string _statusMessage = "Loading...";
+
+    [ObservableProperty]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    private bool _isOverviewBusy;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyContent))]
+    [NotifyPropertyChangedFor(nameof(ShowNoFilterMatches))]
+    [NotifyPropertyChangedFor(nameof(ShowContentList))]
+    private bool _isContentBusy;
+
+    [ObservableProperty]
+    private InstanceContentCategory _selectedContentCategory = InstanceContentCategory.Mods;
+
+    [ObservableProperty]
+    private InstanceDetailTab _selectedTab = InstanceDetailTab.Overview;
+
+    [ObservableProperty]
+    private string? _overviewDocumentPath;
+
+    [ObservableProperty]
+    private string? _packWebsiteUrl;
+
+    [ObservableProperty]
+    private string _contentStatusMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _contentFilter = string.Empty;
+
+    [ObservableProperty]
+    private string _screenshotsStatusMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _isScreenshotsBusy;
+
+    [ObservableProperty]
+    private string _serversStatusMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _isServersBusy;
+
+    [ObservableProperty]
+    private string _draftServerName = string.Empty;
+
+    [ObservableProperty]
+    private string _draftServerAddress = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasCrashReport;
+
+    [ObservableProperty]
+    private string _crashTitle = "Minecraft closed unexpectedly.";
+
+    [ObservableProperty]
+    private string _crashMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _crashLogPath = "No launch log yet.";
+
+    [ObservableProperty]
+    private bool _canInstallCompatibleJava;
+
+    [ObservableProperty]
+    private string? _compatibleJavaVersionId;
+
+    public InstanceDetailViewModel(
+        IInstanceService instanceService,
+        ILauncherService launcherService,
+        ISettingsService settingsService,
+        ILaunchLogService launchLogService,
+        IJavaRuntimeInstaller javaRuntimeInstaller,
+        ICurseForgeService curseForgeService,
+        IModrinthService modrinthService,
+        IModLoaderPreparationService modLoaderPreparationService,
+        IConfirmationDialogService confirmationDialogService,
+        INavigationService navigationService,
+        IRemoteImageService remoteImageService,
+        IInstanceContentService instanceContentService,
+        IInstanceScreenshotService instanceScreenshotService,
+        IInstanceServerListService instanceServerListService,
+        IAppDataPaths appDataPaths)
+        : base("Instance")
+    {
+        PageTitle = "Instance";
+        _instanceService = instanceService;
+        _launcherService = launcherService;
+        _settingsService = settingsService;
+        _launchLogService = launchLogService;
+        _javaRuntimeInstaller = javaRuntimeInstaller;
+        _curseForgeService = curseForgeService;
+        _modrinthService = modrinthService;
+        _modLoaderPreparationService = modLoaderPreparationService;
+        _confirmationDialogService = confirmationDialogService;
+        _navigationService = navigationService;
+        _remoteImageService = remoteImageService;
+        _instanceContentService = instanceContentService;
+        _instanceScreenshotService = instanceScreenshotService;
+        _instanceServerListService = instanceServerListService;
+        _appDataPaths = appDataPaths;
+    }
+
+    public void OpenForInstance(string instanceId)
+    {
+        _instanceId = instanceId;
+    }
+
+    public override string Title => PageTitle;
+
+    public ObservableCollection<InstanceContentItem> Mods { get; } = [];
+
+    public ObservableCollection<InstanceContentItem> ResourcePacks { get; } = [];
+
+    public ObservableCollection<InstanceContentItem> ShaderPacks { get; } = [];
+
+    public ObservableCollection<InstanceContentItem> Worlds { get; } = [];
+
+    public ObservableCollection<InstanceContentItem> FilteredContentItems { get; } = [];
+
+    public ObservableCollection<InstanceScreenshot> Screenshots { get; } = [];
+
+    public ObservableCollection<InstanceServerEntry> Servers { get; } = [];
+
+    public bool HasArtwork => Artwork is not null;
+
+    public bool HasUpdate => Instance?.HasUpdate == true;
+
+    public bool IsCurseForge => Instance?.Type == InstanceType.CurseForge;
+
+    public bool IsModrinth => Instance?.Type == InstanceType.Modrinth;
+
+    public bool IsManagedModpack =>
+        Instance?.Type is InstanceType.CurseForge or InstanceType.Modrinth;
+
+    public bool CanCheckUpdates => IsManagedModpack && !IsBusy;
+
+    public bool CanInstallUpdate => IsManagedModpack && HasUpdate && !IsBusy;
+
+    public bool CanRepair => IsManagedModpack && !IsBusy;
+
+    public bool CanPlay => Instance is not null && !IsBusy;
+
+    public bool CanOpenPackWebsite => !string.IsNullOrWhiteSpace(PackWebsiteUrl);
+
+    public bool CanShowDiagnosticsActions => Instance is not null && HasCrashReport;
+
+    public bool IsModsCategory => SelectedContentCategory == InstanceContentCategory.Mods;
+
+    public bool IsResourcePacksCategory => SelectedContentCategory == InstanceContentCategory.ResourcePacks;
+
+    public bool IsShaderPacksCategory => SelectedContentCategory == InstanceContentCategory.ShaderPacks;
+
+    public bool IsWorldsCategory => SelectedContentCategory == InstanceContentCategory.Worlds;
+
+    public string ContentCategoryTitle => SelectedContentCategory switch
+    {
+        InstanceContentCategory.Mods => "Mods",
+        InstanceContentCategory.ResourcePacks => "Resource packs",
+        InstanceContentCategory.ShaderPacks => "Shader packs",
+        InstanceContentCategory.Worlds => "Worlds",
+        _ => "Content"
+    };
+
+    public string ContentEmptyMessage => SelectedContentCategory switch
+    {
+        InstanceContentCategory.Mods => "No mods found in this instance.",
+        InstanceContentCategory.ResourcePacks => "No resource packs found in this instance.",
+        InstanceContentCategory.ShaderPacks => "No shader packs found in this instance.",
+        InstanceContentCategory.Worlds => "No worlds found in this instance.",
+        _ => "No items found."
+    };
+
+    public int CurrentCategoryItemCount => SelectedContentCategory switch
+    {
+        InstanceContentCategory.Mods => Mods.Count,
+        InstanceContentCategory.ResourcePacks => ResourcePacks.Count,
+        InstanceContentCategory.ShaderPacks => ShaderPacks.Count,
+        InstanceContentCategory.Worlds => Worlds.Count,
+        _ => 0
+    };
+
+    public bool ShowEmptyContent => !IsContentBusy && CurrentCategoryItemCount == 0;
+
+    public bool ShowNoFilterMatches => !IsContentBusy && CurrentCategoryItemCount > 0 && FilteredContentItems.Count == 0;
+
+    public bool ShowContentList => !IsContentBusy && FilteredContentItems.Count > 0;
+
+    public string VersionBadge => Instance is null
+        ? string.Empty
+        : $"Minecraft {Instance.MinecraftVersion}";
+
+    public string LoaderBadge => Instance is null
+        ? string.Empty
+        : string.IsNullOrWhiteSpace(Instance.ModLoaderVersion)
+            ? Instance.Type.ToString()
+            : $"{Instance.Type} {Instance.ModLoaderVersion}";
+
+    public string LastPlayedLabel => Instance?.LastPlayed is { } lastPlayed
+        ? $"Last played {lastPlayed.LocalDateTime:g}"
+        : "Not played yet";
+
+    public bool IsOverviewTab => SelectedTab == InstanceDetailTab.Overview;
+
+    public bool IsModsTab => SelectedTab == InstanceDetailTab.Mods;
+
+    public bool IsScreenshotsTab => SelectedTab == InstanceDetailTab.Screenshots;
+
+    public bool IsServersTab => SelectedTab == InstanceDetailTab.Servers;
+
+    public bool ShowEmptyScreenshots => !IsScreenshotsBusy && Screenshots.Count == 0;
+
+    public bool ShowEmptyServers => !IsServersBusy && Servers.Count == 0;
+
+    public bool CanCancelMaintenance => IsBusy
+                                        && _maintenanceCancellationSource is { IsCancellationRequested: false };
+
+    [RelayCommand]
+    private async Task InitializeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_instanceId))
+        {
+            StatusMessage = "No instance selected.";
+            return;
+        }
+
+        SubscribeToLaunchEvents();
+        ResetDetailCancellation();
+        IsBusy = true;
+        _contentLoaded = false;
+        _screenshotsLoaded = false;
+        _serversLoaded = false;
+        Mods.Clear();
+        ResourcePacks.Clear();
+        ShaderPacks.Clear();
+        Worlds.Clear();
+        FilteredContentItems.Clear();
+        Screenshots.Clear();
+        Servers.Clear();
+        ContentFilter = string.Empty;
+        SelectedContentCategory = InstanceContentCategory.Mods;
+        try
+        {
+            await ReloadInstanceAsync();
+            if (Instance is null)
+            {
+                StatusMessage = "The selected instance no longer exists.";
+                return;
+            }
+
+            PageTitle = Instance.Name;
+            StatusMessage = "Ready.";
+            SelectedTab = InstanceDetailTab.Overview;
+            _ = LoadArtworkAsync();
+            await LoadOverviewAsync();
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open instance: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void Back()
+    {
+        _navigationService.NavigateTo<HomeViewModel>(viewModel =>
+        {
+            viewModel.PendingSelectedInstanceId = _instanceId;
+        });
+    }
+
+    [RelayCommand]
+    private void SelectOverviewTab() => SelectedTab = InstanceDetailTab.Overview;
+
+    [RelayCommand]
+    private async Task SelectModsTabAsync()
+    {
+        SelectedTab = InstanceDetailTab.Mods;
+        if (!_contentLoaded)
+        {
+            await LoadContentAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void ShowContentCategory(string? categoryName)
+    {
+        if (!Enum.TryParse<InstanceContentCategory>(categoryName, ignoreCase: true, out var category))
+        {
+            return;
+        }
+
+        SelectedContentCategory = category;
+    }
+
+    [RelayCommand]
+    private async Task SelectScreenshotsTabAsync()
+    {
+        SelectedTab = InstanceDetailTab.Screenshots;
+        if (!_screenshotsLoaded)
+        {
+            await LoadScreenshotsAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task SelectServersTabAsync()
+    {
+        SelectedTab = InstanceDetailTab.Servers;
+        if (!_serversLoaded)
+        {
+            await LoadServersAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSettings()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        _navigationService.NavigateTo<InstanceEditorViewModel>(viewModel =>
+            viewModel.OpenForEdit(Instance.Id, returnToDetailInstanceId: Instance.Id));
+    }
+
+    [RelayCommand]
+    private void ManageContent()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        _navigationService.NavigateTo<InstanceEditorViewModel>(viewModel =>
+            viewModel.OpenForEdit(
+                Instance.Id,
+                returnToDetailInstanceId: Instance.Id,
+                initialSection: InstanceEditorSection.Content));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpenPackWebsite))]
+    private void OpenPackWebsite()
+    {
+        if (string.IsNullOrWhiteSpace(PackWebsiteUrl))
+        {
+            return;
+        }
+
+        OpenPath(PackWebsiteUrl);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanPlay))]
+    private async Task PlayAsync()
+    {
+        if (Instance is null || IsBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            HasCrashReport = false;
+            CanInstallCompatibleJava = false;
+            CompatibleJavaVersionId = null;
+            StatusMessage = $"Launching {Instance.Name}...";
+            await _launcherService.LaunchAsync(Instance, await _settingsService.LoadAsync());
+            StatusMessage = $"{Instance.Name} process started.";
+        }
+        catch (JavaCompatibilityException exception)
+        {
+            StatusMessage = exception.Message;
+            ReportError(exception.Message);
+            CrashTitle = "Java compatibility";
+            CrashMessage = exception.Message;
+            HasCrashReport = true;
+            CanInstallCompatibleJava = !string.IsNullOrWhiteSpace(exception.MinecraftVersionId);
+            CompatibleJavaVersionId = exception.MinecraftVersionId;
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Launch failed: {exception.Message}";
+            ReportError(StatusMessage);
+            CrashTitle = "Launch failed.";
+            CrashMessage = exception.Message;
+            var log = await _launchLogService.GetLatestLogAsync(Instance);
+            CrashLogPath = log?.Path ?? "No launch log yet.";
+            HasCrashReport = true;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShowDiagnosticsActions))]
+    private async Task OpenLatestLogAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _launchLogService.OpenLatestLogAsync(Instance);
+            StatusMessage = $"Opened latest launch log for {Instance.Name}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open launch log: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShowDiagnosticsActions))]
+    private async Task CopyLikelyErrorAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await _launchLogService.ReadLikelyErrorAsync(Instance, 80);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                StatusMessage = $"No launch log exists for {Instance.Name}.";
+                return;
+            }
+
+            await _launchLogService.CopyTextAsync(text);
+            StatusMessage = "Copied likely launch error.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not copy launch error: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenFolderAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        var settings = await _settingsService.LoadAsync();
+        var path = string.IsNullOrWhiteSpace(Instance.GameDirectory)
+            ? settings.MinecraftDirectory
+            : Instance.GameDirectory;
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+        {
+            StatusMessage = "Instance folder is not available yet.";
+            return;
+        }
+
+        OpenPath(path);
+        StatusMessage = $"Opened folder for {Instance.Name}.";
+    }
+
+    [RelayCommand]
+    private async Task RefreshContentAsync() => await LoadContentAsync();
+
+    [RelayCommand]
+    private async Task ToggleContentItemAsync(InstanceContentItem? item)
+    {
+        if (Instance is null || item is null || !item.CanToggle)
+        {
+            return;
+        }
+
+        try
+        {
+            await _instanceContentService.SetEnabledAsync(Instance, item, !item.IsEnabled);
+            await LoadContentAsync();
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not toggle {ContentCategoryTitle.ToLowerInvariant()}: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RevealContentItemAsync(InstanceContentItem? item)
+    {
+        if (Instance is null || item is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _instanceContentService.RevealAsync(Instance, item);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not show item: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCheckUpdates))]
+    private async Task CheckUpdatesAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        var cancellationToken = BeginMaintenance();
+        ClearError();
+        IsBusy = true;
+        try
+        {
+            StatusMessage = $"Checking updates for {Instance.Name}...";
+            Instance = await CheckUpdatesForInstanceAsync(Instance, cancellationToken);
+            NotifyInstanceDerived();
+            StatusMessage = Instance.HasUpdate
+                ? $"{Instance.Name} has an available update."
+                : $"{Instance.Name} is up to date.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Update check cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Update check failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+            EndMaintenance();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
+    private async Task InstallUpdateAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        var cancellationToken = BeginMaintenance();
+        ClearError();
+        IsBusy = true;
+        try
+        {
+            StatusMessage = $"Installing update for {Instance.Name}...";
+            Instance = await InstallUpdateForInstanceAsync(Instance, cancellationToken);
+            NotifyInstanceDerived();
+            await RefreshAfterMaintenanceAsync();
+            StatusMessage = $"{Instance.Name} updated.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Update installation cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Update install failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+            EndMaintenance();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRepair))]
+    private async Task RepairAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        var cancellationToken = BeginMaintenance();
+        ClearError();
+        IsBusy = true;
+        try
+        {
+            StatusMessage = $"Repairing {Instance.Name}...";
+            Instance = await RepairForInstanceAsync(Instance, cancellationToken);
+            var settings = await _settingsService.LoadAsync(cancellationToken);
+            await _modLoaderPreparationService.PrepareModLoaderAsync(Instance, settings, cancellationToken);
+            NotifyInstanceDerived();
+            await RefreshAfterMaintenanceAsync();
+            StatusMessage = $"{Instance.Name} repair completed.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Repair cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Repair failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+            EndMaintenance();
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        var name = Instance.Name;
+        if (!await _confirmationDialogService.ConfirmInstanceDeletionAsync(name))
+        {
+            return;
+        }
+
+        ClearError();
+        IsBusy = true;
+        try
+        {
+            await _instanceService.DeleteInstanceAsync(Instance.Id);
+            StatusMessage = $"Deleted {name}.";
+            _navigationService.NavigateTo<HomeViewModel>();
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Delete failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallCompatibleJavaRuntime))]
+    private async Task InstallCompatibleJavaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(CompatibleJavaVersionId))
+        {
+            return;
+        }
+
+        try
+        {
+            StatusMessage = $"Installing Java runtime for Minecraft {CompatibleJavaVersionId}...";
+            await _javaRuntimeInstaller.InstallRuntimeForVersionAsync(CompatibleJavaVersionId);
+            CanInstallCompatibleJava = false;
+            StatusMessage = $"Java runtime for Minecraft {CompatibleJavaVersionId} installed. Try launching again.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Java install failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    private void DismissCrashReport()
+    {
+        HasCrashReport = false;
+        CanInstallCompatibleJava = false;
+        CompatibleJavaVersionId = null;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCancelMaintenance))]
+    private void CancelMaintenance()
+    {
+        _maintenanceCancellationSource?.Cancel();
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        UnsubscribeFromLaunchEvents();
+        _maintenanceCancellationSource?.Cancel();
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = null;
+        _detailCancellationSource?.Cancel();
+        _detailCancellationSource?.Dispose();
+        _detailCancellationSource = null;
+    }
+
+    private bool CanInstallCompatibleJavaRuntime() => CanInstallCompatibleJava;
+
+    partial void OnCanInstallCompatibleJavaChanged(bool value) =>
+        InstallCompatibleJavaCommand.NotifyCanExecuteChanged();
+
+    partial void OnPackWebsiteUrlChanged(string? value)
+    {
+        OnPropertyChanged(nameof(CanOpenPackWebsite));
+        OpenPackWebsiteCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnSelectedTabChanged(InstanceDetailTab value)
+    {
+        OnPropertyChanged(nameof(IsOverviewTab));
+        OnPropertyChanged(nameof(IsModsTab));
+        OnPropertyChanged(nameof(IsScreenshotsTab));
+        OnPropertyChanged(nameof(IsServersTab));
+    }
+
+    partial void OnArtworkChanged(IImage? value) => OnPropertyChanged(nameof(HasArtwork));
+
+    partial void OnInstanceChanged(MinecraftInstance? value)
+    {
+        NotifyInstanceDerived();
+        OnPropertyChanged(nameof(CanPlay));
+        OnPropertyChanged(nameof(CanShowDiagnosticsActions));
+        PlayCommand.NotifyCanExecuteChanged();
+        OpenLatestLogCommand.NotifyCanExecuteChanged();
+        CopyLikelyErrorCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsContentBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowEmptyContent));
+        OnPropertyChanged(nameof(ShowNoFilterMatches));
+        OnPropertyChanged(nameof(ShowContentList));
+    }
+
+    partial void OnContentFilterChanged(string value) => ApplyContentFilter();
+
+    partial void OnSelectedContentCategoryChanged(InstanceContentCategory value)
+    {
+        OnPropertyChanged(nameof(IsModsCategory));
+        OnPropertyChanged(nameof(IsResourcePacksCategory));
+        OnPropertyChanged(nameof(IsShaderPacksCategory));
+        OnPropertyChanged(nameof(IsWorldsCategory));
+        OnPropertyChanged(nameof(ContentCategoryTitle));
+        OnPropertyChanged(nameof(ContentEmptyMessage));
+        OnPropertyChanged(nameof(CurrentCategoryItemCount));
+        OnPropertyChanged(nameof(ShowEmptyContent));
+        ApplyContentFilter();
+    }
+
+    partial void OnHasCrashReportChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanShowDiagnosticsActions));
+        OpenLatestLogCommand.NotifyCanExecuteChanged();
+        CopyLikelyErrorCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        OnPropertyChanged(nameof(CanPlay));
+        OnPropertyChanged(nameof(CanCheckUpdates));
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(CanRepair));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+        PlayCommand.NotifyCanExecuteChanged();
+        CheckUpdatesCommand.NotifyCanExecuteChanged();
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+        RepairCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task ReloadInstanceAsync()
+    {
+        var instances = await _instanceService.GetInstancesAsync();
+        Instance = instances.FirstOrDefault(candidate => candidate.Id == _instanceId);
+    }
+
+    private async Task LoadArtworkAsync()
+    {
+        try
+        {
+            Artwork = await _remoteImageService.LoadAsync(Instance?.IconUrl, Instance?.IconPath);
+        }
+        catch
+        {
+            Artwork = null;
+        }
+    }
+
+    private async Task LoadOverviewAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        IsOverviewBusy = true;
+        PackWebsiteUrl = null;
+        var cancellationToken = DetailCancellationToken;
+        try
+        {
+            var projectId = ResolveCurseForgeProjectId(Instance);
+            string? html = null;
+            string? websiteUrl = null;
+
+            if (projectId > 0)
+            {
+                html = await _curseForgeService.GetProjectDescriptionHtmlAsync(projectId, cancellationToken);
+                websiteUrl = await _curseForgeService.GetProjectWebsiteUrlAsync(projectId, cancellationToken);
+            }
+            else if (!string.IsNullOrWhiteSpace(Instance.ModrinthProjectId))
+            {
+                html = await _modrinthService.GetProjectDescriptionHtmlAsync(Instance.ModrinthProjectId, cancellationToken);
+                websiteUrl = await _modrinthService.GetProjectWebsiteUrlAsync(Instance.ModrinthProjectId, cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            PackWebsiteUrl = websiteUrl;
+
+            if (!string.IsNullOrWhiteSpace(html))
+            {
+                OverviewDocumentPath = await WriteOverviewDocumentAsync(html, Instance.Name);
+                return;
+            }
+
+            var emptyBody = projectId > 0 || !string.IsNullOrWhiteSpace(Instance.ModrinthProjectId)
+                ? "<p>Couldn't load this pack's overview from CurseForge/Modrinth right now.</p>"
+                : "<p>No pack description is available for this instance.</p>";
+            if (!string.IsNullOrWhiteSpace(websiteUrl))
+            {
+                emptyBody += $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(websiteUrl)}\">Open on the provider website</a></p>";
+            }
+
+            OverviewDocumentPath = await WriteOverviewDocumentAsync(emptyBody, Instance.Name);
+        }
+        catch (OperationCanceledException)
+        {
+            // Left the detail page while overview was loading.
+        }
+        catch (Exception exception)
+        {
+            OverviewDocumentPath = await WriteOverviewDocumentAsync(
+                $"<p>Couldn't load pack overview: {System.Net.WebUtility.HtmlEncode(exception.Message)}</p>",
+                Instance.Name);
+        }
+        finally
+        {
+            IsOverviewBusy = false;
+        }
+    }
+
+    private async Task RefreshAfterMaintenanceAsync()
+    {
+        _contentLoaded = false;
+        Mods.Clear();
+        ResourcePacks.Clear();
+        ShaderPacks.Clear();
+        Worlds.Clear();
+        FilteredContentItems.Clear();
+        OnPropertyChanged(nameof(ShowEmptyContent));
+        OnPropertyChanged(nameof(ShowNoFilterMatches));
+        await LoadOverviewAsync();
+        if (SelectedTab == InstanceDetailTab.Mods)
+        {
+            await LoadContentAsync();
+        }
+    }
+
+    private async Task LoadContentAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        IsContentBusy = true;
+        ContentStatusMessage = $"Listing {ContentCategoryTitle.ToLowerInvariant()}...";
+        var cancellationToken = DetailCancellationToken;
+        try
+        {
+            var snapshot = await _instanceContentService.GetSnapshotAsync(Instance, includeSizes: false, cancellationToken);
+            Mods.Clear();
+            foreach (var mod in snapshot.Mods)
+            {
+                Mods.Add(mod);
+            }
+
+            ResourcePacks.Clear();
+            foreach (var pack in snapshot.ResourcePacks)
+            {
+                ResourcePacks.Add(pack);
+            }
+
+            ShaderPacks.Clear();
+            foreach (var pack in snapshot.ShaderPacks)
+            {
+                ShaderPacks.Add(pack);
+            }
+
+            Worlds.Clear();
+            foreach (var world in snapshot.Worlds)
+            {
+                Worlds.Add(world);
+            }
+
+            _contentLoaded = true;
+            ApplyContentFilter();
+            OnPropertyChanged(nameof(CurrentCategoryItemCount));
+            OnPropertyChanged(nameof(ShowEmptyContent));
+        }
+        catch (OperationCanceledException)
+        {
+            // Detail page closed or tab switched away.
+        }
+        catch (Exception exception)
+        {
+            ContentStatusMessage = $"Could not list content: {exception.Message}";
+            ReportError(ContentStatusMessage);
+        }
+        finally
+        {
+            IsContentBusy = false;
+            OnPropertyChanged(nameof(ShowEmptyContent));
+            OnPropertyChanged(nameof(ShowNoFilterMatches));
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshScreenshotsAsync() => await LoadScreenshotsAsync();
+
+    [RelayCommand]
+    private async Task OpenScreenshotsFolderAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _instanceScreenshotService.OpenScreenshotsFolderAsync(Instance);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open screenshots folder: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RevealScreenshotAsync(InstanceScreenshot? screenshot)
+    {
+        if (screenshot is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _instanceScreenshotService.RevealAsync(screenshot);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open screenshot: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshServersAsync() => await LoadServersAsync();
+
+    [RelayCommand]
+    private void AddServer()
+    {
+        if (string.IsNullOrWhiteSpace(DraftServerAddress))
+        {
+            ServersStatusMessage = "Enter a server address.";
+            return;
+        }
+
+        Servers.Add(new InstanceServerEntry(
+            string.IsNullOrWhiteSpace(DraftServerName) ? DraftServerAddress.Trim() : DraftServerName.Trim(),
+            DraftServerAddress.Trim()));
+        DraftServerName = string.Empty;
+        DraftServerAddress = string.Empty;
+        OnPropertyChanged(nameof(ShowEmptyServers));
+        ServersStatusMessage = $"{Servers.Count} servers (unsaved).";
+    }
+
+    [RelayCommand]
+    private void RemoveServer(InstanceServerEntry? server)
+    {
+        if (server is null)
+        {
+            return;
+        }
+
+        Servers.Remove(server);
+        OnPropertyChanged(nameof(ShowEmptyServers));
+        ServersStatusMessage = $"{Servers.Count} servers (unsaved).";
+    }
+
+    [RelayCommand]
+    private async Task SaveServersAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        IsServersBusy = true;
+        try
+        {
+            await _instanceServerListService.SaveServersAsync(Instance, Servers.ToList());
+            _serversLoaded = true;
+            ServersStatusMessage = $"Saved {Servers.Count} servers.";
+        }
+        catch (Exception exception)
+        {
+            ServersStatusMessage = $"Could not save servers: {exception.Message}";
+            ReportError(ServersStatusMessage);
+        }
+        finally
+        {
+            IsServersBusy = false;
+        }
+    }
+
+    private async Task LoadScreenshotsAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        IsScreenshotsBusy = true;
+        ScreenshotsStatusMessage = "Listing screenshots...";
+        var cancellationToken = DetailCancellationToken;
+        try
+        {
+            var items = await _instanceScreenshotService.GetScreenshotsAsync(Instance, cancellationToken);
+            Screenshots.Clear();
+            foreach (var item in items)
+            {
+                Screenshots.Add(item);
+            }
+
+            _screenshotsLoaded = true;
+            ScreenshotsStatusMessage = Screenshots.Count == 0
+                ? "No screenshots yet. Press F2 in-game to capture."
+                : $"{Screenshots.Count} screenshots";
+            OnPropertyChanged(nameof(ShowEmptyScreenshots));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            ScreenshotsStatusMessage = $"Could not list screenshots: {exception.Message}";
+            ReportError(ScreenshotsStatusMessage);
+        }
+        finally
+        {
+            IsScreenshotsBusy = false;
+            OnPropertyChanged(nameof(ShowEmptyScreenshots));
+        }
+    }
+
+    private async Task LoadServersAsync()
+    {
+        if (Instance is null)
+        {
+            return;
+        }
+
+        IsServersBusy = true;
+        ServersStatusMessage = "Loading servers...";
+        var cancellationToken = DetailCancellationToken;
+        try
+        {
+            var items = await _instanceServerListService.GetServersAsync(Instance, cancellationToken);
+            Servers.Clear();
+            foreach (var item in items)
+            {
+                Servers.Add(item);
+            }
+
+            _serversLoaded = true;
+            ServersStatusMessage = Servers.Count == 0
+                ? "No servers saved for this instance yet."
+                : $"{Servers.Count} servers";
+            OnPropertyChanged(nameof(ShowEmptyServers));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            ServersStatusMessage = $"Could not load servers: {exception.Message}";
+            ReportError(ServersStatusMessage);
+        }
+        finally
+        {
+            IsServersBusy = false;
+            OnPropertyChanged(nameof(ShowEmptyServers));
+        }
+    }
+
+    private void ApplyContentFilter()
+    {
+        FilteredContentItems.Clear();
+        var filter = ContentFilter.Trim();
+        var items = SelectedContentCategory switch
+        {
+            InstanceContentCategory.Mods => Mods,
+            InstanceContentCategory.ResourcePacks => ResourcePacks,
+            InstanceContentCategory.ShaderPacks => ShaderPacks,
+            InstanceContentCategory.Worlds => Worlds,
+            _ => Mods
+        };
+
+        foreach (var item in items)
+        {
+            if (string.IsNullOrWhiteSpace(filter)
+                || item.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || item.FileName.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredContentItems.Add(item);
+            }
+        }
+
+        OnPropertyChanged(nameof(ShowNoFilterMatches));
+        OnPropertyChanged(nameof(ShowContentList));
+        if (!_contentLoaded)
+        {
+            return;
+        }
+
+        var total = CurrentCategoryItemCount;
+        var categoryLabel = ContentCategoryTitle.ToLowerInvariant();
+        if (total == 0)
+        {
+            ContentStatusMessage = ContentEmptyMessage;
+        }
+        else if (!string.IsNullOrWhiteSpace(filter))
+        {
+            ContentStatusMessage = FilteredContentItems.Count == 0
+                ? $"No {categoryLabel} match \"{filter}\"."
+                : $"{FilteredContentItems.Count} of {total} {categoryLabel}";
+        }
+        else
+        {
+            ContentStatusMessage = $"{total} {categoryLabel}";
+        }
+    }
+
+    private async Task<string> WriteOverviewDocumentAsync(string bodyHtml, string title)
+    {
+        var directory = Path.Combine(_appDataPaths.RootDirectory, "cache", "overview");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"{_instanceId ?? "instance"}.html");
+        var document = OverviewHtmlDocument.Wrap(bodyHtml, title);
+        await File.WriteAllTextAsync(path, document);
+        return path;
+    }
+
+    private static int ResolveCurseForgeProjectId(MinecraftInstance instance)
+    {
+        if (instance.CurseForgeProjectId > 0)
+        {
+            return instance.CurseForgeProjectId;
+        }
+
+        var folderName = Path.GetFileName(
+            instance.GameDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        var match = CurseForgeFolderIdRegex.Match(folderName);
+        if (match.Success && int.TryParse(match.Groups["projectId"].Value, out var parsed) && parsed > 0)
+        {
+            return parsed;
+        }
+
+        return 0;
+    }
+
+    private Task<MinecraftInstance> CheckUpdatesForInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken) =>
+        instance.Type == InstanceType.Modrinth
+            ? _modrinthService.CheckForUpdatesAsync(instance, cancellationToken)
+            : _curseForgeService.CheckForUpdatesAsync(instance, cancellationToken);
+
+    private Task<MinecraftInstance> InstallUpdateForInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken) =>
+        instance.Type == InstanceType.Modrinth
+            ? _modrinthService.InstallUpdateAsync(instance, cancellationToken)
+            : _curseForgeService.InstallUpdateAsync(instance, cancellationToken);
+
+    private Task<MinecraftInstance> RepairForInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken) =>
+        instance.Type == InstanceType.Modrinth
+            ? _modrinthService.RepairInstanceAsync(instance, cancellationToken)
+            : _curseForgeService.RepairInstanceAsync(instance, cancellationToken);
+
+    private void NotifyInstanceDerived()
+    {
+        OnPropertyChanged(nameof(HasUpdate));
+        OnPropertyChanged(nameof(IsCurseForge));
+        OnPropertyChanged(nameof(IsModrinth));
+        OnPropertyChanged(nameof(IsManagedModpack));
+        OnPropertyChanged(nameof(CanCheckUpdates));
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(CanRepair));
+        OnPropertyChanged(nameof(VersionBadge));
+        OnPropertyChanged(nameof(LoaderBadge));
+        OnPropertyChanged(nameof(LastPlayedLabel));
+        CheckUpdatesCommand.NotifyCanExecuteChanged();
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+        RepairCommand.NotifyCanExecuteChanged();
+        if (Instance is not null)
+        {
+            PageTitle = Instance.Name;
+        }
+    }
+
+    private void SubscribeToLaunchEvents()
+    {
+        if (_isSubscribedToLaunchEvents || _disposed)
+        {
+            return;
+        }
+
+        _launcherService.LaunchProcessExited += OnLaunchProcessExited;
+        _isSubscribedToLaunchEvents = true;
+    }
+
+    private void UnsubscribeFromLaunchEvents()
+    {
+        if (!_isSubscribedToLaunchEvents)
+        {
+            return;
+        }
+
+        _launcherService.LaunchProcessExited -= OnLaunchProcessExited;
+        _isSubscribedToLaunchEvents = false;
+    }
+
+    private void OnLaunchProcessExited(object? sender, LaunchProcessResult result)
+    {
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (_disposed || Instance?.Id != result.InstanceId)
+            {
+                return;
+            }
+
+            CrashLogPath = result.LogPath;
+            if (result.ExitCode == 0)
+            {
+                HasCrashReport = false;
+                StatusMessage = $"{result.InstanceName} closed.";
+                return;
+            }
+
+            CrashTitle = $"{result.InstanceName} crashed.";
+            CrashMessage = $"Minecraft exited with code {result.ExitCode}.";
+            try
+            {
+                var likelyError = await _launchLogService.ReadLikelyErrorAsync(Instance, 80);
+                if (!string.IsNullOrWhiteSpace(likelyError))
+                {
+                    CrashMessage = likelyError.Length > 600
+                        ? likelyError[..600].TrimEnd() + "…"
+                        : likelyError.Trim();
+                }
+            }
+            catch
+            {
+                // Keep the exit-code fallback message.
+            }
+
+            HasCrashReport = true;
+            StatusMessage = $"{result.InstanceName} crashed.";
+        });
+    }
+
+    private CancellationToken DetailCancellationToken =>
+        _detailCancellationSource?.Token ?? CancellationToken.None;
+
+    private void ResetDetailCancellation()
+    {
+        _detailCancellationSource?.Cancel();
+        _detailCancellationSource?.Dispose();
+        _detailCancellationSource = new CancellationTokenSource();
+    }
+
+    private CancellationToken BeginMaintenance()
+    {
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = new CancellationTokenSource();
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+        return _maintenanceCancellationSource.Token;
+    }
+
+    private void EndMaintenance()
+    {
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = null;
+        OnPropertyChanged(nameof(CanCancelMaintenance));
+        CancelMaintenanceCommand.NotifyCanExecuteChanged();
+    }
+
+    private static void OpenPath(string path)
+    {
+        if (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            return;
+        }
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            Process.Start(new ProcessStartInfo("explorer", $"\"{path}\"") { UseShellExecute = true });
+            return;
+        }
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        {
+            Process.Start("open", path);
+            return;
+        }
+
+        Process.Start("xdg-open", path);
+    }
+}

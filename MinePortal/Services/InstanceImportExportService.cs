@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -15,6 +16,24 @@ public sealed class InstanceImportExportService(
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() }
     };
+
+    private static readonly Dictionary<string, InstanceType> KnownModLoaderUids =
+        new(StringComparer.Ordinal)
+        {
+            ["net.fabricmc.fabric-loader"] = InstanceType.Fabric,
+            ["net.minecraftforge"] = InstanceType.Forge,
+            ["net.neoforged"] = InstanceType.NeoForge,
+            ["org.quiltmc.quilt-loader"] = InstanceType.Quilt
+        };
+
+    private static readonly Dictionary<InstanceType, string> ModLoaderUidByInstanceType =
+        new()
+        {
+            [InstanceType.Fabric] = "net.fabricmc.fabric-loader",
+            [InstanceType.Forge] = "net.minecraftforge",
+            [InstanceType.NeoForge] = "net.neoforged",
+            [InstanceType.Quilt] = "org.quiltmc.quilt-loader"
+        };
 
     public async Task ExportAsync(
         MinecraftInstance instance,
@@ -61,13 +80,54 @@ public sealed class InstanceImportExportService(
                     JsonSerializer.Serialize(stream, document, SerializerOptions);
                 }
 
-                foreach (var filePath in Directory.EnumerateFiles(instance.GameDirectory, "*", SearchOption.AllDirectories))
+                AddGameDirectoryEntries(archive, instance.GameDirectory, cancellationToken);
+            }, cancellationToken);
+
+            File.Move(temporaryPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+    }
+
+    public async Task ExportPlainGameDirectoryAsync(
+        MinecraftInstance instance,
+        string destinationPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(destinationPath))
+        {
+            throw new ArgumentException("Destination path is required.", nameof(destinationPath));
+        }
+
+        if (string.IsNullOrWhiteSpace(instance.GameDirectory) || !Directory.Exists(instance.GameDirectory))
+        {
+            throw new DirectoryNotFoundException($"The game directory for '{instance.Name}' was not found.");
+        }
+
+        var destinationDirectory = Path.GetDirectoryName(destinationPath);
+        if (!string.IsNullOrWhiteSpace(destinationDirectory))
+        {
+            Directory.CreateDirectory(destinationDirectory);
+        }
+
+        var temporaryPath = $"{destinationPath}.{Guid.NewGuid():N}.tmp.zip";
+        try
+        {
+            await Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (File.Exists(temporaryPath))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var relativePath = Path.GetRelativePath(instance.GameDirectory, filePath);
-                    var archivePath = Path.Combine("minecraft", relativePath).Replace('\\', '/');
-                    archive.CreateEntryFromFile(filePath, archivePath, CompressionLevel.Optimal);
+                    File.Delete(temporaryPath);
                 }
+
+                using var archive = ZipFile.Open(temporaryPath, ZipArchiveMode.Create);
+                AddGameDirectoryEntries(archive, instance.GameDirectory, cancellationToken);
             }, cancellationToken);
 
             File.Move(temporaryPath, destinationPath, overwrite: true);
@@ -164,6 +224,363 @@ public sealed class InstanceImportExportService(
             {
                 // Best-effort cleanup of temporary extract directory.
             }
+        }
+    }
+
+    public async Task<MinecraftInstance> ImportFromPrismFolderAsync(
+        string folderPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+        {
+            throw new DirectoryNotFoundException("The Prism/MultiMC instance folder was not found.");
+        }
+
+        var mmcPackPath = Path.Combine(folderPath, "mmc-pack.json");
+        var instanceCfgPath = Path.Combine(folderPath, "instance.cfg");
+        if (!File.Exists(mmcPackPath))
+        {
+            throw new InvalidDataException("The folder is missing mmc-pack.json.");
+        }
+
+        if (!File.Exists(instanceCfgPath))
+        {
+            throw new InvalidDataException("The folder is missing instance.cfg.");
+        }
+
+        await using var mmcStream = File.OpenRead(mmcPackPath);
+        var mmcPack = await JsonSerializer.DeserializeAsync<MmcPackDocument>(mmcStream, SerializerOptions, cancellationToken)
+                      ?? throw new InvalidDataException("mmc-pack.json could not be read.");
+
+        var minecraftVersion = ResolveMinecraftVersion(mmcPack);
+        var (instanceType, modLoaderVersion) = ResolveModLoader(mmcPack);
+        var instanceSettings = ParseInstanceCfg(instanceCfgPath);
+
+        var instanceName = ResolveInstanceName(instanceSettings, folderPath);
+        var minimumRamMb = TryReadMemoryMb(instanceSettings, "MinMem", "MinMemAlloc");
+        var maximumRamMb = TryReadMemoryMb(instanceSettings, "MaxMem", "MaxMemAlloc");
+        var jvmArguments = instanceSettings.TryGetValue("JvmArgs", out var jvmArgs) ? jvmArgs : string.Empty;
+
+        var sourceGameDirectory = ResolvePrismGameDirectory(folderPath);
+        var importedId = Guid.NewGuid().ToString("N");
+        var destinationGameDirectory = Path.Combine(appDataPaths.InstancesDirectory, importedId);
+        Directory.CreateDirectory(appDataPaths.InstancesDirectory);
+
+        await Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            CopyDirectory(sourceGameDirectory, destinationGameDirectory, cancellationToken);
+        }, cancellationToken);
+
+        var imported = new MinecraftInstance(
+            importedId,
+            instanceName,
+            instanceType,
+            minecraftVersion,
+            modLoaderVersion,
+            null,
+            null,
+            0,
+            true,
+            false)
+        {
+            GameDirectory = destinationGameDirectory,
+            JavaExecutablePath = string.Empty,
+            JvmArguments = jvmArguments
+        };
+
+        if (minimumRamMb is not null)
+        {
+            imported = imported with { MinimumRamMb = minimumRamMb.Value };
+        }
+
+        if (maximumRamMb is not null)
+        {
+            imported = imported with { MaximumRamMb = maximumRamMb.Value };
+        }
+
+        return await instanceService.RegisterImportedInstanceAsync(imported, cancellationToken);
+    }
+
+    public async Task ExportToPrismFolderAsync(
+        MinecraftInstance instance,
+        string destinationFolder,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(destinationFolder))
+        {
+            throw new ArgumentException("Destination folder is required.", nameof(destinationFolder));
+        }
+
+        if (string.IsNullOrWhiteSpace(instance.GameDirectory) || !Directory.Exists(instance.GameDirectory))
+        {
+            throw new DirectoryNotFoundException($"The game directory for '{instance.Name}' was not found.");
+        }
+
+        Directory.CreateDirectory(destinationFolder);
+
+        var mmcPack = BuildMmcPackDocument(instance);
+        var mmcPackPath = Path.Combine(destinationFolder, "mmc-pack.json");
+        await using (var mmcStream = new FileStream(mmcPackPath, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true))
+        {
+            await JsonSerializer.SerializeAsync(mmcStream, mmcPack, SerializerOptions, cancellationToken);
+        }
+
+        var instanceCfgPath = Path.Combine(destinationFolder, "instance.cfg");
+        await File.WriteAllTextAsync(instanceCfgPath, BuildInstanceCfg(instance), cancellationToken);
+
+        var destinationGameDirectory = Path.Combine(destinationFolder, "minecraft");
+        await Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Directory.Exists(destinationGameDirectory))
+            {
+                Directory.Delete(destinationGameDirectory, recursive: true);
+            }
+
+            CopyDirectory(instance.GameDirectory, destinationGameDirectory, cancellationToken);
+        }, cancellationToken);
+    }
+
+    private static MmcPackDocument BuildMmcPackDocument(MinecraftInstance instance)
+    {
+        var components = new List<MmcPackComponent>
+        {
+            new()
+            {
+                Uid = "net.minecraft",
+                Version = instance.MinecraftVersion
+            }
+        };
+
+        if (TryResolveModLoaderComponent(instance, out var loaderUid, out var loaderVersion)
+            && !string.IsNullOrWhiteSpace(loaderUid)
+            && !string.IsNullOrWhiteSpace(loaderVersion))
+        {
+            components.Add(new MmcPackComponent
+            {
+                Uid = loaderUid,
+                Version = loaderVersion
+            });
+        }
+
+        return new MmcPackDocument { Components = components };
+    }
+
+    private static bool TryResolveModLoaderComponent(
+        MinecraftInstance instance,
+        out string loaderUid,
+        out string loaderVersion)
+    {
+        loaderUid = string.Empty;
+        loaderVersion = string.Empty;
+
+        if (ModLoaderUidByInstanceType.TryGetValue(instance.Type, out var mappedUid)
+            && !string.IsNullOrWhiteSpace(instance.ModLoaderVersion))
+        {
+            loaderUid = mappedUid;
+            loaderVersion = instance.ModLoaderVersion.Trim();
+            return true;
+        }
+
+        if (instance.Type is not (InstanceType.CurseForge or InstanceType.Modrinth)
+            || string.IsNullOrWhiteSpace(instance.ModLoaderVersion))
+        {
+            return false;
+        }
+
+        var normalized = instance.ModLoaderVersion.Trim();
+        var lower = normalized.ToLowerInvariant();
+        if (lower.Contains("fabric", StringComparison.Ordinal))
+        {
+            loaderUid = "net.fabricmc.fabric-loader";
+            loaderVersion = ExtractPrefixedLoaderVersion(normalized, "fabric-loader-") ?? normalized;
+            return true;
+        }
+
+        if (lower.Contains("quilt", StringComparison.Ordinal))
+        {
+            loaderUid = "org.quiltmc.quilt-loader";
+            loaderVersion = ExtractPrefixedLoaderVersion(normalized, "quilt-loader-") ?? normalized;
+            return true;
+        }
+
+        if (lower.Contains("neoforge", StringComparison.Ordinal))
+        {
+            loaderUid = "net.neoforged";
+            loaderVersion = ExtractPrefixedLoaderVersion(normalized, "neoforge-") ?? normalized;
+            return true;
+        }
+
+        if (lower.Contains("forge", StringComparison.Ordinal))
+        {
+            loaderUid = "net.minecraftforge";
+            loaderVersion = ExtractPrefixedLoaderVersion(normalized, "forge-") ?? normalized;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string? ExtractPrefixedLoaderVersion(string value, string prefix)
+    {
+        if (value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return value[prefix.Length..];
+        }
+
+        return null;
+    }
+
+    private static string BuildInstanceCfg(MinecraftInstance instance)
+    {
+        var lines = new List<string>
+        {
+            "[General]",
+            $"name={instance.Name}",
+            $"MinMemAlloc={instance.MinimumRamMb}",
+            $"MaxMemAlloc={instance.MaximumRamMb}"
+        };
+
+        if (!string.IsNullOrWhiteSpace(instance.JvmArguments))
+        {
+            lines.Add($"JvmArgs={instance.JvmArguments}");
+        }
+
+        return string.Join(Environment.NewLine, lines) + Environment.NewLine;
+    }
+
+    private static string ResolveMinecraftVersion(MmcPackDocument mmcPack)
+    {
+        var minecraftComponent = mmcPack.Components.FirstOrDefault(component =>
+            string.Equals(component.Uid, "net.minecraft", StringComparison.Ordinal) && !component.Disabled);
+
+        if (minecraftComponent is null || string.IsNullOrWhiteSpace(minecraftComponent.Version))
+        {
+            throw new InvalidDataException("mmc-pack.json is missing a net.minecraft component version.");
+        }
+
+        return minecraftComponent.Version;
+    }
+
+    private static (InstanceType Type, string? ModLoaderVersion) ResolveModLoader(MmcPackDocument mmcPack)
+    {
+        foreach (var component in mmcPack.Components)
+        {
+            if (component.Disabled || string.IsNullOrWhiteSpace(component.Uid))
+            {
+                continue;
+            }
+
+            if (!KnownModLoaderUids.TryGetValue(component.Uid, out var instanceType))
+            {
+                continue;
+            }
+
+            return (instanceType, string.IsNullOrWhiteSpace(component.Version) ? null : component.Version);
+        }
+
+        return (InstanceType.Vanilla, null);
+    }
+
+    private static string ResolveInstanceName(IReadOnlyDictionary<string, string> instanceSettings, string folderPath)
+    {
+        if (instanceSettings.TryGetValue("name", out var configuredName)
+            && !string.IsNullOrWhiteSpace(configuredName))
+        {
+            return configuredName;
+        }
+
+        return new DirectoryInfo(folderPath).Name;
+    }
+
+    private static int? TryReadMemoryMb(IReadOnlyDictionary<string, string> instanceSettings, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (!instanceSettings.TryGetValue(key, out var rawValue) || string.IsNullOrWhiteSpace(rawValue))
+            {
+                continue;
+            }
+
+            if (int.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var megabytes) && megabytes > 0)
+            {
+                return megabytes;
+            }
+        }
+
+        return null;
+    }
+
+    private static Dictionary<string, string> ParseInstanceCfg(string instanceCfgPath)
+    {
+        var settings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in File.ReadAllLines(instanceCfgPath))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('['))
+            {
+                continue;
+            }
+
+            var separatorIndex = trimmed.IndexOf('=');
+            if (separatorIndex <= 0)
+            {
+                continue;
+            }
+
+            var key = trimmed[..separatorIndex].Trim();
+            var value = trimmed[(separatorIndex + 1)..].Trim();
+            settings[key] = value;
+        }
+
+        return settings;
+    }
+
+    private static string ResolvePrismGameDirectory(string folderPath)
+    {
+        var minecraftDirectory = Path.Combine(folderPath, "minecraft");
+        if (Directory.Exists(minecraftDirectory))
+        {
+            return minecraftDirectory;
+        }
+
+        var dotMinecraftDirectory = Path.Combine(folderPath, ".minecraft");
+        if (Directory.Exists(dotMinecraftDirectory))
+        {
+            return dotMinecraftDirectory;
+        }
+
+        throw new InvalidDataException("The folder is missing a minecraft/ or .minecraft/ game directory.");
+    }
+
+    private sealed class MmcPackDocument
+    {
+        public int FormatVersion { get; init; } = 1;
+
+        public List<MmcPackComponent> Components { get; init; } = [];
+    }
+
+    private sealed class MmcPackComponent
+    {
+        public string Uid { get; init; } = string.Empty;
+
+        public string? Version { get; init; }
+
+        public bool Disabled { get; init; }
+    }
+
+    private static void AddGameDirectoryEntries(
+        ZipArchive archive,
+        string gameDirectory,
+        CancellationToken cancellationToken)
+    {
+        foreach (var filePath in Directory.EnumerateFiles(gameDirectory, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relativePath = Path.GetRelativePath(gameDirectory, filePath);
+            var archivePath = Path.Combine("minecraft", relativePath).Replace('\\', '/');
+            archive.CreateEntryFromFile(filePath, archivePath, CompressionLevel.Optimal);
         }
     }
 

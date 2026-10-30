@@ -13,7 +13,7 @@
                         <TextBlock Text="Find your next modpack"
                                    FontSize="24"
                                    FontWeight="SemiBold" />
-                        <TextBlock Text="Browse real CurseForge results and install them directly into your library."
+                        <TextBlock Text="{Binding ProviderSubtitle}"
                                    Classes="secondary"
                                    FontSize="13" />
                     </StackPanel>
@@ -43,8 +43,7 @@
                              PlaceholderText="Search modpacks" />
                     <ComboBox Grid.Column="2"
                               ItemsSource="{Binding Categories}"
-                              SelectedItem="{Binding SelectedCategory}"
-                              IsVisible="{Binding IsCurseForgeProvider}" />
+                              SelectedItem="{Binding SelectedCategory}" />
                     <Button Grid.Column="3"
                             Command="{Binding SearchCommand}"
                             Classes="primary"
@@ -59,7 +58,7 @@
               ColumnDefinitions="*,340"
               ColumnSpacing="14">
             <Border Classes="card" Padding="0">
-                <Grid RowDefinitions="Auto,*">
+                <Grid RowDefinitions="Auto,*,Auto">
                     <Border Padding="16,13"
                             BorderBrush="{DynamicResource BorderSubtleBrush}"
                             BorderThickness="0,0,0,1">
@@ -167,7 +166,7 @@
                                     VerticalAlignment="Center"
                                     IsVisible="{Binding ShowLoadingResults}">
                             <ProgressBar Width="150" IsIndeterminate="True" />
-                            <TextBlock Text="Loading CurseForge modpacks..."
+                            <TextBlock Text="{Binding LoadingResultsLabel}"
                                        Classes="secondary"
                                        HorizontalAlignment="Center" />
                         </StackPanel>
@@ -188,6 +187,17 @@
                                        MaxWidth="360" />
                         </StackPanel>
                     </Panel>
+
+                    <Border Grid.Row="2"
+                            Padding="12,10"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="0,1,0,0"
+                            IsVisible="{Binding CanLoadMore}">
+                        <Button Command="{Binding LoadMoreCommand}"
+                                Content="Load more"
+                                HorizontalAlignment="Stretch"
+                                Classes="ghost" />
+                    </Border>
                 </Grid>
             </Border>
 

@@ -96,9 +96,11 @@ public sealed class HomeViewModelTests
             Unused<IInstanceImportExportService>(),
             Unused<IFilePickerService>(),
             Unused<ICurseForgeService>(),
+            Unused<IModrinthService>(),
             Unused<IModLoaderPreparationService>(),
             confirmationService,
-            remoteImageService);
+            remoteImageService,
+            Unused<IInstanceIconCacheService>());
 
         Task DeleteAsync()
         {

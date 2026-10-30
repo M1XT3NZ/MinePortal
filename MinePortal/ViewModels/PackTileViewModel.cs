@@ -81,11 +81,14 @@ public sealed partial class PackTileViewModel : ObservableObject
 
     public bool IsCurseForge => Instance.Type == InstanceType.CurseForge;
 
-    public bool CanCheckUpdates => IsCurseForge && _checkUpdatesAsync is not null;
+    public bool IsManagedModpack =>
+        Instance.Type is InstanceType.CurseForge or InstanceType.Modrinth;
 
-    public bool CanInstallUpdate => IsCurseForge && Instance.HasUpdate && _installUpdateAsync is not null;
+    public bool CanCheckUpdates => IsManagedModpack && _checkUpdatesAsync is not null;
 
-    public bool CanRepair => IsCurseForge && _repairAsync is not null;
+    public bool CanInstallUpdate => IsManagedModpack && Instance.HasUpdate && _installUpdateAsync is not null;
+
+    public bool CanRepair => IsManagedModpack && _repairAsync is not null;
 
     public bool CanDelete => _deleteAsync is not null;
 
@@ -102,7 +105,7 @@ public sealed partial class PackTileViewModel : ObservableObject
     {
         try
         {
-            Artwork = await _remoteImageService.LoadAsync(Instance.IconUrl, cancellationToken);
+            Artwork = await _remoteImageService.LoadAsync(Instance.IconUrl, Instance.IconPath, cancellationToken);
         }
         catch (OperationCanceledException)
         {

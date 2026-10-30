@@ -10,10 +10,12 @@ namespace MinePortal.Services;
 public sealed class ModrinthService(
     HttpClient httpClient,
     IInstanceService instanceService,
+    IInstanceIconCacheService iconCacheService,
     ILauncherDownloadReporter downloadReporter,
     IAppDataPaths appDataPaths) : IModrinthService
 {
     private const string BaseUrl = "https://api.modrinth.com/v2";
+    private const string ManagedFilesSnapshotFileName = "mineportal-modrinth-managed-files.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -23,10 +25,23 @@ public sealed class ModrinthService(
 
     public async Task<IReadOnlyList<Modpack>> SearchModpacksAsync(
         string query,
+        string? category = null,
+        int offset = 0,
+        int pageSize = 25,
         CancellationToken cancellationToken = default)
     {
-        var facets = JsonSerializer.Serialize(new[] { new[] { "project_type:modpack" } });
-        var uri = $"{BaseUrl}/search?limit=25&index=relevance&facets={Uri.EscapeDataString(facets)}";
+        var facetGroups = new List<string[]> { new[] { "project_type:modpack" } };
+        var categorySlug = MapModpackCategoryFacet(category);
+        if (!string.IsNullOrWhiteSpace(categorySlug))
+        {
+            facetGroups.Add(new[] { $"categories:{categorySlug}" });
+        }
+
+        var facets = JsonSerializer.Serialize(facetGroups);
+        var safePageSize = Math.Clamp(pageSize, 1, 100);
+        var safeOffset = Math.Max(0, offset);
+        var uri =
+            $"{BaseUrl}/search?limit={safePageSize}&offset={safeOffset}&index=relevance&facets={Uri.EscapeDataString(facets)}";
         if (!string.IsNullOrWhiteSpace(query))
         {
             uri += $"&query={Uri.EscapeDataString(query.Trim())}";
@@ -41,6 +56,160 @@ public sealed class ModrinthService(
         return payload.Hits
             .Select(MapModpack)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<ContentMod>> SearchModsAsync(
+        string query,
+        string? minecraftVersion,
+        string? modLoader,
+        CancellationToken cancellationToken = default) =>
+        await SearchContentAsync(query, "mod", minecraftVersion, modLoader, cancellationToken);
+
+    public async Task<IReadOnlyList<ContentMod>> SearchContentAsync(
+        string query,
+        string projectType,
+        string? minecraftVersion,
+        string? modLoader,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(projectType))
+        {
+            throw new ArgumentException("Project type is required.", nameof(projectType));
+        }
+
+        var normalizedProjectType = projectType.Trim().ToLowerInvariant();
+        var facetGroups = new List<string[]> { new[] { $"project_type:{normalizedProjectType}" } };
+        if (!string.IsNullOrWhiteSpace(minecraftVersion))
+        {
+            facetGroups.Add(new[] { $"versions:{minecraftVersion.Trim()}" });
+        }
+
+        if (string.Equals(normalizedProjectType, "mod", StringComparison.Ordinal))
+        {
+            var loaderCategory = MapLoaderSearchCategory(modLoader);
+            if (!string.IsNullOrWhiteSpace(loaderCategory))
+            {
+                facetGroups.Add(new[] { $"categories:{loaderCategory}" });
+            }
+        }
+
+        var facets = JsonSerializer.Serialize(facetGroups);
+        var uri = $"{BaseUrl}/search?limit=25&index=relevance&facets={Uri.EscapeDataString(facets)}";
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            uri += $"&query={Uri.EscapeDataString(query.Trim())}";
+        }
+
+        using var request = CreateRequest(HttpMethod.Get, uri);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<ModrinthSearchResponse>(JsonOptions, cancellationToken)
+                      ?? new ModrinthSearchResponse();
+
+        return payload.Hits
+            .Select(MapContentMod)
+            .Where(mod => !string.IsNullOrWhiteSpace(mod.ModrinthProjectId))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<ContentModFile>> GetModVersionsAsync(
+        string projectId,
+        string? minecraftVersion,
+        string? modLoader,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(projectId))
+        {
+            throw new ArgumentException("Project id is required.", nameof(projectId));
+        }
+
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(minecraftVersion))
+        {
+            query.Add($"game_versions={Uri.EscapeDataString(JsonSerializer.Serialize(new[] { minecraftVersion.Trim() }))}");
+        }
+
+        var loaderFamily = MapLoaderSearchCategory(modLoader);
+        if (!string.IsNullOrWhiteSpace(loaderFamily))
+        {
+            query.Add($"loaders={Uri.EscapeDataString(JsonSerializer.Serialize(new[] { loaderFamily }))}");
+        }
+
+        var uri = $"{BaseUrl}/project/{Uri.EscapeDataString(projectId.Trim())}/version";
+        if (query.Count > 0)
+        {
+            uri += "?" + string.Join('&', query);
+        }
+
+        using var request = CreateRequest(HttpMethod.Get, uri);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var versions = await response.Content.ReadFromJsonAsync<List<ModrinthVersion>>(JsonOptions, cancellationToken)
+                       ?? [];
+
+        return versions
+            .Select(MapContentModFile)
+            .ToList();
+    }
+
+    public async Task InstallModAsync(
+        MinecraftInstance instance,
+        ContentMod mod,
+        ContentModFile file,
+        InstanceContentCategory category = InstanceContentCategory.Mods,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            throw new InvalidOperationException("The instance game directory is missing.");
+        }
+
+        if (string.IsNullOrWhiteSpace(file.Id))
+        {
+            throw new InvalidOperationException("The selected mod version is missing its Modrinth version id.");
+        }
+
+        var gameDirectory = Path.GetFullPath(instance.GameDirectory);
+        var modsDirectory = Path.Combine(gameDirectory, "mods");
+        var targetDirectory = category switch
+        {
+            InstanceContentCategory.ResourcePacks => Path.Combine(gameDirectory, "resourcepacks"),
+            InstanceContentCategory.ShaderPacks => Path.Combine(gameDirectory, "shaderpacks"),
+            _ => modsDirectory
+        };
+        Directory.CreateDirectory(targetDirectory);
+        Directory.CreateDirectory(modsDirectory);
+
+        var operation = downloadReporter.StartOperation(
+            $"Install {mod.Name}",
+            $"Downloading {file.FileName} for {instance.Name}.",
+            cancellationToken,
+            persistToHistory: true);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
+
+        try
+        {
+            var installedVersionIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await InstallModVersionRecursiveAsync(
+                file.Id,
+                targetDirectory,
+                modsDirectory,
+                operationId,
+                installedVersionIds,
+                cancellationToken);
+            downloadReporter.CompleteOperation(operationId, $"{mod.Name} installed into {instance.Name}.");
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Install of {mod.Name} was cancelled.");
+            throw;
+        }
+        catch (Exception exception)
+        {
+            downloadReporter.FailOperation(operationId, exception.Message);
+            throw;
+        }
     }
 
     public async Task<IReadOnlyList<ModpackFileVersion>> GetModpackVersionsAsync(
@@ -72,6 +241,57 @@ public sealed class ModrinthService(
                 ModrinthVersionId = version.Id
             })
             .ToList();
+    }
+
+    public async Task<string?> GetProjectIconUrlAsync(string projectId, CancellationToken cancellationToken = default)
+    {
+        var project = await GetProjectAsync(projectId, cancellationToken);
+        return string.IsNullOrWhiteSpace(project?.IconUrl) ? null : project.IconUrl;
+    }
+
+    public async Task<string?> GetProjectDescriptionHtmlAsync(string projectId, CancellationToken cancellationToken = default)
+    {
+        var project = await GetProjectAsync(projectId, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(project?.Body))
+        {
+            return project.Body;
+        }
+
+        if (!string.IsNullOrWhiteSpace(project?.Description))
+        {
+            return $"<p>{System.Net.WebUtility.HtmlEncode(project.Description)}</p>";
+        }
+
+        return null;
+    }
+
+    public async Task<string?> GetProjectWebsiteUrlAsync(string projectId, CancellationToken cancellationToken = default)
+    {
+        var project = await GetProjectAsync(projectId, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(project?.Slug))
+        {
+            return $"https://modrinth.com/modpack/{project.Slug}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(projectId))
+        {
+            return $"https://modrinth.com/modpack/{projectId.Trim()}";
+        }
+
+        return null;
+    }
+
+    private async Task<ModrinthProject?> GetProjectAsync(string projectId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(projectId))
+        {
+            return null;
+        }
+
+        using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}/project/{Uri.EscapeDataString(projectId.Trim())}");
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<ModrinthProject>(JsonOptions, cancellationToken);
     }
 
     public async Task<MinecraftInstance> InstallModpackAsync(
@@ -117,7 +337,7 @@ public sealed class ModrinthService(
             Directory.CreateDirectory(Path.GetDirectoryName(archivePath)!);
             await DownloadFileAsync(primaryFile.Url, archivePath, operationId, cancellationToken);
 
-            var index = await ExtractMrpackAsync(archivePath, installRoot, operationId, cancellationToken);
+            var index = await ApplyMrpackToDirectoryAsync(archivePath, installRoot, operationId, cancellationToken);
             var minecraftVersion = index.Dependencies.Minecraft
                                    ?? version.GameVersions.FirstOrDefault()
                                    ?? options.Configuration.MinecraftVersion;
@@ -135,6 +355,23 @@ public sealed class ModrinthService(
                 modpack.IconUrl,
                 cancellationToken);
 
+            try
+            {
+                var iconPath = await iconCacheService.EnsureCachedAsync(instance.Id, modpack.IconUrl, cancellationToken);
+                if (!string.IsNullOrWhiteSpace(iconPath) || !string.IsNullOrWhiteSpace(modpack.IconUrl))
+                {
+                    instance = await instanceService.SetInstanceIconAsync(
+                        instance.Id,
+                        modpack.IconUrl,
+                        iconPath,
+                        cancellationToken);
+                }
+            }
+            catch
+            {
+                // Icon caching is best-effort after a successful install.
+            }
+
             downloadReporter.CompleteOperation(operationId, $"{modpack.Name} installed.");
             return instance;
         }
@@ -150,6 +387,261 @@ public sealed class ModrinthService(
         }
     }
 
+    public async Task<MinecraftInstance> CheckForUpdatesAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureModrinthInstance(instance, requireVersionId: true, requireGameDirectory: false);
+
+        var latest = await GetLatestCompatibleVersionAsync(
+            instance.ModrinthProjectId,
+            instance.MinecraftVersion,
+            instance.ModLoaderVersion,
+            cancellationToken);
+        var hasUpdate = latest is not null
+                        && !string.IsNullOrWhiteSpace(latest.Id)
+                        && !string.Equals(latest.Id, instance.ModrinthVersionId, StringComparison.OrdinalIgnoreCase);
+
+        return await instanceService.SetInstanceUpdateStateAsync(instance.Id, hasUpdate, cancellationToken);
+    }
+
+    public async Task<MinecraftInstance> InstallUpdateAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureModrinthInstance(instance, requireVersionId: true, requireGameDirectory: true);
+
+        var latest = await GetLatestCompatibleVersionAsync(
+            instance.ModrinthProjectId,
+            instance.MinecraftVersion,
+            instance.ModLoaderVersion,
+            cancellationToken);
+        if (latest is null || string.IsNullOrWhiteSpace(latest.Id))
+        {
+            throw new InvalidOperationException(
+                $"Modrinth project {instance.ModrinthProjectId} does not have a compatible update for Minecraft {instance.MinecraftVersion}.");
+        }
+
+        if (string.Equals(latest.Id, instance.ModrinthVersionId, StringComparison.OrdinalIgnoreCase))
+        {
+            return await instanceService.SetInstanceUpdateStateAsync(instance.Id, false, cancellationToken);
+        }
+
+        return await ApplyVersionToInstanceAsync(
+            instance,
+            latest,
+            $"Update {instance.Name}",
+            $"Installing Modrinth version {latest.Name} for {instance.Name}.",
+            cancellationToken);
+    }
+
+    public async Task<MinecraftInstance> RepairInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureModrinthInstance(instance, requireVersionId: true, requireGameDirectory: true);
+
+        var version = await GetVersionAsync(instance.ModrinthVersionId, cancellationToken);
+        var operation = downloadReporter.StartOperation(
+            $"Repair {instance.Name}",
+            $"Repairing Modrinth instance {instance.Name}.",
+            cancellationToken,
+            persistToHistory: true);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
+
+        try
+        {
+            Directory.CreateDirectory(instance.GameDirectory);
+            await DownloadAndApplyVersionAsync(version, instance.GameDirectory, operationId, cancellationToken);
+            downloadReporter.CompleteOperation(operationId, $"{instance.Name} repaired.");
+            return instance;
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"Repair of {instance.Name} was cancelled.");
+            throw;
+        }
+        catch (Exception exception)
+        {
+            downloadReporter.FailOperation(operationId, exception.Message);
+            throw;
+        }
+    }
+
+    public async Task<MinecraftInstance> InstallModpackVersionAsync(
+        MinecraftInstance instance,
+        string modrinthVersionId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureModrinthInstance(instance, requireVersionId: false, requireGameDirectory: true);
+
+        if (string.IsNullOrWhiteSpace(modrinthVersionId))
+        {
+            throw new ArgumentException("Modrinth version id is required.", nameof(modrinthVersionId));
+        }
+
+        if (string.Equals(modrinthVersionId, instance.ModrinthVersionId, StringComparison.OrdinalIgnoreCase))
+        {
+            return await instanceService.SetInstanceUpdateStateAsync(instance.Id, false, cancellationToken);
+        }
+
+        var version = await GetVersionAsync(modrinthVersionId, cancellationToken);
+        return await ApplyVersionToInstanceAsync(
+            instance,
+            version,
+            $"Update {instance.Name}",
+            $"Installing Modrinth version {version.Name} for {instance.Name}.",
+            cancellationToken);
+    }
+
+    private async Task InstallModVersionRecursiveAsync(
+        string versionId,
+        string targetDirectory,
+        string modsDirectory,
+        string operationId,
+        ISet<string> installedVersionIds,
+        CancellationToken cancellationToken)
+    {
+        if (!installedVersionIds.Add(versionId))
+        {
+            return;
+        }
+
+        var version = await GetVersionAsync(versionId, cancellationToken);
+        foreach (var dependency in version.Dependencies)
+        {
+            if (!string.Equals(dependency.DependencyType, "required", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var dependencyVersionId = dependency.VersionId;
+            if (string.IsNullOrWhiteSpace(dependencyVersionId)
+                && !string.IsNullOrWhiteSpace(dependency.ProjectId))
+            {
+                var resolved = await ResolveLatestVersionForProjectAsync(dependency.ProjectId, cancellationToken);
+                dependencyVersionId = resolved?.Id;
+            }
+
+            if (string.IsNullOrWhiteSpace(dependencyVersionId))
+            {
+                continue;
+            }
+
+            await InstallModVersionRecursiveAsync(
+                dependencyVersionId,
+                modsDirectory,
+                modsDirectory,
+                operationId,
+                installedVersionIds,
+                cancellationToken);
+        }
+
+        var primaryFile = version.Files.FirstOrDefault(file => file.Primary)
+                          ?? version.Files.FirstOrDefault()
+                          ?? throw new InvalidOperationException(
+                              $"Modrinth version {version.Name} has no downloadable files.");
+
+        var destinationPath = Path.Combine(targetDirectory, primaryFile.Filename);
+        await DownloadFileAsync(primaryFile.Url, destinationPath, operationId, cancellationToken);
+    }
+
+    private async Task<ModrinthVersion?> ResolveLatestVersionForProjectAsync(
+        string projectId,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(
+            HttpMethod.Get,
+            $"{BaseUrl}/project/{Uri.EscapeDataString(projectId.Trim())}/version");
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var versions = await response.Content.ReadFromJsonAsync<List<ModrinthVersion>>(JsonOptions, cancellationToken)
+                       ?? [];
+
+        return versions
+            .OrderByDescending(version => version.DatePublished)
+            .ThenByDescending(version => version.Id, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+    }
+
+    private async Task<MinecraftInstance> ApplyVersionToInstanceAsync(
+        MinecraftInstance instance,
+        ModrinthVersion version,
+        string operationName,
+        string operationDescription,
+        CancellationToken cancellationToken)
+    {
+        var operation = downloadReporter.StartOperation(
+            operationName,
+            operationDescription,
+            cancellationToken,
+            persistToHistory: true);
+        var operationId = operation.Id;
+        cancellationToken = operation.CancellationToken;
+
+        try
+        {
+            Directory.CreateDirectory(instance.GameDirectory);
+            var index = await DownloadAndApplyVersionAsync(
+                version,
+                instance.GameDirectory,
+                operationId,
+                cancellationToken);
+
+            var minecraftVersion = index.Dependencies.Minecraft
+                                   ?? version.GameVersions.FirstOrDefault()
+                                   ?? instance.MinecraftVersion;
+            var loaderVersion = ResolveLoaderVersion(index.Dependencies) ?? instance.ModLoaderVersion;
+
+            var latestCompatible = await GetLatestCompatibleVersionAsync(
+                instance.ModrinthProjectId,
+                minecraftVersion,
+                loaderVersion,
+                cancellationToken);
+            var hasUpdate = latestCompatible is not null
+                            && !string.IsNullOrWhiteSpace(latestCompatible.Id)
+                            && !string.Equals(latestCompatible.Id, version.Id, StringComparison.OrdinalIgnoreCase);
+
+            var updated = await instanceService.UpdateModrinthMetadataAsync(
+                instance.Id,
+                version.Id,
+                minecraftVersion,
+                loaderVersion,
+                hasUpdate,
+                cancellationToken);
+
+            downloadReporter.CompleteOperation(operationId, $"{updated.Name} updated to Modrinth version {version.Name}.");
+            return updated;
+        }
+        catch (OperationCanceledException)
+        {
+            downloadReporter.CancelOperation(operationId, $"{operationName} was cancelled.");
+            throw;
+        }
+        catch (Exception exception)
+        {
+            downloadReporter.FailOperation(operationId, exception.Message);
+            throw;
+        }
+    }
+
+    private async Task<ModrinthIndex> DownloadAndApplyVersionAsync(
+        ModrinthVersion version,
+        string gameDirectory,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        var primaryFile = version.Files.FirstOrDefault(file => file.Primary)
+                          ?? version.Files.FirstOrDefault()
+                          ?? throw new InvalidOperationException("The Modrinth version has no downloadable files.");
+
+        var archivePath = Path.Combine(Path.GetTempPath(), "MinePortal", "modrinth", $"{version.Id}.mrpack");
+        Directory.CreateDirectory(Path.GetDirectoryName(archivePath)!);
+        await DownloadFileAsync(primaryFile.Url, archivePath, operationId, cancellationToken);
+        return await ApplyMrpackToDirectoryAsync(archivePath, gameDirectory, operationId, cancellationToken);
+    }
+
     private async Task<ModrinthVersion> GetVersionAsync(string versionId, CancellationToken cancellationToken)
     {
         using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}/version/{Uri.EscapeDataString(versionId)}");
@@ -159,7 +651,34 @@ public sealed class ModrinthService(
                ?? throw new InvalidOperationException("Modrinth version metadata was empty.");
     }
 
-    private async Task<ModrinthIndex> ExtractMrpackAsync(
+    private async Task<ModrinthVersion?> GetLatestCompatibleVersionAsync(
+        string projectId,
+        string minecraftVersion,
+        string? modLoaderVersion,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(
+            HttpMethod.Get,
+            $"{BaseUrl}/project/{Uri.EscapeDataString(projectId.Trim())}/version");
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var versions = await response.Content.ReadFromJsonAsync<List<ModrinthVersion>>(JsonOptions, cancellationToken)
+                       ?? [];
+
+        var loaderFamily = ResolveLoaderFamily(modLoaderVersion);
+        return versions
+            .Where(version => version.GameVersions.Any(candidate =>
+                string.Equals(candidate, minecraftVersion, StringComparison.OrdinalIgnoreCase)))
+            .Where(version => loaderFamily is null
+                              || version.Loaders.Count == 0
+                              || version.Loaders.Any(loader =>
+                                  string.Equals(loader, loaderFamily, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(version => version.DatePublished)
+            .ThenByDescending(version => version.Id, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+    }
+
+    private async Task<ModrinthIndex> ApplyMrpackToDirectoryAsync(
         string archivePath,
         string installRoot,
         string operationId,
@@ -171,6 +690,8 @@ public sealed class ModrinthService(
 
         try
         {
+            var previousManagedPaths = await ReadManagedFilesSnapshotAsync(installRoot, cancellationToken);
+
             await Task.Run(() => ZipFile.ExtractToDirectory(archivePath, extractRoot), cancellationToken);
             var indexPath = Path.Combine(extractRoot, "modrinth.index.json");
             if (!File.Exists(indexPath))
@@ -190,7 +711,10 @@ public sealed class ModrinthService(
 
             var modsDirectory = Path.Combine(installRoot, "mods");
             Directory.CreateDirectory(modsDirectory);
-            var files = index.Files.Where(file => file.Path.StartsWith("mods/", StringComparison.OrdinalIgnoreCase)).ToList();
+            var files = index.Files
+                .Where(file => file.Path.StartsWith("mods/", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var managedPaths = new List<string>(files.Count);
             var completed = 0;
             foreach (var file in files)
             {
@@ -204,6 +728,7 @@ public sealed class ModrinthService(
                 }
 
                 await DownloadFileAsync(url, destination, operationId, cancellationToken);
+                managedPaths.Add(NormalizeManagedPath(file.Path));
                 completed++;
                 downloadReporter.ReportTaskProgress(
                     operationId,
@@ -213,6 +738,15 @@ public sealed class ModrinthService(
                     $"Downloaded {completed}/{files.Count} mod files.");
             }
 
+            await WriteManagedFilesSnapshotAsync(installRoot, managedPaths, cancellationToken);
+            var nextManagedPaths = managedPaths
+                .Select(InstanceManagedFilesPruner.NormalizeRelativePath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            InstanceManagedFilesPruner.PruneRemovedSnapshotFiles(
+                installRoot,
+                previousManagedPaths,
+                nextManagedPaths,
+                cancellationToken);
             return index;
         }
         finally
@@ -229,6 +763,86 @@ public sealed class ModrinthService(
                 // Best-effort cleanup.
             }
         }
+    }
+
+    private static void EnsureModrinthInstance(
+        MinecraftInstance instance,
+        bool requireVersionId,
+        bool requireGameDirectory)
+    {
+        if (instance.Type != InstanceType.Modrinth || string.IsNullOrWhiteSpace(instance.ModrinthProjectId))
+        {
+            throw new InvalidOperationException($"{instance.Name} is not a Modrinth instance with persisted project metadata.");
+        }
+
+        if (requireVersionId && string.IsNullOrWhiteSpace(instance.ModrinthVersionId))
+        {
+            throw new InvalidOperationException($"{instance.Name} is missing its Modrinth version id.");
+        }
+
+        if (requireGameDirectory && string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            throw new InvalidOperationException($"{instance.Name} is missing its game directory.");
+        }
+    }
+
+    private static string? ResolveLoaderFamily(string? modLoaderVersion)
+    {
+        if (string.IsNullOrWhiteSpace(modLoaderVersion))
+        {
+            return null;
+        }
+
+        var value = modLoaderVersion.Trim().ToLowerInvariant();
+        if (value.Contains("neoforge", StringComparison.Ordinal))
+        {
+            return "neoforge";
+        }
+
+        if (value.Contains("forge", StringComparison.Ordinal))
+        {
+            return "forge";
+        }
+
+        if (value.Contains("fabric", StringComparison.Ordinal))
+        {
+            return "fabric";
+        }
+
+        if (value.Contains("quilt", StringComparison.Ordinal))
+        {
+            return "quilt";
+        }
+
+        return null;
+    }
+
+    private static string NormalizeManagedPath(string relativePath) =>
+        InstanceManagedFilesPruner.NormalizeRelativePath(relativePath);
+
+    private static async Task WriteManagedFilesSnapshotAsync(
+        string instanceDirectory,
+        IReadOnlyList<string> files,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(instanceDirectory);
+        var path = Path.Combine(instanceDirectory, ManagedFilesSnapshotFileName);
+        await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true);
+        await JsonSerializer.SerializeAsync(stream, files, JsonOptions, cancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<string>?> ReadManagedFilesSnapshotAsync(
+        string instanceDirectory,
+        CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(instanceDirectory, ManagedFilesSnapshotFileName);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+        return await JsonSerializer.DeserializeAsync<List<string>>(stream, JsonOptions, cancellationToken);
     }
 
     private async Task DownloadFileAsync(
@@ -316,15 +930,95 @@ public sealed class ModrinthService(
         return null;
     }
 
+    private static ContentMod MapContentMod(ModrinthSearchHit hit) =>
+        new(
+            hit.ProjectId,
+            hit.Title,
+            hit.Author ?? "Unknown author",
+            hit.Description ?? string.Empty,
+            "Modrinth",
+            hit.Downloads,
+            hit.IconUrl)
+        {
+            ModrinthProjectId = hit.ProjectId,
+            Slug = hit.Slug
+        };
+
+    private static ContentModFile MapContentModFile(ModrinthVersion version)
+    {
+        var primaryFile = version.Files.FirstOrDefault(file => file.Primary)
+                          ?? version.Files.FirstOrDefault();
+        var fileName = primaryFile?.Filename ?? version.Name;
+        var downloadUrl = primaryFile?.Url ?? string.Empty;
+        return new ContentModFile(
+            version.Id,
+            version.Name,
+            fileName,
+            downloadUrl,
+            version.DatePublished,
+            string.Join(", ", version.GameVersions.Take(3)));
+    }
+
+    private static string? MapLoaderSearchCategory(string? modLoader)
+    {
+        if (string.IsNullOrWhiteSpace(modLoader))
+        {
+            return null;
+        }
+
+        var normalized = modLoader.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "neoforge" => "neoforge",
+            "forge" => "forge",
+            "fabric" => "fabric",
+            "quilt" => "quilt",
+            _ => null
+        };
+    }
+
+    private static string? MapModpackCategoryFacet(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category) || category.Equals("All", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return category.Trim().ToLowerInvariant() switch
+        {
+            "adventure" => "adventure",
+            "challenging" => "challenging",
+            "combat" => "combat",
+            "kitchen sink" => "kitchen-sink",
+            "lightweight" => "lightweight",
+            "magic" => "magic",
+            "multiplayer" => "multiplayer",
+            "optimization" => "optimization",
+            "quests" => "quests",
+            "technology" or "tech" => "technology",
+            "economy" => "economy",
+            _ => category.Trim().ToLowerInvariant().Replace(' ', '-')
+        };
+    }
+
     private static Modpack MapModpack(ModrinthSearchHit hit)
     {
+        var category = hit.Categories
+                           .FirstOrDefault(value =>
+                               !string.Equals(value, "fabric", StringComparison.OrdinalIgnoreCase)
+                               && !string.Equals(value, "forge", StringComparison.OrdinalIgnoreCase)
+                               && !string.Equals(value, "neoforge", StringComparison.OrdinalIgnoreCase)
+                               && !string.Equals(value, "quilt", StringComparison.OrdinalIgnoreCase)
+                               && !string.Equals(value, "modpack", StringComparison.OrdinalIgnoreCase))
+                       ?? "Modpack";
+
         return new Modpack(
             hit.ProjectId,
             hit.Title,
             hit.Author ?? "Unknown author",
             hit.Description ?? string.Empty,
             hit.Versions.FirstOrDefault() ?? "Unknown",
-            "Modpack",
+            category,
             $"https://modrinth.com/modpack/{hit.Slug}",
             hit.Downloads,
             false,
@@ -366,6 +1060,21 @@ public sealed class ModrinthService(
         public long Downloads { get; set; }
 
         public List<string> Versions { get; set; } = [];
+
+        public List<string> Categories { get; set; } = [];
+    }
+
+    private sealed class ModrinthProject
+    {
+        public string? IconUrl { get; set; }
+
+        [JsonPropertyName("description")]
+        public string? Description { get; set; }
+
+        [JsonPropertyName("body")]
+        public string? Body { get; set; }
+
+        public string? Slug { get; set; }
     }
 
     private sealed class ModrinthVersion
@@ -374,11 +1083,29 @@ public sealed class ModrinthService(
 
         public string Name { get; set; } = string.Empty;
 
+        [JsonPropertyName("date_published")]
         public DateTimeOffset DatePublished { get; set; }
 
+        [JsonPropertyName("game_versions")]
         public List<string> GameVersions { get; set; } = [];
 
+        public List<string> Loaders { get; set; } = [];
+
         public List<ModrinthFile> Files { get; set; } = [];
+
+        public List<ModrinthVersionDependency> Dependencies { get; set; } = [];
+    }
+
+    private sealed class ModrinthVersionDependency
+    {
+        [JsonPropertyName("version_id")]
+        public string? VersionId { get; set; }
+
+        [JsonPropertyName("project_id")]
+        public string? ProjectId { get; set; }
+
+        [JsonPropertyName("dependency_type")]
+        public string DependencyType { get; set; } = string.Empty;
     }
 
     private sealed class ModrinthFile

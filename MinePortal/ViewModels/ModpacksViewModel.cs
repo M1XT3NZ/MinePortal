@@ -11,9 +11,24 @@ public sealed partial class ModpacksViewModel(
     IModrinthService modrinthService,
     IRemoteImageService remoteImageService,
     ISettingsService settingsService,
-    IModpackInstallDialogService installDialogService) : PageViewModelBase("Discover"), IInitializableViewModel
+    IModpackInstallDialogService installDialogService,
+    INavigationService navigationService) : PageViewModelBase("Discover"), IInitializableViewModel, IDisposable
 {
+    private const int PageSize = 25;
+
+    private static readonly string[] CurseForgeCategories =
+        ["All", "Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
+
+    private static readonly string[] ModrinthCategories =
+    [
+        "All", "Adventure", "Challenging", "Combat", "Economy", "Kitchen Sink", "Lightweight", "Magic",
+        "Multiplayer", "Optimization", "Quests", "Technology"
+    ];
+
     private CancellationTokenSource? _installCancellationSource;
+    private bool _disposed;
+    private int _resultOffset;
+    private bool _suppressCategorySearch;
 
     [ObservableProperty]
     private string _searchQuery = string.Empty;
@@ -36,9 +51,15 @@ public sealed partial class ModpacksViewModel(
     [ObservableProperty]
     private bool _isSearching;
 
+    [ObservableProperty]
+    private bool _canLoadMore;
+
+    [ObservableProperty]
+    private bool _isLoadingMore;
+
     public ObservableCollection<string> Providers { get; } = ["CurseForge", "Modrinth"];
 
-    public ObservableCollection<string> Categories { get; } = ["All", "Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
+    public ObservableCollection<string> Categories { get; } = new(CurseForgeCategories);
 
     public bool IsCurseForgeProvider => SelectedProvider == "CurseForge";
 
@@ -56,6 +77,11 @@ public sealed partial class ModpacksViewModel(
         ? "1 modpack"
         : $"{Modpacks.Count} modpacks";
 
+    public string ProviderSubtitle =>
+        "Search CurseForge or Modrinth and install packs straight into your library.";
+
+    public string LoadingResultsLabel => $"Loading {SelectedProvider} modpacks...";
+
     [RelayCommand]
     private async Task InitializeAsync()
     {
@@ -65,18 +91,54 @@ public sealed partial class ModpacksViewModel(
     [RelayCommand(CanExecute = nameof(CanSearch))]
     private async Task SearchAsync()
     {
+        await RunSearchAsync(reset: true);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanLoadMoreResults))]
+    private async Task LoadMoreAsync()
+    {
+        await RunSearchAsync(reset: false);
+    }
+
+    private bool CanLoadMoreResults() => CanLoadMore && !IsBusy && !IsLoadingMore;
+
+    private async Task RunSearchAsync(bool reset)
+    {
         ClearError();
-        IsSearching = true;
-        IsBusy = true;
-        StatusMessage = $"Searching {SelectedProvider}...";
+        if (reset)
+        {
+            IsSearching = true;
+            IsBusy = true;
+            _resultOffset = 0;
+            CanLoadMore = false;
+            StatusMessage = $"Searching {SelectedProvider}...";
+        }
+        else
+        {
+            IsLoadingMore = true;
+            StatusMessage = $"Loading more {SelectedProvider} modpacks...";
+        }
 
         try
         {
-            Modpacks.Clear();
-            NotifyResultState();
+            if (reset)
+            {
+                Modpacks.Clear();
+                NotifyResultState();
+            }
+
             var results = IsCurseForgeProvider
-                ? await curseForgeService.SearchModpacksAsync(SearchQuery, SelectedCategory)
-                : await modrinthService.SearchModpacksAsync(SearchQuery);
+                ? await curseForgeService.SearchModpacksAsync(
+                    SearchQuery,
+                    SelectedCategory,
+                    _resultOffset,
+                    PageSize)
+                : await modrinthService.SearchModpacksAsync(
+                    SearchQuery,
+                    SelectedCategory,
+                    _resultOffset,
+                    PageSize);
+
             foreach (var modpack in results)
             {
                 var card = new ModpackCardViewModel(modpack, remoteImageService);
@@ -84,15 +146,24 @@ public sealed partial class ModpacksViewModel(
                 _ = card.LoadArtworkAsync();
             }
 
-            SelectedModpack = Modpacks.FirstOrDefault();
+            _resultOffset += results.Count;
+            CanLoadMore = results.Count >= PageSize;
+
+            if (reset || SelectedModpack is null)
+            {
+                SelectedModpack = Modpacks.FirstOrDefault();
+            }
+
             StatusMessage = HasResults
-                ? $"{ResultCountLabel} found."
+                ? (CanLoadMore
+                    ? $"{ResultCountLabel} loaded. More available."
+                    : $"{ResultCountLabel} found.")
                 : $"No {SelectedProvider} modpacks matched this search.";
             NotifyResultState();
         }
         catch (Exception exception)
         {
-            StatusMessage = "Search failed.";
+            StatusMessage = reset ? "Search failed." : "Load more failed.";
             ReportError($"{SelectedProvider} search failed: {exception.Message}");
             NotifyResultState();
         }
@@ -100,6 +171,8 @@ public sealed partial class ModpacksViewModel(
         {
             IsSearching = false;
             IsBusy = false;
+            IsLoadingMore = false;
+            LoadMoreCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -142,6 +215,10 @@ public sealed partial class ModpacksViewModel(
                 ? await curseForgeService.InstallModpackAsync(SelectedModpack.Modpack, options, cancellationSource.Token)
                 : await modrinthService.InstallModpackAsync(SelectedModpack.Modpack, options, cancellationSource.Token);
             StatusMessage = $"{instance.Name} installed.";
+            navigationService.NavigateTo<HomeViewModel>(viewModel =>
+            {
+                viewModel.PendingSelectedInstanceId = instance.Id;
+            });
         }
         catch (OperationCanceledException)
         {
@@ -179,7 +256,7 @@ public sealed partial class ModpacksViewModel(
         CancelInstallCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand()]
+    [RelayCommand]
     private void OpenInBrowser()
     {
         if (SelectedModpack is null)
@@ -187,6 +264,7 @@ public sealed partial class ModpacksViewModel(
             StatusMessage = "Select a modpack first.";
             return;
         }
+
         var url = SelectedModpack.Modpack.ModUrl;
 
         try
@@ -211,7 +289,30 @@ public sealed partial class ModpacksViewModel(
 
     private bool CanSearch()
     {
-        return !IsBusy;
+        return !IsBusy && !IsLoadingMore;
+    }
+
+    private void RefreshCategoriesForProvider()
+    {
+        var source = IsCurseForgeProvider ? CurseForgeCategories : ModrinthCategories;
+        _suppressCategorySearch = true;
+        try
+        {
+            Categories.Clear();
+            foreach (var category in source)
+            {
+                Categories.Add(category);
+            }
+
+            if (!Categories.Contains(SelectedCategory))
+            {
+                SelectedCategory = "All";
+            }
+        }
+        finally
+        {
+            _suppressCategorySearch = false;
+        }
     }
 
     partial void OnSelectedModpackChanged(ModpackCardViewModel? value)
@@ -220,12 +321,29 @@ public sealed partial class ModpacksViewModel(
         OnPropertyChanged(nameof(HasSelectedModpack));
     }
 
-    partial void OnSelectedProviderChanged(string value) => _ = SearchAsync();
+    partial void OnSelectedProviderChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsCurseForgeProvider));
+        OnPropertyChanged(nameof(LoadingResultsLabel));
+        RefreshCategoriesForProvider();
+        _ = SearchAsync();
+    }
+
+    partial void OnSelectedCategoryChanged(string value)
+    {
+        if (_suppressCategorySearch)
+        {
+            return;
+        }
+
+        _ = SearchAsync();
+    }
 
     partial void OnIsBusyChanged(bool value)
     {
         SearchCommand.NotifyCanExecuteChanged();
         InstallCommand.NotifyCanExecuteChanged();
+        LoadMoreCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanCancelInstall));
         CancelInstallCommand.NotifyCanExecuteChanged();
     }
@@ -234,6 +352,17 @@ public sealed partial class ModpacksViewModel(
     {
         OnPropertyChanged(nameof(ShowLoadingResults));
         OnPropertyChanged(nameof(ShowEmptyResults));
+    }
+
+    partial void OnIsLoadingMoreChanged(bool value)
+    {
+        SearchCommand.NotifyCanExecuteChanged();
+        LoadMoreCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnCanLoadMoreChanged(bool value)
+    {
+        LoadMoreCommand.NotifyCanExecuteChanged();
     }
 
     protected override void OnErrorStateChanged()
@@ -247,5 +376,20 @@ public sealed partial class ModpacksViewModel(
         OnPropertyChanged(nameof(ShowLoadingResults));
         OnPropertyChanged(nameof(ShowEmptyResults));
         OnPropertyChanged(nameof(ResultCountLabel));
+        OnPropertyChanged(nameof(LoadingResultsLabel));
+        LoadMoreCommand.NotifyCanExecuteChanged();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _installCancellationSource?.Cancel();
+        _installCancellationSource?.Dispose();
+        _installCancellationSource = null;
     }
 }

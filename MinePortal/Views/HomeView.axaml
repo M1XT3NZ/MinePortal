@@ -7,38 +7,22 @@
                                 x:DataType="vm:HomeViewModel">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="20">
-            <Border Classes="card" Padding="14,12">
+            <Border Classes="card"
+                    Padding="14,12"
+                    IsVisible="{Binding !IsAccountSignedIn}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                     <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="Account" Classes="muted" FontSize="11" />
-                        <TextBlock Text="{Binding AccountDisplayName}"
-                                   FontWeight="SemiBold"
-                                   FontSize="15"
-                                   TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding AccountDetail}"
+                        <TextBlock Text="Sign in required" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock Text="Sign in with Microsoft to launch online."
                                    Classes="secondary"
                                    FontSize="12"
-                                   TextTrimming="CharacterEllipsis" />
+                                   TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                VerticalAlignment="Center">
-                        <Button Command="{Binding SignInCommand}"
-                                Classes="primary"
-                                Content="Sign in"
-                                IsVisible="{Binding !IsAccountSignedIn}" />
-                        <Button Command="{Binding GoToAccountsCommand}"
-                                Classes="secondary"
-                                Content="Manage account"
-                                IsVisible="{Binding IsAccountSignedIn}" />
-                        <Button Command="{Binding GoToDiscoverCommand}"
-                                Classes="secondary"
-                                Content="Browse packs" />
-                        <Button Command="{Binding CreateInstanceCommand}"
-                                Classes="primary"
-                                Content="New instance" />
-                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Command="{Binding SignInCommand}"
+                            Classes="primary"
+                            Content="Sign in"
+                            VerticalAlignment="Center" />
                 </Grid>
             </Border>
 
@@ -84,12 +68,6 @@
                                      IsIndeterminate="True"
                                      VerticalAlignment="Center"
                                      IsVisible="{Binding IsLoading}" />
-                        <TextBlock Text="{Binding StatusMessage}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"
-                                   MaxWidth="320" />
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
@@ -98,9 +76,25 @@
                         <Button Command="{Binding ImportCommand}"
                                 Classes="secondary"
                                 Content="Import" />
+                        <Button Command="{Binding ImportPrismFolderCommand}"
+                                Classes="secondary"
+                                Content="Import Prism/MultiMC" />
                         <Button Command="{Binding ExportCommand}"
                                 Classes="secondary"
-                                Content="Export" />
+                                Content="{Binding ExportButtonLabel}"
+                                ToolTip.Tip="{Binding ExportButtonTooltip}" />
+                        <Button Command="{Binding ExportPlainGameFilesCommand}"
+                                Classes="secondary"
+                                Content="Export game files"
+                                ToolTip.Tip="Zip only the Minecraft game folder (no instance metadata)" />
+                        <Button Command="{Binding ExportPrismFolderCommand}"
+                                Classes="secondary"
+                                Content="Export Prism/MultiMC"
+                                ToolTip.Tip="Write instance.cfg, mmc-pack.json, and a minecraft/ folder for Prism or MultiMC" />
+                        <Button Command="{Binding OpenDownloadsCommand}"
+                                Classes="ghost"
+                                Content="Downloads"
+                                IsVisible="{Binding IsBusy}" />
                         <Button Command="{Binding CancelMaintenanceCommand}"
                                 Classes="ghost"
                                 Content="Cancel"
@@ -110,6 +104,12 @@
                                 Content="Create" />
                     </StackPanel>
                 </Grid>
+
+                <TextBlock Text="{Binding StatusMessage}"
+                           Classes="muted"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding ShowStatusMessage}" />
 
                 <Border Classes="card"
                         Padding="28"

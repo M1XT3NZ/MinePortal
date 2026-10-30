@@ -309,10 +309,16 @@
                                         <ProgressBar Width="48"
                                                      IsIndeterminate="True"
                                                      IsVisible="{Binding IsContentBusy}" />
+                                        <Button Command="{Binding CancelContentCommand}"
+                                                Content="Cancel"
+                                                IsVisible="{Binding CanCancelContent}" />
                                         <Button Command="{Binding ToggleModBrowserCommand}"
-                                                Content="Browse mods"
-                                                IsVisible="{Binding IsContentAvailable}" />
+                                                Content="{Binding BrowseCurseForgeButtonLabel}"
+                                                IsVisible="{Binding IsCurseForgeContentBrowserCategory}" />
                                         <Button Command="{Binding RefreshContentCommand}" Content="Refresh" />
+                                        <Button Command="{Binding AddContentFilesCommand}"
+                                                Content="Add files"
+                                                IsVisible="{Binding IsContentAvailable}" />
                                         <Button Command="{Binding OpenContentFolderCommand}" Content="Open folder" />
                                     </StackPanel>
                                 </Grid>
@@ -320,11 +326,25 @@
                                 <Border Classes="card"
                                         IsVisible="{Binding IsModBrowserVisible}">
                                     <StackPanel Spacing="10">
-                                        <TextBlock Text="Browse CurseForge mods"
-                                                   FontWeight="SemiBold" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{Binding CurseForgeBrowserTitle}"
+                                                           FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding ContentBrowserSubtitle}"
+                                                           Classes="muted"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <ComboBox Grid.Column="1"
+                                                      ItemsSource="{Binding ModProviders}"
+                                                      SelectedItem="{Binding SelectedModProvider}"
+                                                      IsVisible="{Binding IsCurseForgeContentBrowserCategory}"
+                                                      MinWidth="120"
+                                                      VerticalAlignment="Top" />
+                                        </Grid>
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                             <TextBox Text="{Binding ModSearchQuery}"
-                                                     PlaceholderText="Search mods for this Minecraft version" />
+                                                     PlaceholderText="{Binding CurseForgeSearchPlaceholder}" />
                                             <Button Grid.Column="1"
                                                     Command="{Binding SearchModsCommand}"
                                                     Content="Search" />
@@ -353,7 +373,7 @@
                                         </ComboBox>
                                         <Button Command="{Binding InstallSelectedModCommand}"
                                                 Classes="primary"
-                                                Content="Install selected mod"
+                                                Content="{Binding InstallCurseForgeSelectionLabel}"
                                                 HorizontalAlignment="Left"
                                                 IsVisible="{Binding HasModFiles}" />
                                     </StackPanel>
@@ -450,7 +470,9 @@
                         </Border>
 
                         <Border Classes="card"
-                                IsVisible="{Binding IsContentAvailable}">
+                                IsVisible="{Binding IsContentAvailable}"
+                                x:Name="ContentFilesCard"
+                                DragDrop.AllowDrop="True">
                             <StackPanel Spacing="8">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                     <TextBlock Text="{Binding ContentCategoryTitle}"
@@ -474,8 +496,18 @@
                                                TextAlignment="Center" />
                                 </Border>
 
-                                <ItemsControl ItemsSource="{Binding Mods}" IsVisible="{Binding IsModsCategory}">
-                                    <ItemsControl.ItemTemplate>
+                                <ListBox ItemsSource="{Binding Mods}"
+                                         IsVisible="{Binding IsModsCategory}"
+                                         MaxHeight="420"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="models:InstanceContentItem">
                                             <Border Padding="12"
                                                     Margin="0,0,0,6"
@@ -523,8 +555,8 @@
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
 
                                 <ItemsControl ItemsSource="{Binding ResourcePacks}" IsVisible="{Binding IsResourcePacksCategory}">
                                     <ItemsControl.ItemTemplate>
@@ -869,6 +901,61 @@
                                            FontSize="11"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding !IsModpackInstance}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card" IsVisible="{Binding IsLoaderEditable}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Mod loader" FontSize="18" FontWeight="SemiBold" />
+
+                                <ComboBox ItemsSource="{Binding LoaderKindChoices}"
+                                          SelectedItem="{Binding SelectedLoaderKindChoice}"
+                                          HorizontalAlignment="Stretch">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:LoaderKindChoice">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <ComboBox ItemsSource="{Binding AvailableLoaderVersions}"
+                                          SelectedItem="{Binding SelectedLoaderVersion}"
+                                          MaxDropDownHeight="360"
+                                          HorizontalAlignment="Stretch"
+                                          IsVisible="{Binding RequiresLoaderVersion}"
+                                          IsEnabled="{Binding CanChooseLoaderVersion}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:MinecraftModLoaderIndex">
+                                            <Grid ColumnDefinitions="*,Auto" MinWidth="280">
+                                                <TextBlock Text="{Binding Name}" />
+                                                <StackPanel Grid.Column="1"
+                                                            Orientation="Horizontal"
+                                                            Spacing="6"
+                                                            Margin="12,0,0,0">
+                                                    <TextBlock Text="Recommended"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               IsVisible="{Binding Recommended}" />
+                                                    <TextBlock Text="Latest"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               IsVisible="{Binding Latest}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <TextBlock Text="Open this tab to load loader versions for the selected Minecraft release."
+                                           Classes="muted"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding RequiresLoaderVersion}" />
+                                <TextBlock Text="Saving installs the selected loader. Progress appears on Downloads."
+                                           Classes="muted"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding RequiresLoaderVersion}" />
                             </StackPanel>
                         </Border>
 

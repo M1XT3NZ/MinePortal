@@ -42,7 +42,7 @@ public partial class App : Application
         services.AddSingleton(_ =>
         {
             var httpClient = new HttpClient();
-            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("MinePortal/0.1.0");
+            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"MinePortal/{Constants.ApplicationVersion}");
             return httpClient;
         });
         services.AddSingleton<CmlibMinecraftLauncherService>();
@@ -61,6 +61,7 @@ public partial class App : Application
         services.AddSingleton<IConfirmationDialogService, ConfirmationDialogService>();
         services.AddSingleton<IModpackInstallDialogService, ModpackInstallDialogService>();
         services.AddSingleton<IRemoteImageService, RemoteImageService>();
+        services.AddSingleton<IInstanceIconCacheService, InstanceIconCacheService>();
         services.AddSingleton<DownloadService>();
         services.AddSingleton<IDownloadService>(provider => provider.GetRequiredService<DownloadService>());
         services.AddSingleton<ILauncherDownloadReporter>(provider => provider.GetRequiredService<DownloadService>());
@@ -68,10 +69,15 @@ public partial class App : Application
         services.AddSingleton<IInstanceService, InstanceService>();
         services.AddSingleton<IInstanceImportExportService, InstanceImportExportService>();
         services.AddSingleton<IInstanceContentService, InstanceContentService>();
+        services.AddSingleton<IInstanceScreenshotService, InstanceScreenshotService>();
+        services.AddSingleton<IInstanceServerListService, InstanceServerListService>();
+        services.AddSingleton<ILauncherUpdateService, LauncherUpdateService>();
+        services.AddSingleton<IPluginService, PluginService>();
         services.AddSingleton<ISettingsService, SettingsService>();
 
         services.AddSingleton<MainWindowViewModel>();
         services.AddTransient<HomeViewModel>();
+        services.AddTransient<InstanceDetailViewModel>();
         services.AddTransient<InstanceEditorViewModel>();
         services.AddTransient<ModpacksViewModel>();
         services.AddTransient<DownloadsViewModel>();

@@ -28,9 +28,31 @@ public sealed partial class ModpackInstallDialogViewModel : ViewModelBase
             AvailableVersions.Add(version);
         }
 
-        SelectedVersion = AvailableVersions.FirstOrDefault(
-                              version => version.FileId == modpack.CurseForgeFileId)
-                          ?? AvailableVersions.FirstOrDefault();
+        SelectedVersion = SelectDefaultVersion(modpack, AvailableVersions);
+    }
+
+    private static ModpackFileVersion? SelectDefaultVersion(
+        Modpack modpack,
+        IEnumerable<ModpackFileVersion> versions)
+    {
+        if (!string.IsNullOrWhiteSpace(modpack.ModrinthProjectId)
+            || string.Equals(modpack.Provider, "Modrinth", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.IsNullOrWhiteSpace(modpack.ModrinthVersionId))
+            {
+                var byModrinthId = versions.FirstOrDefault(version =>
+                    string.Equals(version.ModrinthVersionId, modpack.ModrinthVersionId, StringComparison.OrdinalIgnoreCase));
+                if (byModrinthId is not null)
+                {
+                    return byModrinthId;
+                }
+            }
+
+            return versions.OrderByDescending(version => version.ReleaseDate).FirstOrDefault();
+        }
+
+        return versions.FirstOrDefault(version => version.FileId == modpack.CurseForgeFileId)
+               ?? versions.FirstOrDefault();
     }
 
     public string ModpackName { get; }

@@ -65,6 +65,46 @@ public sealed class ModpackInstallTests
         Assert.Equal(900, options.Configuration.ScreenHeight);
     }
 
+    [Fact]
+    public void Dialog_DefaultsToModrinthVersionIdNotCurseForgeFileId()
+    {
+        var older = new ModpackFileVersion(
+            1,
+            "Older",
+            "older.mrpack",
+            DateTimeOffset.UtcNow.AddDays(-10),
+            "Minecraft 1.21.1",
+            ["1.21.1"])
+        {
+            ModrinthVersionId = "mr-old"
+        };
+        var newer = new ModpackFileVersion(
+            2,
+            "Newer",
+            "newer.mrpack",
+            DateTimeOffset.UtcNow,
+            "Minecraft 1.21.1",
+            ["1.21.1"])
+        {
+            ModrinthVersionId = "mr-new"
+        };
+        var modpack = CreateModpack() with
+        {
+            Provider = "Modrinth",
+            ModrinthProjectId = "proj",
+            ModrinthVersionId = "mr-old",
+            CurseForgeFileId = 2
+        };
+
+        var viewModel = new ModpackInstallDialogViewModel(
+            modpack,
+            [newer, older],
+            new LauncherSettings(),
+            Unused<IFilePickerService>());
+
+        Assert.Equal("mr-old", viewModel.SelectedVersion?.ModrinthVersionId);
+    }
+
     private static ModpacksViewModel CreateViewModel(
         ModpackInstallOptions? dialogResult,
         Action<ModpackInstallOptions> onInstall)
@@ -90,12 +130,18 @@ public sealed class ModpackInstallTests
             _ => throw new NotSupportedException(method.Name)
         });
         var remoteImageService = Unused<IRemoteImageService>();
+        var navigationService = CreateProxy<INavigationService>((method, _) => method.Name switch
+        {
+            nameof(INavigationService.NavigateTo) => null!,
+            _ => throw new NotSupportedException(method.Name)
+        });
         var viewModel = new ModpacksViewModel(
             curseForgeService,
             Unused<IModrinthService>(),
             remoteImageService,
             settingsService,
-            dialogService)
+            dialogService,
+            navigationService)
         {
             SelectedModpack = new ModpackCardViewModel(modpack, remoteImageService)
         };

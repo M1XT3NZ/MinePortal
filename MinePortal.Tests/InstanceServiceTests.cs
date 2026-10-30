@@ -45,6 +45,117 @@ public sealed class InstanceServiceTests : IDisposable
         Assert.False(updated.HasUpdate);
     }
 
+    [Fact]
+    public async Task UpdateModrinthMetadataAsync_UpdatesVersionAndUpdateState()
+    {
+        var service = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        var created = await service.CreateModrinthInstanceAsync(
+            new MinecraftInstanceConfiguration
+            {
+                Name = "MR Pack",
+                MinecraftVersion = "1.21.1",
+                GameDirectory = Path.Combine(_tempDirectory, "mr-pack")
+            },
+            "neoforge-21.1.234",
+            "project-abc",
+            "version-old",
+            "mr-pack",
+            "https://example.com/mr.png");
+        await service.SetInstanceUpdateStateAsync(created.Id, true);
+
+        var updated = await service.UpdateModrinthMetadataAsync(
+            created.Id,
+            "version-new",
+            "1.21.1",
+            "neoforge-21.1.240",
+            hasUpdate: false);
+
+        Assert.Equal("version-new", updated.ModrinthVersionId);
+        Assert.Equal("neoforge-21.1.240", updated.ModLoaderVersion);
+        Assert.False(updated.HasUpdate);
+        Assert.Equal("project-abc", updated.ModrinthProjectId);
+    }
+
+    [Fact]
+    public async Task CreateModLoaderInstanceAsync_PersistsLoaderTypeAndVersion()
+    {
+        var service = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        var created = await service.CreateModLoaderInstanceAsync(
+            new MinecraftInstanceConfiguration
+            {
+                Name = "Fabric test",
+                MinecraftVersion = "1.21.1",
+                GameDirectory = Path.Combine(_tempDirectory, "fabric")
+            },
+            InstanceType.Fabric,
+            "fabric-0.16.9");
+
+        Assert.Equal(InstanceType.Fabric, created.Type);
+        Assert.Equal("fabric-0.16.9", created.ModLoaderVersion);
+    }
+
+    [Fact]
+    public async Task UpdateInstanceAsync_UpdatesLoaderFieldsForNonModpackInstances()
+    {
+        var service = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        var created = await service.CreateVanillaInstanceAsync(
+            new MinecraftInstanceConfiguration
+            {
+                Name = "Upgrade me",
+                MinecraftVersion = "1.21.1",
+                GameDirectory = Path.Combine(_tempDirectory, "upgrade")
+            });
+
+        var updated = await service.UpdateInstanceAsync(
+            created.Id,
+            new MinecraftInstanceConfiguration
+            {
+                Name = created.Name,
+                MinecraftVersion = created.MinecraftVersion,
+                GameDirectory = created.GameDirectory,
+                InstanceType = InstanceType.Forge,
+                ModLoaderVersion = "forge-51.0.33"
+            });
+
+        Assert.Equal(InstanceType.Forge, updated.Type);
+        Assert.Equal("forge-51.0.33", updated.ModLoaderVersion);
+    }
+
+    [Fact]
+    public async Task SetInstanceIconAsync_PersistsUrlAndPath()
+    {
+        var service = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        var created = await service.CreateCurseForgeInstanceAsync(
+            new MinecraftInstanceConfiguration
+            {
+                Name = "Pack",
+                MinecraftVersion = "1.21.1",
+                GameDirectory = Path.Combine(_tempDirectory, "pack-icon")
+            },
+            "neoforge-21.1.234",
+            925200,
+            8323938,
+            "pack",
+            "Pack",
+            400,
+            "https://example.com/icon.png");
+
+        var iconPath = Path.Combine(_tempDirectory, "cache", "icons", $"{created.Id}.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(iconPath)!);
+        await File.WriteAllBytesAsync(iconPath, [0x89, 0x50, 0x4E, 0x47]);
+
+        var updated = await service.SetInstanceIconAsync(
+            created.Id,
+            "https://example.com/icon.png",
+            iconPath);
+
+        Assert.Equal("https://example.com/icon.png", updated.IconUrl);
+        Assert.Equal(iconPath, updated.IconPath);
+
+        var reloaded = (await service.GetInstancesAsync()).Single(instance => instance.Id == created.Id);
+        Assert.Equal(iconPath, reloaded.IconPath);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDirectory))
@@ -70,5 +181,9 @@ public sealed class InstanceServiceTests : IDisposable
         public string AccountsFilePath { get; } = Path.Combine(rootDirectory, "config", "accounts.json");
 
         public string DownloadHistoryFilePath { get; } = Path.Combine(rootDirectory, "config", "download-history.json");
+
+        public string PluginsDirectory { get; } = Path.Combine(rootDirectory, "plugins");
+
+        public string IconsDirectory { get; } = Path.Combine(rootDirectory, "cache", "icons");
     }
 }

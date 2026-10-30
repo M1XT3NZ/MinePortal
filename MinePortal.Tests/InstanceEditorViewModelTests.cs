@@ -30,6 +30,7 @@ public sealed class InstanceEditorViewModelTests : IDisposable
         Assert.Equal("Test instance", viewModel.InstanceName);
         Assert.True(viewModel.IsOverviewSection);
         Assert.Equal(1, viewModel.EnabledModCount);
+        Assert.Empty(viewModel.Mods);
         Assert.False(viewModel.HasError);
 
         await viewModel.SelectSectionCommand.ExecuteAsync("Content");
@@ -54,8 +55,37 @@ public sealed class InstanceEditorViewModelTests : IDisposable
         Assert.True(viewModel.IsCreateMode);
         Assert.False(viewModel.IsEditingExistingInstance);
         Assert.Equal("New Vanilla Instance", viewModel.InstanceName);
+        Assert.Equal(InstanceType.Vanilla, viewModel.SelectedLoaderKindChoice?.Type);
         Assert.NotNull(viewModel.SelectedMinecraftVersion);
         Assert.False(viewModel.HasError);
+    }
+
+    [Fact]
+    public async Task SaveCommand_StaysEnabledForModpackAfterJavaChangeWithoutLoadingVersions()
+    {
+        var instance = CreateInstance() with
+        {
+            Type = InstanceType.CurseForge,
+            CurseForgeProjectId = 925200,
+            CurseForgeFileId = 111,
+            JavaExecutablePath = string.Empty
+        };
+        var viewModel = CreateViewModel(instance);
+
+        viewModel.OpenForEdit(instance.Id);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.IsModpackInstance);
+        Assert.Null(viewModel.SelectedModpackVersion);
+        Assert.True(viewModel.SaveCommand.CanExecute(null));
+
+        await viewModel.SelectSectionCommand.ExecuteAsync("Java");
+        var customJava = viewModel.JavaChoices.First(choice => !string.IsNullOrWhiteSpace(choice.Path));
+        viewModel.SelectedJavaChoice = customJava;
+
+        Assert.Equal(customJava.Path, viewModel.JavaExecutablePath);
+        Assert.True(viewModel.HasUnsavedChanges);
+        Assert.True(viewModel.SaveCommand.CanExecute(null));
     }
 
     public void Dispose()
@@ -121,6 +151,7 @@ public sealed class InstanceEditorViewModelTests : IDisposable
             instanceService,
             minecraftService,
             Unused<ICurseForgeService>(),
+            Unused<IModrinthService>(),
             Unused<IModLoaderPreparationService>(),
             settingsService,
             Unused<IFilePickerService>(),
@@ -186,5 +217,9 @@ public sealed class InstanceEditorViewModelTests : IDisposable
         public string AccountsFilePath { get; } = Path.Combine(rootDirectory, "config", "accounts.json");
 
         public string DownloadHistoryFilePath { get; } = Path.Combine(rootDirectory, "config", "download-history.json");
+
+        public string PluginsDirectory { get; } = Path.Combine(rootDirectory, "plugins");
+
+        public string IconsDirectory { get; } = Path.Combine(rootDirectory, "cache", "icons");
     }
 }

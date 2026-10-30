@@ -11,12 +11,17 @@ public sealed class CurseForgeService(
     HttpClient httpClient,
     IAppDataPaths appDataPaths,
     IInstanceService instanceService,
+    IInstanceIconCacheService iconCacheService,
     ILauncherDownloadReporter downloadReporter) : ICurseForgeService
 {
     private const string BaseUrl = "https://api.curseforge.com";
     private const int MinecraftGameId = 432;
     private const int MinecraftModpacksClassId = 4471;
     private const int MinecraftModsClassId = 6;
+    private const int MinecraftResourcePacksClassId = 12;
+    private const int MinecraftShadersClassId = 6552;
+    private const int CurseForgeRequiredDependencyRelationType = 3;
+    private const int CurseForgeFileReleaseTypeRelease = 1;
     private const int MaxParallelModDownloads = 8;
     private const string DeveloperApiKeyEnvironmentVariable = "MINEPORTAL_CURSEFORGE_API_KEY";
     private const string ManifestSnapshotFileName = "mineportal-curseforge-manifest.json";
@@ -34,10 +39,14 @@ public sealed class CurseForgeService(
     public async Task<IReadOnlyList<Modpack>> SearchModpacksAsync(
         string query,
         string? category,
+        int offset = 0,
+        int pageSize = 25,
         CancellationToken cancellationToken = default)
     {
         var apiKey = GetApiKey();
         var searchFilter = NormalizeSearchFilter(query, category);
+        var safePageSize = Math.Clamp(pageSize, 1, 50);
+        var safeOffset = Math.Max(0, offset);
         var uri = BuildUri(
             "/v1/mods/search",
             new Dictionary<string, string?>
@@ -47,7 +56,8 @@ public sealed class CurseForgeService(
                 ["searchFilter"] = searchFilter,
                 ["sortField"] = "2",
                 ["sortOrder"] = "desc",
-                ["pageSize"] = "25"
+                ["pageSize"] = safePageSize.ToString(),
+                ["index"] = safeOffset.ToString()
             });
 
         using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
@@ -66,12 +76,27 @@ public sealed class CurseForgeService(
         string? modLoader,
         CancellationToken cancellationToken = default)
     {
+        return await SearchContentAsync(
+            query,
+            MinecraftModsClassId,
+            minecraftVersion,
+            modLoader,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ContentMod>> SearchContentAsync(
+        string query,
+        int classId,
+        string? minecraftVersion,
+        string? modLoader,
+        CancellationToken cancellationToken = default)
+    {
         var apiKey = GetApiKey();
         var searchFilter = string.IsNullOrWhiteSpace(query) ? string.Empty : query.Trim();
         var parameters = new Dictionary<string, string?>
         {
             ["gameId"] = MinecraftGameId.ToString(),
-            ["classId"] = MinecraftModsClassId.ToString(),
+            ["classId"] = classId.ToString(),
             ["searchFilter"] = searchFilter,
             ["sortField"] = "2",
             ["sortOrder"] = "desc",
@@ -129,10 +154,11 @@ public sealed class CurseForgeService(
             .ToList();
     }
 
-    public async Task InstallModAsync(
+    public async Task<ContentInstallResult> InstallModAsync(
         MinecraftInstance instance,
         ContentMod mod,
         ContentModFile file,
+        InstanceContentCategory category = InstanceContentCategory.Mods,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(instance.GameDirectory))
@@ -140,17 +166,40 @@ public sealed class CurseForgeService(
             throw new InvalidOperationException("The instance game directory is missing.");
         }
 
-        if (string.IsNullOrWhiteSpace(file.DownloadUrl))
+        if (mod.CurseForgeProjectId <= 0 || !int.TryParse(file.Id, out var primaryFileId) || primaryFileId <= 0)
         {
-            throw new InvalidOperationException("The selected mod file has no download URL.");
+            throw new InvalidOperationException("The selected CurseForge file is invalid.");
         }
 
-        var modsDirectory = Path.Combine(instance.GameDirectory, "mods");
+        var apiKey = GetApiKey();
+        var gameDirectory = Path.GetFullPath(instance.GameDirectory);
+        var modsDirectory = Path.Combine(gameDirectory, "mods");
+        var primaryDirectory = category switch
+        {
+            InstanceContentCategory.ResourcePacks => Path.Combine(gameDirectory, "resourcepacks"),
+            InstanceContentCategory.ShaderPacks => Path.Combine(gameDirectory, "shaderpacks"),
+            _ => modsDirectory
+        };
+        Directory.CreateDirectory(primaryDirectory);
         Directory.CreateDirectory(modsDirectory);
-        var destinationPath = Path.Combine(modsDirectory, file.FileName);
+
+        var loaderGameVersion = GetLoaderGameVersion(instance.ModLoaderVersion);
+        var installPlan = await ResolveModInstallPlanAsync(
+            mod.CurseForgeProjectId,
+            primaryFileId,
+            primaryDirectory,
+            modsDirectory,
+            instance.MinecraftVersion,
+            loaderGameVersion,
+            apiKey,
+            cancellationToken);
+
+        var dependencyCount = Math.Max(0, installPlan.Count - 1);
         var operation = downloadReporter.StartOperation(
-            $"Install mod {mod.Name}",
-            $"Downloading {file.FileName} for {instance.Name}.",
+            $"Install {mod.Name}",
+            dependencyCount > 0
+                ? $"Downloading {mod.Name} and {dependencyCount} required dependencies for {instance.Name}."
+                : $"Downloading {file.FileName} for {instance.Name}.",
             cancellationToken,
             persistToHistory: true);
         var operationId = operation.Id;
@@ -158,8 +207,19 @@ public sealed class CurseForgeService(
 
         try
         {
-            await DownloadFileAsync(new Uri(file.DownloadUrl), destinationPath, operationId, cancellationToken);
-            downloadReporter.CompleteOperation(operationId, $"{mod.Name} installed into {instance.Name}.");
+            var managedFiles = await DownloadInstallPlanAsync(installPlan, apiKey, operationId, cancellationToken);
+
+            if (instance.Type == InstanceType.CurseForge && managedFiles.Count > 0)
+            {
+                await MergeManagedFilesSnapshotAsync(gameDirectory, managedFiles, cancellationToken);
+            }
+
+            downloadReporter.CompleteOperation(
+                operationId,
+                dependencyCount > 0
+                    ? $"{mod.Name} and {dependencyCount} dependencies installed into {instance.Name}."
+                    : $"{mod.Name} installed into {instance.Name}.");
+            return new ContentInstallResult(dependencyCount);
         }
         catch (OperationCanceledException)
         {
@@ -171,6 +231,46 @@ public sealed class CurseForgeService(
             downloadReporter.FailOperation(operationId, exception.Message);
             throw;
         }
+    }
+
+    public async Task<int> CountInstallDependenciesAsync(
+        MinecraftInstance instance,
+        ContentMod mod,
+        ContentModFile file,
+        InstanceContentCategory category = InstanceContentCategory.Mods,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            throw new InvalidOperationException("The instance game directory is missing.");
+        }
+
+        if (mod.CurseForgeProjectId <= 0 || !int.TryParse(file.Id, out var primaryFileId) || primaryFileId <= 0)
+        {
+            throw new InvalidOperationException("The selected CurseForge file is invalid.");
+        }
+
+        var apiKey = GetApiKey();
+        var gameDirectory = Path.GetFullPath(instance.GameDirectory);
+        var modsDirectory = Path.Combine(gameDirectory, "mods");
+        var primaryDirectory = category switch
+        {
+            InstanceContentCategory.ResourcePacks => Path.Combine(gameDirectory, "resourcepacks"),
+            InstanceContentCategory.ShaderPacks => Path.Combine(gameDirectory, "shaderpacks"),
+            _ => modsDirectory
+        };
+        var loaderGameVersion = GetLoaderGameVersion(instance.ModLoaderVersion);
+        var installPlan = await ResolveModInstallPlanAsync(
+            mod.CurseForgeProjectId,
+            primaryFileId,
+            primaryDirectory,
+            modsDirectory,
+            instance.MinecraftVersion,
+            loaderGameVersion,
+            apiKey,
+            cancellationToken);
+
+        return Math.Max(0, installPlan.Count - 1);
     }
 
     public async Task<MinecraftInstance> InstallModpackAsync(
@@ -263,6 +363,7 @@ public sealed class CurseForgeService(
                 requiredFiles.Count,
                 modpack.IconUrl,
                 cancellationToken);
+            instance = await PersistCachedIconAsync(instance, modpack.IconUrl, cancellationToken);
 
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} installed.");
             return instance;
@@ -295,6 +396,81 @@ public sealed class CurseForgeService(
             .ThenByDescending(file => file.Id)
             .Select(MapModpackFileVersion)
             .ToList();
+    }
+
+    public async Task<string?> GetProjectIconUrlAsync(int projectId, CancellationToken cancellationToken = default)
+    {
+        var mod = await GetProjectAsync(projectId, cancellationToken);
+        var logo = mod?.Logo;
+        return string.IsNullOrWhiteSpace(logo?.ThumbnailUrl) ? logo?.Url : logo.ThumbnailUrl;
+    }
+
+    public async Task<string?> GetProjectDescriptionHtmlAsync(int projectId, CancellationToken cancellationToken = default)
+    {
+        if (projectId <= 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var apiKey = GetApiKey();
+            using var request = CreateRequest(
+                HttpMethod.Get,
+                new Uri($"{BaseUrl}/v1/mods/{projectId}/description"),
+                apiKey);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                var payload = await ReadApiResponseAsync<CurseForgeDataResponse<string>>(response, cancellationToken);
+                if (!string.IsNullOrWhiteSpace(payload.Data))
+                {
+                    return payload.Data;
+                }
+            }
+        }
+        catch
+        {
+            // Fall through to summary from the mod endpoint.
+        }
+
+        var mod = await GetProjectAsync(projectId, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(mod?.Summary))
+        {
+            return $"<p>{System.Net.WebUtility.HtmlEncode(mod.Summary)}</p>";
+        }
+
+        return null;
+    }
+
+    public async Task<string?> GetProjectWebsiteUrlAsync(int projectId, CancellationToken cancellationToken = default)
+    {
+        var mod = await GetProjectAsync(projectId, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(mod?.Links?.WebsiteUrl))
+        {
+            return mod.Links.WebsiteUrl;
+        }
+
+        if (!string.IsNullOrWhiteSpace(mod?.Slug))
+        {
+            return $"https://www.curseforge.com/minecraft/modpacks/{mod.Slug}";
+        }
+
+        return null;
+    }
+
+    private async Task<CurseForgeMod?> GetProjectAsync(int projectId, CancellationToken cancellationToken)
+    {
+        if (projectId <= 0)
+        {
+            return null;
+        }
+
+        var apiKey = GetApiKey();
+        using var request = CreateRequest(HttpMethod.Get, new Uri($"{BaseUrl}/v1/mods/{projectId}"), apiKey);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeMod>>(response, cancellationToken);
+        return payload.Data;
     }
 
     public async Task<MinecraftInstance> CheckForUpdatesAsync(
@@ -386,6 +562,7 @@ public sealed class CurseForgeService(
         try
         {
             Directory.CreateDirectory(instance.GameDirectory);
+            var previousManagedFiles = await ReadManagedFilesSnapshotAsync(instance.GameDirectory, cancellationToken);
             var backupDirectory = await CreateUpdateBackupAsync(instance.GameDirectory, cancellationToken);
             downloadReporter.ReportTaskProgress(
                 operationId,
@@ -424,6 +601,11 @@ public sealed class CurseForgeService(
                 operationId,
                 cancellationToken);
             await WriteManagedFilesSnapshotAsync(instance.GameDirectory, managedFiles, cancellationToken);
+            PruneManagedModFiles(
+                instance.GameDirectory,
+                previousManagedFiles,
+                managedFiles,
+                cancellationToken);
 
             var minecraftVersion = string.IsNullOrWhiteSpace(manifest.Minecraft.Version)
                 ? instance.MinecraftVersion
@@ -492,21 +674,18 @@ public sealed class CurseForgeService(
         try
         {
             Directory.CreateDirectory(instance.GameDirectory);
-            var manifest = await ReadManifestSnapshotAsync(instance.GameDirectory, cancellationToken);
-            if (manifest is null)
-            {
-                var archivePath = await DownloadModpackArchiveAsync(
-                    instance.CurseForgeProjectId,
-                    instance.CurseForgeFileId,
-                    apiKey,
-                    operationId,
-                    cancellationToken);
-                manifest = await ExtractOverridesAndReadManifestAsync(
-                    archivePath,
-                    instance.GameDirectory,
-                    cancellationToken);
-                await WriteManifestSnapshotAsync(instance.GameDirectory, manifest, cancellationToken);
-            }
+            var previousManagedFiles = await ReadManagedFilesSnapshotAsync(instance.GameDirectory, cancellationToken);
+            var archivePath = await DownloadModpackArchiveAsync(
+                instance.CurseForgeProjectId,
+                instance.CurseForgeFileId,
+                apiKey,
+                operationId,
+                cancellationToken);
+            var manifest = await ExtractOverridesAndReadManifestAsync(
+                archivePath,
+                instance.GameDirectory,
+                cancellationToken);
+            await WriteManifestSnapshotAsync(instance.GameDirectory, manifest, cancellationToken);
 
             var modsDirectory = Path.Combine(instance.GameDirectory, "mods");
             Directory.CreateDirectory(modsDirectory);
@@ -521,6 +700,11 @@ public sealed class CurseForgeService(
                 operationId,
                 cancellationToken);
             await WriteManagedFilesSnapshotAsync(instance.GameDirectory, managedFiles, cancellationToken);
+            PruneManagedModFiles(
+                instance.GameDirectory,
+                previousManagedFiles,
+                managedFiles,
+                cancellationToken);
 
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} repaired.");
             return instance;
@@ -633,6 +817,7 @@ public sealed class CurseForgeService(
 
         return files
             .Where(file => IsCompatibleFile(file, minecraftVersion, loaderGameVersion))
+            .Where(file => file.ReleaseType == CurseForgeFileReleaseTypeRelease)
             .OrderByDescending(file => file.FileDate)
             .ThenByDescending(file => file.Id)
             .FirstOrDefault();
@@ -750,6 +935,183 @@ public sealed class CurseForgeService(
         return string.Empty;
     }
 
+    private async Task<IReadOnlyList<CurseForgeInstallTarget>> ResolveModInstallPlanAsync(
+        int primaryProjectId,
+        int primaryFileId,
+        string primaryDirectory,
+        string modsDirectory,
+        string minecraftVersion,
+        string loaderGameVersion,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        var installPlan = new List<CurseForgeInstallTarget>();
+        var seenFiles = new HashSet<(int ProjectId, int FileId)>();
+        var pendingDependencyModIds = new Queue<int>();
+
+        await EnqueueInstallTargetAsync(
+            installPlan,
+            seenFiles,
+            pendingDependencyModIds,
+            primaryProjectId,
+            primaryFileId,
+            primaryDirectory,
+            modsDirectory,
+            apiKey,
+            cancellationToken);
+
+        while (pendingDependencyModIds.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var dependencyModId = pendingDependencyModIds.Dequeue();
+            if (dependencyModId <= 0)
+            {
+                continue;
+            }
+
+            var compatibleFile = await GetLatestCompatibleFileAsync(
+                dependencyModId,
+                minecraftVersion,
+                loaderGameVersion,
+                apiKey,
+                cancellationToken);
+            if (compatibleFile is null)
+            {
+                throw new InvalidOperationException(
+                    $"Could not find a compatible CurseForge file for required dependency project {dependencyModId}.");
+            }
+
+            await EnqueueInstallTargetAsync(
+                installPlan,
+                seenFiles,
+                pendingDependencyModIds,
+                dependencyModId,
+                compatibleFile.Id,
+                modsDirectory,
+                modsDirectory,
+                apiKey,
+                cancellationToken);
+        }
+
+        return installPlan;
+    }
+
+    private async Task EnqueueInstallTargetAsync(
+        List<CurseForgeInstallTarget> installPlan,
+        HashSet<(int ProjectId, int FileId)> seenFiles,
+        Queue<int> pendingDependencyModIds,
+        int projectId,
+        int fileId,
+        string destinationDirectory,
+        string modsDirectory,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        if (!seenFiles.Add((projectId, fileId)))
+        {
+            return;
+        }
+
+        var trackInManagedSnapshot = string.Equals(
+            Path.GetFullPath(destinationDirectory),
+            Path.GetFullPath(modsDirectory),
+            StringComparison.OrdinalIgnoreCase);
+        installPlan.Add(new CurseForgeInstallTarget(projectId, fileId, destinationDirectory, trackInManagedSnapshot));
+
+        var metadata = await GetFileMetadataAsync(projectId, fileId, apiKey, cancellationToken);
+        foreach (var dependency in metadata.Dependencies)
+        {
+            if (dependency.RelationType != CurseForgeRequiredDependencyRelationType || dependency.ModId <= 0)
+            {
+                continue;
+            }
+
+            pendingDependencyModIds.Enqueue(dependency.ModId);
+        }
+    }
+
+    private async Task<IReadOnlyList<CurseForgeManagedFile>> DownloadInstallPlanAsync(
+        IReadOnlyList<CurseForgeInstallTarget> installPlan,
+        string apiKey,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        if (installPlan.Count == 0)
+        {
+            return [];
+        }
+
+        var completedCount = 0;
+        var failures = new List<string>();
+        var managedFiles = new List<CurseForgeManagedFile>();
+        var failuresGate = new object();
+
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Download content",
+            0,
+            installPlan.Count,
+            $"Downloading {installPlan.Count} CurseForge file(s).");
+
+        await Parallel.ForEachAsync(
+            installPlan,
+            new ParallelOptions
+            {
+                MaxDegreeOfParallelism = MaxParallelModDownloads,
+                CancellationToken = cancellationToken
+            },
+            async (target, token) =>
+            {
+                try
+                {
+                    var managedFile = await DownloadCurseForgeFileAsync(
+                        target.ProjectId,
+                        target.FileId,
+                        target.DestinationDirectory,
+                        apiKey,
+                        token);
+                    if (target.TrackInManagedSnapshot)
+                    {
+                        lock (failuresGate)
+                        {
+                            managedFiles.Add(managedFile);
+                        }
+                    }
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    lock (failuresGate)
+                    {
+                        failures.Add($"{target.ProjectId}/{target.FileId}: {exception.Message}");
+                    }
+                }
+                finally
+                {
+                    var completed = Interlocked.Increment(ref completedCount);
+                    downloadReporter.ReportTaskProgress(
+                        operationId,
+                        $"Download content {completed}/{installPlan.Count}",
+                        completed,
+                        installPlan.Count,
+                        $"Downloaded {completed}/{installPlan.Count} CurseForge file(s).");
+                }
+            });
+
+        if (failures.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Failed to download {failures.Count}/{installPlan.Count} CurseForge files. First failure: {failures[0]}");
+        }
+
+        return managedFiles
+            .OrderBy(file => file.FileName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     private async Task<string> DownloadModpackArchiveAsync(
         Modpack modpack,
         int fileId,
@@ -787,14 +1149,29 @@ public sealed class CurseForgeService(
         string apiKey,
         CancellationToken cancellationToken)
     {
-        var url = await GetDownloadUrlAsync(manifestFile.ProjectId, manifestFile.FileId, apiKey, cancellationToken);
+        return await DownloadCurseForgeFileAsync(
+            manifestFile.ProjectId,
+            manifestFile.FileId,
+            modsDirectory,
+            apiKey,
+            cancellationToken);
+    }
+
+    private async Task<CurseForgeManagedFile> DownloadCurseForgeFileAsync(
+        int projectId,
+        int fileId,
+        string destinationDirectory,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        var url = await GetDownloadUrlAsync(projectId, fileId, apiKey, cancellationToken);
         var fileName = GetSafeFileNameFromUri(url);
         if (string.IsNullOrWhiteSpace(Path.GetExtension(fileName)))
         {
-            fileName = $"{manifestFile.ProjectId}-{manifestFile.FileId}.jar";
+            fileName = $"{projectId}-{fileId}.jar";
         }
 
-        var destinationPath = Path.Combine(modsDirectory, fileName);
+        var destinationPath = Path.Combine(destinationDirectory, fileName);
         var partialPath = $"{destinationPath}.mineportal-part-{Guid.NewGuid():N}";
 
         try
@@ -810,7 +1187,7 @@ public sealed class CurseForgeService(
             }
 
             File.Move(partialPath, destinationPath, overwrite: true);
-            return new CurseForgeManagedFile(manifestFile.ProjectId, manifestFile.FileId, fileName);
+            return new CurseForgeManagedFile(projectId, fileId, fileName);
         }
         finally
         {
@@ -1094,6 +1471,28 @@ public sealed class CurseForgeService(
         return await JsonSerializer.DeserializeAsync<List<CurseForgeManagedFile>>(stream, JsonOptions, cancellationToken);
     }
 
+    private static void PruneManagedModFiles(
+        string instanceDirectory,
+        IReadOnlyList<CurseForgeManagedFile>? previousManagedFiles,
+        IReadOnlyList<CurseForgeManagedFile> nextManagedFiles,
+        CancellationToken cancellationToken)
+    {
+        var previousPaths = previousManagedFiles?
+            .Select(file => ToManagedModRelativePath(file.FileName))
+            .ToList();
+        var nextPaths = nextManagedFiles
+            .Select(file => ToManagedModRelativePath(file.FileName))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        InstanceManagedFilesPruner.PruneRemovedSnapshotFiles(
+            instanceDirectory,
+            previousPaths,
+            nextPaths,
+            cancellationToken);
+    }
+
+    private static string ToManagedModRelativePath(string fileName) =>
+        InstanceManagedFilesPruner.NormalizeRelativePath(Path.Combine("mods", fileName));
+
     private static async Task WriteManagedFilesSnapshotAsync(
         string instanceDirectory,
         IReadOnlyList<CurseForgeManagedFile> files,
@@ -1103,6 +1502,31 @@ public sealed class CurseForgeService(
         var path = Path.Combine(instanceDirectory, ManagedFilesSnapshotFileName);
         await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true);
         await JsonSerializer.SerializeAsync(stream, files, JsonOptions, cancellationToken);
+    }
+
+    private static async Task MergeManagedFilesSnapshotAsync(
+        string instanceDirectory,
+        IReadOnlyList<CurseForgeManagedFile> newFiles,
+        CancellationToken cancellationToken)
+    {
+        if (newFiles.Count == 0)
+        {
+            return;
+        }
+
+        var existingFiles = await ReadManagedFilesSnapshotAsync(instanceDirectory, cancellationToken) ?? [];
+        var mergedFiles = existingFiles.ToDictionary(file => (file.ProjectId, file.FileId));
+        foreach (var newFile in newFiles)
+        {
+            mergedFiles[(newFile.ProjectId, newFile.FileId)] = newFile;
+        }
+
+        await WriteManagedFilesSnapshotAsync(
+            instanceDirectory,
+            mergedFiles.Values
+                .OrderBy(file => file.FileName, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            cancellationToken);
     }
 
     private static async Task RemovePreviousManagedModsAsync(
@@ -1299,6 +1723,27 @@ public sealed class CurseForgeService(
             : category.Trim();
     }
 
+    private async Task<MinecraftInstance> PersistCachedIconAsync(
+        MinecraftInstance instance,
+        string? iconUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var iconPath = await iconCacheService.EnsureCachedAsync(instance.Id, iconUrl, cancellationToken);
+            if (string.IsNullOrWhiteSpace(iconPath) && string.IsNullOrWhiteSpace(iconUrl))
+            {
+                return instance;
+            }
+
+            return await instanceService.SetInstanceIconAsync(instance.Id, iconUrl, iconPath, cancellationToken);
+        }
+        catch
+        {
+            return instance;
+        }
+    }
+
     private static HttpRequestMessage CreateRequest(HttpMethod method, Uri uri, string apiKey)
     {
         var request = new HttpRequestMessage(method, uri);
@@ -1397,6 +1842,12 @@ public sealed class CurseForgeService(
         public string FileName { get; set; } = string.Empty;
     }
 
+    private sealed record CurseForgeInstallTarget(
+        int ProjectId,
+        int FileId,
+        string DestinationDirectory,
+        bool TrackInManagedSnapshot);
+
     private sealed class CurseForgeMod
     {
         public int Id { get; set; }
@@ -1405,7 +1856,11 @@ public sealed class CurseForgeService(
 
         public string Slug { get; set; } = string.Empty;
 
+        [JsonPropertyName("summary")]
         public string Summary { get; set; } = string.Empty;
+
+        [JsonPropertyName("description")]
+        public string Description { get; set; } = string.Empty;
 
         public long DownloadCount { get; set; }
 
@@ -1434,7 +1889,18 @@ public sealed class CurseForgeService(
 
         public DateTimeOffset FileDate { get; set; }
 
+        public int ReleaseType { get; set; }
+
         public List<string> GameVersions { get; set; } = [];
+
+        public List<CurseForgeFileDependency> Dependencies { get; set; } = [];
+    }
+
+    private sealed class CurseForgeFileDependency
+    {
+        public int ModId { get; set; }
+
+        public int RelationType { get; set; }
     }
 
     private sealed class CurseForgeFileIndex

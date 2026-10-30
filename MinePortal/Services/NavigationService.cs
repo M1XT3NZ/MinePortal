@@ -17,6 +17,11 @@ public sealed class NavigationService(IServiceProvider serviceProvider) : INavig
                 return;
             }
 
+            if (_currentViewModel is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
+
             _currentViewModel = value;
             CurrentViewModelChanged?.Invoke(this, value);
         }

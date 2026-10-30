@@ -21,10 +21,13 @@ public sealed record MemoryPreset(int MaxMb, string Label);
 
 public sealed record JavaChoice(string Path, string Label, string Detail);
 
+public sealed record LoaderKindChoice(InstanceType Type, string Label);
+
 public sealed partial class InstanceEditorViewModel(
     IInstanceService instanceService,
     IMinecraftService minecraftService,
     ICurseForgeService curseForgeService,
+    IModrinthService modrinthService,
     IModLoaderPreparationService modLoaderPreparationService,
     ISettingsService settingsService,
     IFilePickerService filePickerService,
@@ -34,22 +37,39 @@ public sealed partial class InstanceEditorViewModel(
     IInstanceContentService instanceContentService,
     IConfirmationDialogService confirmationDialogService,
     INavigationService navigationService,
-    IAppDataPaths appDataPaths) : PageViewModelBase("Instance Editor"), IInitializableViewModel
+    IAppDataPaths appDataPaths) : PageViewModelBase("Instance Editor"), IInitializableViewModel, IDisposable
 {
     private string? _editingInstanceId;
     private string? _lockedMinecraftVersionId;
     private int _currentModpackFileId;
+    private string _currentModrinthVersionId = string.Empty;
     private LauncherSettings? _settings;
     private CancellationTokenSource? _maintenanceCancellationSource;
+    private CancellationTokenSource? _loadCancellationSource;
+    private CancellationTokenSource? _contentCancellationSource;
+    private bool _disposed;
     private bool _isChangingEditableInstance;
     private bool _isPopulatingForm;
     private bool _isSyncingJavaChoice;
     private bool _javaChoicesLoaded;
+    private bool _contentItemsLoaded;
+    private bool _modpackVersionsLoaded;
+    private bool _loaderVersionsLoaded;
+    private InstanceType _storedInstanceType = InstanceType.Vanilla;
+    private string? _storedModLoaderVersion;
+    private string? _storedMinecraftVersion;
     private int _contentLoadVersion;
+    private int _summaryLoadVersion;
     private MinecraftInstanceConfiguration? _originalConfiguration;
 
     [ObservableProperty]
-    private string _editorTitle = "Create Vanilla Instance";
+    private LoaderKindChoice? _selectedLoaderKindChoice;
+
+    [ObservableProperty]
+    private MinecraftModLoaderIndex? _selectedLoaderVersion;
+
+    [ObservableProperty]
+    private string _editorTitle = "Create Instance";
 
     [ObservableProperty]
     private string _statusMessage = "Loading editor...";
@@ -72,6 +92,8 @@ public sealed partial class InstanceEditorViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanChooseModpackVersion))]
     [NotifyPropertyChangedFor(nameof(CanRepairModpack))]
+    [NotifyPropertyChangedFor(nameof(IsLoaderEditable))]
+    [NotifyPropertyChangedFor(nameof(RequiresLoaderVersion))]
     private bool _isModpackInstance;
 
     [ObservableProperty]
@@ -175,6 +197,17 @@ public sealed partial class InstanceEditorViewModel(
 
     public ObservableCollection<MinecraftVersion> AvailableVersions { get; } = [];
 
+    public ObservableCollection<MinecraftModLoaderIndex> AvailableLoaderVersions { get; } = [];
+
+    public IReadOnlyList<LoaderKindChoice> LoaderKindChoices { get; } =
+    [
+        new(InstanceType.Vanilla, "Vanilla"),
+        new(InstanceType.Forge, "Forge"),
+        new(InstanceType.NeoForge, "NeoForge"),
+        new(InstanceType.Fabric, "Fabric"),
+        new(InstanceType.Quilt, "Quilt")
+    ];
+
     public ObservableCollection<MinecraftInstance> EditableInstances { get; } = [];
 
     public ObservableCollection<ModpackFileVersion> AvailableModpackVersions { get; } = [];
@@ -207,6 +240,16 @@ public sealed partial class InstanceEditorViewModel(
     [ObservableProperty]
     private ContentModFile? _selectedModFile;
 
+    [ObservableProperty]
+    private string _selectedModProvider = "CurseForge";
+
+    public ObservableCollection<string> ModProviders { get; } = ["CurseForge", "Modrinth"];
+
+    public bool IsCurseForgeModProvider => SelectedModProvider == "CurseForge";
+
+    public bool UsesModrinthContentProvider =>
+        IsCurseForgeContentBrowserCategory && !IsCurseForgeModProvider;
+
     public bool HasModFiles => ModFiles.Count > 0;
 
     public bool IsEditingExistingInstance => !IsCreateMode;
@@ -219,9 +262,19 @@ public sealed partial class InstanceEditorViewModel(
 
     public bool CanCancelMaintenance => _maintenanceCancellationSource is { IsCancellationRequested: false };
 
+    public bool CanCancelContent => IsContentBusy
+                                    && _contentCancellationSource is { IsCancellationRequested: false };
+
     public bool IsFormEnabled => !IsBusy && IsEditorReady;
 
     public bool IsMinecraftVersionLocked => !IsMinecraftVersionEditable;
+
+    public bool IsLoaderEditable => !IsModpackInstance;
+
+    public bool RequiresLoaderVersion =>
+        IsLoaderEditable && SelectedLoaderKindChoice?.Type is not null and not InstanceType.Vanilla;
+
+    public bool CanChooseLoaderVersion => RequiresLoaderVersion && AvailableLoaderVersions.Count > 0;
 
     public string SaveButtonLabel => IsCreateMode ? "Create instance" : "Save changes";
 
@@ -278,6 +331,60 @@ public sealed partial class InstanceEditorViewModel(
 
     public bool IsWorldsCategory => SelectedContentCategory == InstanceContentCategory.Worlds;
 
+    public bool IsCurseForgeContentBrowserCategory => SelectedContentCategory is
+        InstanceContentCategory.Mods or InstanceContentCategory.ResourcePacks or InstanceContentCategory.ShaderPacks;
+
+    public string BrowseCurseForgeButtonLabel => SelectedContentCategory switch
+    {
+        InstanceContentCategory.ResourcePacks => "Browse resource packs",
+        InstanceContentCategory.ShaderPacks => "Browse shaders",
+        _ => "Browse mods"
+    };
+
+    public string CurseForgeBrowserTitle => SelectedContentCategory switch
+    {
+        InstanceContentCategory.ResourcePacks when !IsCurseForgeModProvider => "Browse Modrinth resource packs",
+        InstanceContentCategory.ResourcePacks => "Browse CurseForge resource packs",
+        InstanceContentCategory.ShaderPacks when !IsCurseForgeModProvider => "Browse Modrinth shaders",
+        InstanceContentCategory.ShaderPacks => "Browse CurseForge shaders",
+        InstanceContentCategory.Mods when !IsCurseForgeModProvider => "Browse Modrinth mods",
+        _ => "Browse CurseForge mods"
+    };
+
+    public string ContentBrowserSubtitle => SelectedContentCategory switch
+    {
+        InstanceContentCategory.ResourcePacks when !IsCurseForgeModProvider =>
+            "Search Modrinth and install resource packs into this instance's resourcepacks folder.",
+        InstanceContentCategory.ShaderPacks when !IsCurseForgeModProvider =>
+            "Search Modrinth and install shader packs into this instance's shaderpacks folder.",
+        InstanceContentCategory.Mods when !IsCurseForgeModProvider =>
+            "Search Modrinth and install mods into this instance's mods folder.",
+        InstanceContentCategory.ResourcePacks =>
+            "Search CurseForge and install resource packs for this instance's Minecraft version.",
+        InstanceContentCategory.ShaderPacks =>
+            "Search CurseForge and install shader packs for this instance's Minecraft version.",
+        _ => "Search CurseForge and install content for this instance's Minecraft version."
+    };
+
+    public string CurseForgeSearchPlaceholder => SelectedContentCategory switch
+    {
+        InstanceContentCategory.ResourcePacks when !IsCurseForgeModProvider =>
+            "Search Modrinth resource packs for this Minecraft version",
+        InstanceContentCategory.ResourcePacks => "Search CurseForge resource packs for this Minecraft version",
+        InstanceContentCategory.ShaderPacks when !IsCurseForgeModProvider =>
+            "Search Modrinth shaders for this Minecraft version",
+        InstanceContentCategory.ShaderPacks => "Search CurseForge shaders for this Minecraft version",
+        InstanceContentCategory.Mods when !IsCurseForgeModProvider => "Search Modrinth mods for this Minecraft version",
+        _ => "Search CurseForge mods for this Minecraft version"
+    };
+
+    public string InstallCurseForgeSelectionLabel => SelectedContentCategory switch
+    {
+        InstanceContentCategory.ResourcePacks => "Install selected resource pack",
+        InstanceContentCategory.ShaderPacks => "Install selected shader pack",
+        _ => "Install selected mod"
+    };
+
     public bool IsContentAvailable => IsEditingExistingInstance;
 
     public bool IsContentCategoryEmpty => SelectedContentCategory switch
@@ -317,18 +424,34 @@ public sealed partial class InstanceEditorViewModel(
         IsCreateMode = true;
     }
 
-    public void OpenForEdit(string instanceId)
+    public string? PendingReturnInstanceId { get; set; }
+
+    public InstanceEditorSection? PendingInitialSection { get; set; }
+
+    public void OpenForEdit(
+        string instanceId,
+        string? returnToDetailInstanceId = null,
+        InstanceEditorSection? initialSection = null)
     {
         _editingInstanceId = instanceId;
         IsCreateMode = false;
+        PendingReturnInstanceId = returnToDetailInstanceId;
+        PendingInitialSection = initialSection;
     }
 
     [RelayCommand]
     private async Task InitializeAsync()
     {
+        BeginLoadOperation();
+        var cancellationToken = _loadCancellationSource!.Token;
+
         IsBusy = true;
         IsEditorReady = true;
         SelectedSection = InstanceEditorSection.Overview;
+        _contentItemsLoaded = false;
+        _modpackVersionsLoaded = false;
+        _loaderVersionsLoaded = false;
+        _javaChoicesLoaded = false;
         StatusMessage = "Loading editor...";
         SystemMemoryMb = DetectSystemMemoryMb();
         RecommendedMaxRamMb = CalculateRecommendedMaxRam(SystemMemoryMb);
@@ -336,24 +459,49 @@ public sealed partial class InstanceEditorViewModel(
 
         try
         {
-            _settings = await settingsService.LoadAsync();
-            await LoadVersionsAsync();
+            _settings = await settingsService.LoadAsync(cancellationToken);
 
             if (IsCreateMode)
             {
+                await LoadVersionsAsync();
+                cancellationToken.ThrowIfCancellationRequested();
                 EditableInstances.Clear();
                 SetSelectedEditableInstance(null);
                 OnPropertyChanged(nameof(CanChooseInstance));
                 ClearModpackVersions();
                 ClearContentState();
                 PopulateCreateForm(_settings);
-                StatusMessage = "Ready to create a Vanilla instance.";
+                StatusMessage = "Ready to create an instance.";
                 return;
             }
 
             await LoadEditableInstancesAsync();
+            cancellationToken.ThrowIfCancellationRequested();
             await PopulateEditFormAsync();
-            await LoadSnapshotAsync(includeSizes: true);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            IsBusy = false;
+            StatusMessage = SelectedEditableInstance is null
+                ? "Ready."
+                : $"Editing {SelectedEditableInstance.Name}.";
+
+            var backgroundTasks = new List<Task> { LoadSummaryAsync(cancellationToken) };
+            if (!IsMinecraftVersionLocked)
+            {
+                backgroundTasks.Add(ReloadVersionsPreservingSelectionAsync());
+            }
+
+            await Task.WhenAll(backgroundTasks);
+
+            if (PendingInitialSection is { } initialSection)
+            {
+                PendingInitialSection = null;
+                await SelectSectionAsync(initialSection.ToString());
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Editor load cancelled.";
         }
         catch (Exception exception)
         {
@@ -383,7 +531,38 @@ public sealed partial class InstanceEditorViewModel(
         }
         else if (section == InstanceEditorSection.Content && IsContentAvailable)
         {
-            await LoadSnapshotAsync(includeSizes: true);
+            if (!_contentItemsLoaded)
+            {
+                // Skip per-item and full-tree sizing so the list appears quickly; Overview already has summary size.
+                await LoadSnapshotAsync(includeSizes: false);
+                _contentItemsLoaded = true;
+            }
+        }
+        else if (section == InstanceEditorSection.Version && IsModpackInstance && !_modpackVersionsLoaded)
+        {
+            var instance = SelectedEditableInstance ?? await GetEditingInstanceAsync();
+            if (instance is not null)
+            {
+                StatusMessage = "Loading modpack versions...";
+                await LoadModpackVersionsAsync(instance);
+                _modpackVersionsLoaded = true;
+                StatusMessage = CanChooseModpackVersion
+                    ? "Choose a modpack file to upgrade or downgrade."
+                    : $"Editing {instance.Name}.";
+            }
+        }
+        else if (section == InstanceEditorSection.Version && IsLoaderEditable && !_loaderVersionsLoaded)
+        {
+            StatusMessage = "Loading mod loader versions...";
+            await LoadLoaderVersionsAsync(cancellationToken: default);
+            _loaderVersionsLoaded = true;
+            StatusMessage = RequiresLoaderVersion
+                ? CanChooseLoaderVersion
+                    ? "Choose a mod loader version."
+                    : "No mod loader versions were found for this Minecraft release."
+                : SelectedEditableInstance is null
+                    ? "Ready to create an instance."
+                    : $"Editing {SelectedEditableInstance.Name}.";
         }
     }
 
@@ -414,6 +593,8 @@ public sealed partial class InstanceEditorViewModel(
             if (!string.IsNullOrWhiteSpace(selectedPath))
             {
                 JavaExecutablePath = selectedPath;
+                javaService.InvalidateDiscoveryCache();
+                _javaChoicesLoaded = false;
                 SyncJavaChoice();
             }
         }
@@ -472,7 +653,7 @@ public sealed partial class InstanceEditorViewModel(
         try
         {
             await instanceContentService.SetEnabledAsync(instance, item, !item.IsEnabled);
-            await LoadSnapshotAsync(includeSizes: true, showErrors: false);
+            await LoadSnapshotAsync(includeSizes: false, showErrors: false);
             StatusMessage = item.IsEnabled
                 ? $"Disabled {item.DisplayName}."
                 : $"Enabled {item.DisplayName}.";
@@ -535,7 +716,7 @@ public sealed partial class InstanceEditorViewModel(
         try
         {
             await instanceContentService.DeleteAsync(instance, item);
-            await LoadSnapshotAsync(includeSizes: true, showErrors: false);
+            await LoadSnapshotAsync(includeSizes: false, showErrors: false);
             StatusMessage = $"Deleted {item.DisplayName}.";
         }
         catch (Exception exception)
@@ -566,13 +747,94 @@ public sealed partial class InstanceEditorViewModel(
         SelectedContentCategory = category;
     }
 
-    [RelayCommand(CanExecute = nameof(CanManageContent))]
+    [RelayCommand(CanExecute = nameof(CanToggleModBrowser))]
     private void ToggleModBrowser()
     {
-        IsModBrowserVisible = !IsModBrowserVisible;
-        if (IsModBrowserVisible)
+        if (!IsCurseForgeContentBrowserCategory)
         {
-            SelectedContentCategory = InstanceContentCategory.Mods;
+            return;
+        }
+
+        IsModBrowserVisible = !IsModBrowserVisible;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanImportContentFiles))]
+    private async Task AddContentFilesAsync()
+    {
+        var instance = SelectedEditableInstance;
+        if (instance is null)
+        {
+            return;
+        }
+
+        var filters = GetContentImportFilters(SelectedContentCategory);
+        if (filters.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlyList<string> selectedPaths;
+        try
+        {
+            selectedPaths = await filePickerService.PickOpenFilesAsync(
+                $"Add {ContentCategoryTitle.ToLowerInvariant()}",
+                filters,
+                instanceContentService.GetCategoryDirectory(instance, SelectedContentCategory));
+        }
+        catch (Exception exception)
+        {
+            ContentStatusMessage = $"Could not open the file picker: {exception.Message}";
+            ReportError(ContentStatusMessage);
+            return;
+        }
+
+        if (selectedPaths.Count == 0)
+        {
+            return;
+        }
+
+        await ImportContentFilesAsync(selectedPaths);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanImportContentFiles))]
+    private async Task ImportContentFilesAsync(IReadOnlyList<string>? sourcePaths)
+    {
+        var instance = SelectedEditableInstance;
+        if (instance is null || sourcePaths is null || sourcePaths.Count == 0)
+        {
+            return;
+        }
+
+        IsContentBusy = true;
+        ClearError();
+        ContentStatusMessage = $"Importing {sourcePaths.Count} item(s)...";
+        var cancellationToken = BeginContentOperation();
+        try
+        {
+            var importedPaths = await instanceContentService.ImportFilesAsync(
+                instance,
+                SelectedContentCategory,
+                sourcePaths,
+                cancellationToken);
+            await LoadSnapshotAsync(includeSizes: false, showErrors: false, cancellationToken: cancellationToken);
+            ContentStatusMessage = importedPaths.Count == 1
+                ? "Imported 1 item."
+                : $"Imported {importedPaths.Count} items.";
+            StatusMessage = ContentStatusMessage;
+        }
+        catch (OperationCanceledException)
+        {
+            ContentStatusMessage = "Import cancelled.";
+        }
+        catch (Exception exception)
+        {
+            ContentStatusMessage = $"Import failed: {exception.Message}";
+            ReportError(ContentStatusMessage);
+        }
+        finally
+        {
+            IsContentBusy = false;
+            EndContentOperation();
         }
     }
 
@@ -586,27 +848,45 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         IsContentBusy = true;
-        ContentStatusMessage = "Searching CurseForge mods...";
+        ClearError();
+        ContentStatusMessage = UsesModrinthContentProvider switch
+        {
+            true when SelectedContentCategory == InstanceContentCategory.ResourcePacks =>
+                "Searching Modrinth resource packs...",
+            true when SelectedContentCategory == InstanceContentCategory.ShaderPacks =>
+                "Searching Modrinth shaders...",
+            true => "Searching Modrinth mods...",
+            false when SelectedContentCategory == InstanceContentCategory.ResourcePacks =>
+                "Searching CurseForge resource packs...",
+            false when SelectedContentCategory == InstanceContentCategory.ShaderPacks =>
+                "Searching CurseForge shaders...",
+            _ => "Searching CurseForge mods..."
+        };
+        var cancellationToken = BeginContentOperation();
         try
         {
-            var loader = instance.Type switch
-            {
-                InstanceType.Forge => "forge",
-                InstanceType.NeoForge => "neoforge",
-                InstanceType.Fabric => "fabric",
-                InstanceType.Quilt => "quilt",
-                InstanceType.CurseForge when !string.IsNullOrWhiteSpace(instance.ModLoaderVersion) =>
-                    instance.ModLoaderVersion.Contains("fabric", StringComparison.OrdinalIgnoreCase) ? "fabric"
-                    : instance.ModLoaderVersion.Contains("quilt", StringComparison.OrdinalIgnoreCase) ? "quilt"
-                    : instance.ModLoaderVersion.Contains("neo", StringComparison.OrdinalIgnoreCase) ? "neoforge"
-                    : "forge",
-                _ => null
-            };
+            var loader = ResolveInstanceModLoader(instance);
 
-            var results = await curseForgeService.SearchModsAsync(
-                ModSearchQuery,
-                instance.MinecraftVersion,
-                loader);
+            IReadOnlyList<ContentMod> results;
+            if (UsesModrinthContentProvider)
+            {
+                results = await modrinthService.SearchContentAsync(
+                    ModSearchQuery,
+                    MapModrinthProjectType(SelectedContentCategory),
+                    instance.MinecraftVersion,
+                    IsModsCategory ? loader : null,
+                    cancellationToken);
+            }
+            else
+            {
+                results = await curseForgeService.SearchContentAsync(
+                    ModSearchQuery,
+                    GetCurseForgeClassId(SelectedContentCategory),
+                    instance.MinecraftVersion,
+                    loader,
+                    cancellationToken);
+            }
+
             ModSearchResults.Clear();
             foreach (var mod in results)
             {
@@ -615,8 +895,12 @@ public sealed partial class InstanceEditorViewModel(
 
             SelectedContentMod = ModSearchResults.FirstOrDefault();
             ContentStatusMessage = ModSearchResults.Count == 0
-                ? "No mods matched that search."
-                : $"Found {ModSearchResults.Count} mods.";
+                ? "No results matched that search."
+                : $"Found {ModSearchResults.Count} result(s).";
+        }
+        catch (OperationCanceledException)
+        {
+            ContentStatusMessage = "Mod search cancelled.";
         }
         catch (Exception exception)
         {
@@ -626,6 +910,7 @@ public sealed partial class InstanceEditorViewModel(
         finally
         {
             IsContentBusy = false;
+            EndContentOperation();
         }
     }
 
@@ -639,13 +924,50 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         IsContentBusy = true;
-        ContentStatusMessage = $"Installing {SelectedContentMod.Name}...";
+        ClearError();
+        var cancellationToken = BeginContentOperation();
         try
         {
-            await curseForgeService.InstallModAsync(instance, SelectedContentMod, SelectedModFile);
-            await LoadSnapshotAsync(includeSizes: true, showErrors: false);
-            ContentStatusMessage = $"Installed {SelectedContentMod.Name}.";
+            if (UsesModrinthContentProvider)
+            {
+                ContentStatusMessage = $"Installing {SelectedContentMod.Name}...";
+                await modrinthService.InstallModAsync(
+                    instance,
+                    SelectedContentMod,
+                    SelectedModFile,
+                    SelectedContentCategory,
+                    cancellationToken);
+                await LoadSnapshotAsync(includeSizes: false, showErrors: false, cancellationToken: cancellationToken);
+                ContentStatusMessage = $"Installed {SelectedContentMod.Name}.";
+                StatusMessage = ContentStatusMessage;
+                return;
+            }
+
+            var dependencyCount = await curseForgeService.CountInstallDependenciesAsync(
+                instance,
+                SelectedContentMod,
+                SelectedModFile,
+                SelectedContentCategory,
+                cancellationToken);
+            ContentStatusMessage = dependencyCount > 0
+                ? $"Installing {SelectedContentMod.Name} (+{dependencyCount} dependencies)..."
+                : $"Installing {SelectedContentMod.Name}...";
+
+            var result = await curseForgeService.InstallModAsync(
+                instance,
+                SelectedContentMod,
+                SelectedModFile,
+                SelectedContentCategory,
+                cancellationToken);
+            await LoadSnapshotAsync(includeSizes: false, showErrors: false, cancellationToken: cancellationToken);
+            ContentStatusMessage = result.DependencyCount > 0
+                ? $"Installed {SelectedContentMod.Name} and {result.DependencyCount} dependencies."
+                : $"Installed {SelectedContentMod.Name}.";
             StatusMessage = ContentStatusMessage;
+        }
+        catch (OperationCanceledException)
+        {
+            ContentStatusMessage = "Mod install cancelled.";
         }
         catch (Exception exception)
         {
@@ -654,7 +976,7 @@ public sealed partial class InstanceEditorViewModel(
         }
         finally
         {
-            IsContentBusy = false;
+            EndContentOperation();
         }
     }
 
@@ -673,16 +995,41 @@ public sealed partial class InstanceEditorViewModel(
         OnPropertyChanged(nameof(HasModFiles));
         InstallSelectedModCommand.NotifyCanExecuteChanged();
 
-        if (mod is null || mod.CurseForgeProjectId <= 0 || SelectedEditableInstance is null)
+        if (mod is null || SelectedEditableInstance is null)
         {
             return;
         }
 
+        var cancellationToken = BeginContentOperation();
         try
         {
-            var files = await curseForgeService.GetModFilesAsync(
-                mod.CurseForgeProjectId,
-                SelectedEditableInstance.MinecraftVersion);
+            IReadOnlyList<ContentModFile> files;
+            if (IsCurseForgeModProvider || mod.Provider == "CurseForge")
+            {
+                if (mod.CurseForgeProjectId <= 0)
+                {
+                    return;
+                }
+
+                files = await curseForgeService.GetModFilesAsync(
+                    mod.CurseForgeProjectId,
+                    SelectedEditableInstance.MinecraftVersion,
+                    cancellationToken);
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(mod.ModrinthProjectId))
+                {
+                    return;
+                }
+
+                files = await modrinthService.GetModVersionsAsync(
+                    mod.ModrinthProjectId,
+                    SelectedEditableInstance.MinecraftVersion,
+                    IsModsCategory ? ResolveInstanceModLoader(SelectedEditableInstance) : null,
+                    cancellationToken);
+            }
+
             foreach (var file in files)
             {
                 ModFiles.Add(file);
@@ -692,9 +1039,16 @@ public sealed partial class InstanceEditorViewModel(
             OnPropertyChanged(nameof(HasModFiles));
             InstallSelectedModCommand.NotifyCanExecuteChanged();
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception exception)
         {
             ContentStatusMessage = $"Could not load mod files: {exception.Message}";
+        }
+        finally
+        {
+            EndContentOperation();
         }
     }
 
@@ -734,6 +1088,7 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         var cancellationToken = BeginMaintenanceOperation();
+        ClearError();
         IsBusy = true;
 
         try
@@ -742,7 +1097,9 @@ public sealed partial class InstanceEditorViewModel(
                 ?? throw new InvalidOperationException("The selected instance no longer exists.");
 
             StatusMessage = $"Repairing {instance.Name}. Progress is available on Downloads.";
-            var repaired = await curseForgeService.RepairInstanceAsync(instance, cancellationToken);
+            var repaired = instance.Type == InstanceType.Modrinth
+                ? await modrinthService.RepairInstanceAsync(instance, cancellationToken)
+                : await curseForgeService.RepairInstanceAsync(instance, cancellationToken);
             var settings = await settingsService.LoadAsync(cancellationToken);
             await modLoaderPreparationService.PrepareModLoaderAsync(repaired, settings, cancellationToken);
             await LoadSnapshotAsync(includeSizes: true, showErrors: false);
@@ -778,6 +1135,20 @@ public sealed partial class InstanceEditorViewModel(
         CancelMaintenanceCommand.NotifyCanExecuteChanged();
     }
 
+    [RelayCommand(CanExecute = nameof(CanCancelContent))]
+    private void CancelContent()
+    {
+        if (_contentCancellationSource is not { IsCancellationRequested: false } cancellationSource)
+        {
+            return;
+        }
+
+        ContentStatusMessage = "Cancelling content operation...";
+        cancellationSource.Cancel();
+        OnPropertyChanged(nameof(CanCancelContent));
+        CancelContentCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync()
     {
@@ -788,24 +1159,32 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         var cancellationToken = BeginMaintenanceOperation();
+        ClearError();
         IsBusy = true;
 
         try
         {
             MinecraftInstance? modpackInstance = null;
+            MinecraftInstance? currentInstance = null;
             if (IsModpackInstance
                 && !string.IsNullOrWhiteSpace(_editingInstanceId)
                 && SelectedModpackVersion is not null
-                && SelectedModpackVersion.FileId != _currentModpackFileId)
+                && IsSelectedModpackVersionChanged())
             {
                 StatusMessage = $"Installing modpack version {SelectedModpackVersion.DisplayName}...";
-                var currentInstance = await GetEditingInstanceAsync()
+                currentInstance = await GetEditingInstanceAsync()
                     ?? throw new InvalidOperationException("The selected instance no longer exists.");
-                modpackInstance = await curseForgeService.InstallModpackFileAsync(
-                    currentInstance,
-                    SelectedModpackVersion.FileId,
-                    cancellationToken);
+                modpackInstance = currentInstance.Type == InstanceType.Modrinth
+                    ? await modrinthService.InstallModpackVersionAsync(
+                        currentInstance,
+                        SelectedModpackVersion.ModrinthVersionId,
+                        cancellationToken)
+                    : await curseForgeService.InstallModpackFileAsync(
+                        currentInstance,
+                        SelectedModpackVersion.FileId,
+                        cancellationToken);
                 _currentModpackFileId = modpackInstance.CurseForgeFileId;
+                _currentModrinthVersionId = modpackInstance.ModrinthVersionId;
                 _lockedMinecraftVersionId = modpackInstance.MinecraftVersion;
                 MinecraftVersionDisplayLabel = $"Minecraft {modpackInstance.MinecraftVersion}";
                 InstanceMetaLabel = FormatInstanceMeta(modpackInstance);
@@ -822,14 +1201,33 @@ public sealed partial class InstanceEditorViewModel(
             MinecraftInstance savedInstance;
             if (string.IsNullOrWhiteSpace(_editingInstanceId))
             {
-                savedInstance = await instanceService.CreateVanillaInstanceAsync(configuration, cancellationToken);
+                savedInstance = configuration.InstanceType == InstanceType.Vanilla
+                    ? await instanceService.CreateVanillaInstanceAsync(configuration, cancellationToken)
+                    : await instanceService.CreateModLoaderInstanceAsync(
+                        configuration,
+                        configuration.InstanceType,
+                        configuration.ModLoaderVersion
+                        ?? throw new InvalidOperationException("A mod loader version is required."),
+                        cancellationToken);
                 StatusMessage = $"Created {savedInstance.Name}.";
             }
             else
             {
                 savedInstance = await instanceService.UpdateInstanceAsync(_editingInstanceId, configuration, cancellationToken);
                 StatusMessage = modpackInstance is not null
-                    ? $"Updated {savedInstance.Name} to modpack file {modpackInstance.CurseForgeFileId}."
+                    ? modpackInstance.Type == InstanceType.Modrinth
+                        ? $"Updated {savedInstance.Name} to Modrinth version {modpackInstance.ModrinthVersionId}."
+                        : $"Updated {savedInstance.Name} to modpack file {modpackInstance.CurseForgeFileId}."
+                    : $"Updated {savedInstance.Name}.";
+            }
+
+            if (ShouldPrepareModLoaderAfterSave(savedInstance, string.IsNullOrWhiteSpace(_editingInstanceId)))
+            {
+                StatusMessage = $"Installing {savedInstance.Type} for {savedInstance.Name}. Progress is available on Downloads.";
+                var settings = _settings ?? await settingsService.LoadAsync(cancellationToken);
+                await modLoaderPreparationService.PrepareModLoaderAsync(savedInstance, settings, cancellationToken);
+                StatusMessage = string.IsNullOrWhiteSpace(_editingInstanceId)
+                    ? $"Created {savedInstance.Name}."
                     : $"Updated {savedInstance.Name}.";
             }
 
@@ -898,6 +1296,7 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         IsBusy = true;
+        ClearError();
         try
         {
             await instanceService.DeleteInstanceAsync(instance.Id);
@@ -925,6 +1324,7 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         IsBusy = true;
+        ClearError();
         try
         {
             var copy = await instanceService.DuplicateInstanceAsync(instance.Id);
@@ -959,6 +1359,16 @@ public sealed partial class InstanceEditorViewModel(
         }
     }
 
+    private async Task ReloadVersionsPreservingSelectionAsync()
+    {
+        var selectedId = SelectedMinecraftVersion?.Id;
+        await LoadVersionsAsync();
+        if (!string.IsNullOrWhiteSpace(selectedId))
+        {
+            SelectedMinecraftVersion = SelectInstanceVersion(selectedId);
+        }
+    }
+
     private void PopulateCreateForm(LauncherSettings settings)
     {
         _isPopulatingForm = true;
@@ -967,9 +1377,15 @@ public sealed partial class InstanceEditorViewModel(
             _lockedMinecraftVersionId = null;
             _currentModpackFileId = 0;
             IsModpackInstance = false;
-            EditorTitle = "Create Vanilla Instance";
+            EditorTitle = "Create Instance";
             InstanceMetaLabel = "Vanilla · new profile";
             InstanceTypeLabel = "Vanilla";
+            SelectedLoaderKindChoice = LoaderKindChoices[0];
+            SelectedLoaderVersion = null;
+            AvailableLoaderVersions.Clear();
+            _storedInstanceType = InstanceType.Vanilla;
+            _storedModLoaderVersion = null;
+            _storedMinecraftVersion = null;
             IsMinecraftVersionEditable = true;
             InstanceName = "New Vanilla Instance";
             SelectedMinecraftVersion = SelectDefaultVersion();
@@ -1027,26 +1443,42 @@ public sealed partial class InstanceEditorViewModel(
         await PopulateEditFormAsync(instance);
     }
 
-    private async Task PopulateEditFormAsync(MinecraftInstance instance)
+    private Task PopulateEditFormAsync(MinecraftInstance instance)
     {
         if (_settings is null)
         {
             IsEditorReady = false;
             StatusMessage = "Editor settings were not loaded.";
-            return;
+            return Task.CompletedTask;
         }
 
         _isPopulatingForm = true;
         try
         {
             _editingInstanceId = instance.Id;
-            var isModpack = instance.Type == InstanceType.CurseForge;
+            var isModpack = instance.Type is InstanceType.CurseForge or InstanceType.Modrinth;
             _lockedMinecraftVersionId = isModpack ? instance.MinecraftVersion : null;
             _currentModpackFileId = instance.CurseForgeFileId;
+            _currentModrinthVersionId = instance.ModrinthVersionId;
             IsModpackInstance = isModpack;
+            _storedInstanceType = instance.Type;
+            _storedModLoaderVersion = instance.ModLoaderVersion;
+            _storedMinecraftVersion = instance.MinecraftVersion;
+            if (!isModpack)
+            {
+                SelectedLoaderKindChoice = ResolveLoaderKindChoice(instance.Type);
+                SelectedLoaderVersion = null;
+                AvailableLoaderVersions.Clear();
+            }
+
             EditorTitle = instance.Name;
             InstanceMetaLabel = FormatInstanceMeta(instance);
-            InstanceTypeLabel = isModpack ? "CurseForge modpack" : instance.Type.ToString();
+            InstanceTypeLabel = instance.Type switch
+            {
+                InstanceType.CurseForge => "CurseForge modpack",
+                InstanceType.Modrinth => "Modrinth modpack",
+                _ => instance.Type.ToString()
+            };
             IsMinecraftVersionEditable = !isModpack;
             InstanceName = instance.Name;
             SelectedMinecraftVersion = SelectInstanceVersion(instance.MinecraftVersion);
@@ -1054,9 +1486,8 @@ public sealed partial class InstanceEditorViewModel(
             GameDirectory = instance.GameDirectory;
             MinimumRamMb = instance.MinimumRamMb > 0 ? instance.MinimumRamMb : _settings.MinimumRamMb;
             MaximumRamMb = instance.MaximumRamMb > 0 ? instance.MaximumRamMb : _settings.MaximumRamMb;
-            JavaExecutablePath = string.IsNullOrWhiteSpace(instance.JavaExecutablePath)
-                ? _settings.JavaExecutablePath
-                : instance.JavaExecutablePath;
+            // Empty means launcher default — do not bake the global path into the form baseline.
+            JavaExecutablePath = instance.JavaExecutablePath;
             JvmArguments = instance.JvmArguments;
             ScreenWidth = instance.ScreenWidth > 0 ? instance.ScreenWidth : 1280;
             ScreenHeight = instance.ScreenHeight > 0 ? instance.ScreenHeight : 720;
@@ -1076,19 +1507,14 @@ public sealed partial class InstanceEditorViewModel(
         OnPropertyChanged(nameof(InstanceAvatarLabel));
         OnPropertyChanged(nameof(InstanceLocationLabel));
 
-        if (IsModpackInstance)
-        {
-            StatusMessage = "Loading modpack versions...";
-            await LoadModpackVersionsAsync(instance);
-            StatusMessage = CanChooseModpackVersion
-                ? "Choose a modpack file in Version & pack to upgrade or downgrade."
-                : $"Editing {instance.Name}.";
-        }
-        else
-        {
-            ClearModpackVersions();
-            StatusMessage = $"Editing {instance.Name}.";
-        }
+        _modpackVersionsLoaded = false;
+        _loaderVersionsLoaded = false;
+        _contentItemsLoaded = false;
+        ClearModpackVersions();
+        AvailableLoaderVersions.Clear();
+        SelectedLoaderVersion = null;
+        StatusMessage = $"Editing {instance.Name}.";
+        return Task.CompletedTask;
     }
 
     private async Task LoadEditableInstancesAsync()
@@ -1107,6 +1533,44 @@ public sealed partial class InstanceEditorViewModel(
         AvailableModpackVersions.Clear();
         SelectedModpackVersion = null;
         OnPropertyChanged(nameof(CanChooseModpackVersion));
+
+        if (instance.Type == InstanceType.Modrinth)
+        {
+            if (string.IsNullOrWhiteSpace(instance.ModrinthProjectId))
+            {
+                StatusMessage = "This modpack is missing Modrinth project metadata, so version switching is unavailable.";
+                return;
+            }
+
+            try
+            {
+                var versions = await modrinthService.GetModpackVersionsAsync(instance.ModrinthProjectId);
+                foreach (var version in versions)
+                {
+                    AvailableModpackVersions.Add(version);
+                }
+
+                SelectedModpackVersion = AvailableModpackVersions
+                                             .FirstOrDefault(file => string.Equals(
+                                                 file.ModrinthVersionId,
+                                                 instance.ModrinthVersionId,
+                                                 StringComparison.OrdinalIgnoreCase))
+                                         ?? AvailableModpackVersions.FirstOrDefault();
+                OnPropertyChanged(nameof(CanChooseModpackVersion));
+
+                if (AvailableModpackVersions.Count == 0)
+                {
+                    StatusMessage = "No Modrinth versions were returned for this modpack.";
+                }
+            }
+            catch (Exception exception)
+            {
+                StatusMessage = $"Could not load modpack versions: {exception.Message}";
+                ReportError(StatusMessage);
+            }
+
+            return;
+        }
 
         if (instance.CurseForgeProjectId <= 0)
         {
@@ -1154,8 +1618,10 @@ public sealed partial class InstanceEditorViewModel(
             return;
         }
 
-        IsBusy = true;
+        EnsureDefaultJavaChoices();
+        SyncJavaChoice();
         StatusMessage = "Looking for Java installations...";
+
         try
         {
             var installations = await javaService.FindInstallationsAsync();
@@ -1172,19 +1638,31 @@ public sealed partial class InstanceEditorViewModel(
 
             _javaChoicesLoaded = true;
             SyncJavaChoice();
-            await RefreshJavaCompatibilityAsync();
             StatusMessage = installations.Count == 0
                 ? "No Java installations were found. Browse for a java executable manually."
                 : $"Found {installations.Count} Java installation(s).";
+            // Compatibility check is secondary; don't block the Java tab on it.
+            _ = RefreshJavaCompatibilityAsync();
         }
         catch (Exception exception)
         {
             StatusMessage = $"Could not detect Java installations: {exception.Message}";
             ReportError(StatusMessage);
         }
-        finally
+    }
+
+    private void EnsureDefaultJavaChoices()
+    {
+        if (JavaChoices.Count > 0)
         {
-            IsBusy = false;
+            return;
+        }
+
+        JavaChoices.Add(new JavaChoice(string.Empty, "Launcher default", "Use the global Java setting"));
+        if (!string.IsNullOrWhiteSpace(JavaExecutablePath)
+            && !JavaChoices.Any(choice => string.Equals(choice.Path, JavaExecutablePath, StringComparison.OrdinalIgnoreCase)))
+        {
+            JavaChoices.Add(new JavaChoice(JavaExecutablePath, "Current selection", JavaExecutablePath));
         }
     }
 
@@ -1205,7 +1683,8 @@ public sealed partial class InstanceEditorViewModel(
             var probeInstance = new MinecraftInstance(
                 _editingInstanceId ?? "preview",
                 string.IsNullOrWhiteSpace(InstanceName) ? "Preview" : InstanceName.Trim(),
-                IsModpackInstance ? InstanceType.CurseForge : InstanceType.Vanilla,
+                SelectedEditableInstance?.Type
+                ?? (IsModpackInstance ? InstanceType.CurseForge : InstanceType.Vanilla),
                 versionId,
                 string.Empty,
                 string.Empty,
@@ -1247,10 +1726,12 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         IsBusy = true;
+        ClearError();
         StatusMessage = $"Installing Java runtime for Minecraft {versionId}...";
         try
         {
             await javaRuntimeInstaller.InstallRuntimeForVersionAsync(versionId);
+            javaService.InvalidateDiscoveryCache();
             _javaChoicesLoaded = false;
             await LoadJavaChoicesAsync();
             StatusMessage = $"Java runtime for Minecraft {versionId} installed.";
@@ -1298,7 +1779,7 @@ public sealed partial class InstanceEditorViewModel(
         }
     }
 
-    private async Task LoadSnapshotAsync(bool includeSizes, bool showErrors = true)
+    private async Task LoadSummaryAsync(CancellationToken cancellationToken = default)
     {
         if (!IsEditingExistingInstance)
         {
@@ -1316,20 +1797,117 @@ public sealed partial class InstanceEditorViewModel(
             return;
         }
 
+        // Summary must not share IsContentBusy / content load version with the Mods list scan.
+        var loadVersion = ++_summaryLoadVersion;
+        try
+        {
+            // Counts only — full tree size walks make Overview feel stuck on large packs.
+            var summary = await instanceContentService.GetSummaryAsync(instance, includeSize: false, cancellationToken);
+            if (loadVersion != _summaryLoadVersion)
+            {
+                return;
+            }
+
+            ApplySummary(summary);
+            if (!_contentItemsLoaded)
+            {
+                ContentStatusMessage = $"{summary.EnabledModCount} mods enabled · {summary.DisabledModCount} disabled · {summary.WorldCount} worlds";
+            }
+
+            _ = LoadInstanceSizeAsync(instance, loadVersion, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // Stale or cancelled load.
+        }
+        catch (Exception exception)
+        {
+            if (loadVersion != _summaryLoadVersion)
+            {
+                return;
+            }
+
+            if (!_contentItemsLoaded)
+            {
+                ContentStatusMessage = $"Could not summarize instance content: {exception.Message}";
+            }
+        }
+    }
+
+    private async Task LoadInstanceSizeAsync(
+        MinecraftInstance instance,
+        int summaryVersion,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var sized = await instanceContentService.GetSummaryAsync(instance, includeSize: true, cancellationToken);
+            if (summaryVersion != _summaryLoadVersion)
+            {
+                return;
+            }
+
+            InstanceSizeBytes = sized.InstanceSizeBytes;
+            OnPropertyChanged(nameof(InstanceSizeLabel));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch
+        {
+            // Size is optional; keep counts already shown.
+        }
+    }
+
+    private async Task LoadSnapshotAsync(
+        bool includeSizes,
+        bool showErrors = true,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsEditingExistingInstance)
+        {
+            return;
+        }
+
+        var instance = SelectedEditableInstance;
+        if (instance is null || string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            instance = await GetEditingInstanceAsync();
+        }
+
+        if (instance is null)
+        {
+            return;
+        }
+
+        var ownsContentOperation = cancellationToken == default;
+        if (ownsContentOperation)
+        {
+            cancellationToken = BeginContentOperation();
+        }
+
         var loadVersion = ++_contentLoadVersion;
         IsContentBusy = true;
-        ContentStatusMessage = includeSizes ? "Scanning mods, packs, and worlds..." : "Scanning instance...";
+        ContentStatusMessage = includeSizes ? "Scanning mods, packs, and worlds..." : "Listing mods and packs...";
 
         try
         {
-            var snapshot = await instanceContentService.GetSnapshotAsync(instance, includeSizes);
+            var snapshot = await instanceContentService.GetSnapshotAsync(instance, includeSizes, cancellationToken);
             if (loadVersion != _contentLoadVersion)
             {
                 return;
             }
 
+            // Drop busy before binding large collections so the UI can paint.
+            IsContentBusy = false;
+            ContentStatusMessage = "Updating list...";
             ApplySnapshot(snapshot);
+            _contentItemsLoaded = true;
             ContentStatusMessage = $"{snapshot.EnabledModCount} mods enabled · {snapshot.DisabledModCount} disabled · {snapshot.WorldCount} worlds";
+        }
+        catch (OperationCanceledException)
+        {
+            // Stale or cancelled load.
         }
         catch (Exception exception)
         {
@@ -1349,8 +1927,23 @@ public sealed partial class InstanceEditorViewModel(
             if (loadVersion == _contentLoadVersion)
             {
                 IsContentBusy = false;
+                if (ownsContentOperation)
+                {
+                    EndContentOperation();
+                }
             }
         }
+    }
+
+    private void ApplySummary(InstanceContentSummary summary)
+    {
+        EnabledModCount = summary.EnabledModCount;
+        DisabledModCount = summary.DisabledModCount;
+        WorldCount = summary.WorldCount;
+        ResourcePackCount = summary.ResourcePackCount;
+        ShaderPackCount = summary.ShaderPackCount;
+        InstanceSizeBytes = summary.InstanceSizeBytes;
+        NotifyContentState();
     }
 
     private void ApplySnapshot(InstanceContentSnapshot snapshot)
@@ -1373,6 +1966,7 @@ public sealed partial class InstanceEditorViewModel(
     private void ClearContentState()
     {
         _contentLoadVersion++;
+        _contentItemsLoaded = false;
         Mods.Clear();
         ResourcePacks.Clear();
         ShaderPacks.Clear();
@@ -1385,6 +1979,31 @@ public sealed partial class InstanceEditorViewModel(
         InstanceSizeBytes = 0;
         ContentStatusMessage = "Save the instance before managing its content.";
         NotifyContentState();
+    }
+
+    private void BeginLoadOperation()
+    {
+        _loadCancellationSource?.Cancel();
+        _loadCancellationSource?.Dispose();
+        _loadCancellationSource = new CancellationTokenSource();
+    }
+
+    private CancellationToken BeginContentOperation()
+    {
+        _contentCancellationSource?.Cancel();
+        _contentCancellationSource?.Dispose();
+        _contentCancellationSource = new CancellationTokenSource();
+        OnPropertyChanged(nameof(CanCancelContent));
+        CancelContentCommand.NotifyCanExecuteChanged();
+        return _contentCancellationSource.Token;
+    }
+
+    private void EndContentOperation()
+    {
+        _contentCancellationSource?.Dispose();
+        _contentCancellationSource = null;
+        OnPropertyChanged(nameof(CanCancelContent));
+        CancelContentCommand.NotifyCanExecuteChanged();
     }
 
     private void NotifyContentState()
@@ -1486,6 +2105,10 @@ public sealed partial class InstanceEditorViewModel(
 
     private bool CanManageContent() => IsEditingExistingInstance && !IsContentBusy && !IsBusy && IsEditorReady;
 
+    private bool CanImportContentFiles() => CanManageContent() && SelectedEditableInstance is not null;
+
+    private bool CanToggleModBrowser() => CanManageContent() && IsCurseForgeContentBrowserCategory;
+
     private bool CanManageContentItem(InstanceContentItem? item) => item is not null && CanManageContent();
 
     private bool CanApplyMemoryPreset(int megabytes) => CanEditFields() && megabytes > 0;
@@ -1505,10 +2128,20 @@ public sealed partial class InstanceEditorViewModel(
 
         if (IsModpackInstance)
         {
-            return SelectedModpackVersion is not null;
+            // Minecraft version is locked on modpacks. Only require a file selection when the
+            // Version tab has loaded versions (switching packs). Java/memory/etc. must still save.
+            if (_modpackVersionsLoaded && AvailableModpackVersions.Count > 0 && SelectedModpackVersion is null)
+            {
+                return false;
+            }
+
+            return true;
         }
 
-        return SelectedMinecraftVersion is not null;
+        return SelectedMinecraftVersion is not null
+               && (!RequiresLoaderVersion
+                   || SelectedLoaderVersion is not null
+                   || !string.IsNullOrWhiteSpace(_storedModLoaderVersion));
     }
 
     private bool CanLeaveEditor() => !IsBusy;
@@ -1550,7 +2183,7 @@ public sealed partial class InstanceEditorViewModel(
         var changed = !ConfigurationEquals(_originalConfiguration, BuildConfiguration())
                       || (IsModpackInstance
                           && SelectedModpackVersion is not null
-                          && SelectedModpackVersion.FileId != _currentModpackFileId);
+                          && IsSelectedModpackVersionChanged());
 
         if (HasUnsavedChanges == changed)
         {
@@ -1563,6 +2196,16 @@ public sealed partial class InstanceEditorViewModel(
 
     private MinecraftInstanceConfiguration BuildConfiguration()
     {
+        var loaderType = SelectedLoaderKindChoice?.Type ?? InstanceType.Vanilla;
+        if (IsModpackInstance)
+        {
+            loaderType = SelectedEditableInstance?.Type ?? InstanceType.Vanilla;
+        }
+
+        var modLoaderVersion = loaderType == InstanceType.Vanilla
+            ? null
+            : SelectedLoaderVersion?.Name ?? _storedModLoaderVersion;
+
         return new MinecraftInstanceConfiguration
         {
             Name = InstanceName.Trim(),
@@ -1575,7 +2218,9 @@ public sealed partial class InstanceEditorViewModel(
             JavaExecutablePath = JavaExecutablePath.Trim(),
             JvmArguments = JvmArguments.Trim(),
             ScreenWidth = ScreenWidth,
-            ScreenHeight = ScreenHeight
+            ScreenHeight = ScreenHeight,
+            InstanceType = loaderType,
+            ModLoaderVersion = modLoaderVersion
         };
     }
 
@@ -1591,7 +2236,149 @@ public sealed partial class InstanceEditorViewModel(
                && left.MinimumRamMb == right.MinimumRamMb
                && left.MaximumRamMb == right.MaximumRamMb
                && left.ScreenWidth == right.ScreenWidth
-               && left.ScreenHeight == right.ScreenHeight;
+               && left.ScreenHeight == right.ScreenHeight
+               && left.InstanceType == right.InstanceType
+               && string.Equals(left.ModLoaderVersion, right.ModLoaderVersion, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool ShouldPrepareModLoaderAfterSave(MinecraftInstance savedInstance, bool isCreate)
+    {
+        if (IsModpackInstance || savedInstance.Type == InstanceType.Vanilla)
+        {
+            return false;
+        }
+
+        if (isCreate)
+        {
+            return true;
+        }
+
+        return _storedInstanceType != savedInstance.Type
+               || !string.Equals(_storedModLoaderVersion, savedInstance.ModLoaderVersion, StringComparison.OrdinalIgnoreCase)
+               || !string.Equals(_storedMinecraftVersion, savedInstance.MinecraftVersion, StringComparison.Ordinal);
+    }
+
+    private async Task LoadLoaderVersionsAsync(CancellationToken cancellationToken)
+    {
+        AvailableLoaderVersions.Clear();
+        SelectedLoaderVersion = null;
+        OnPropertyChanged(nameof(CanChooseLoaderVersion));
+        OnPropertyChanged(nameof(RequiresLoaderVersion));
+
+        if (!IsLoaderEditable || SelectedLoaderKindChoice?.Type is null or InstanceType.Vanilla)
+        {
+            return;
+        }
+
+        var minecraftVersion = _lockedMinecraftVersionId ?? SelectedMinecraftVersion?.Id;
+        if (string.IsNullOrWhiteSpace(minecraftVersion))
+        {
+            return;
+        }
+
+        var loaderType = MapLoaderKindToModLoaderType(SelectedLoaderKindChoice.Type);
+        try
+        {
+            var indexes = await curseForgeService.GetMinecraftModLoadersAsync(
+                minecraftVersion,
+                includeAll: true,
+                cancellationToken);
+            foreach (var index in indexes
+                         .Where(candidate => candidate.Type == loaderType)
+                         .OrderByDescending(candidate => candidate.Recommended)
+                         .ThenByDescending(candidate => candidate.Latest)
+                         .ThenByDescending(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                AvailableLoaderVersions.Add(index);
+            }
+
+            SelectedLoaderVersion = SelectLoaderVersion(AvailableLoaderVersions, _storedModLoaderVersion);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not load mod loader versions: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+
+        OnPropertyChanged(nameof(CanChooseLoaderVersion));
+        SaveCommand.NotifyCanExecuteChanged();
+    }
+
+    private static MinecraftModLoaderType MapLoaderKindToModLoaderType(InstanceType loaderType) => loaderType switch
+    {
+        InstanceType.Forge => MinecraftModLoaderType.Forge,
+        InstanceType.NeoForge => MinecraftModLoaderType.NeoForge,
+        InstanceType.Fabric => MinecraftModLoaderType.Fabric,
+        InstanceType.Quilt => MinecraftModLoaderType.Quilt,
+        _ => MinecraftModLoaderType.Any
+    };
+
+    private static LoaderKindChoice ResolveLoaderKindChoice(InstanceType instanceType) =>
+        instanceType switch
+        {
+            InstanceType.Forge => new LoaderKindChoice(InstanceType.Forge, "Forge"),
+            InstanceType.NeoForge => new LoaderKindChoice(InstanceType.NeoForge, "NeoForge"),
+            InstanceType.Fabric => new LoaderKindChoice(InstanceType.Fabric, "Fabric"),
+            InstanceType.Quilt => new LoaderKindChoice(InstanceType.Quilt, "Quilt"),
+            _ => new LoaderKindChoice(InstanceType.Vanilla, "Vanilla")
+        };
+
+    private static MinecraftModLoaderIndex? SelectLoaderVersion(
+        IEnumerable<MinecraftModLoaderIndex> versions,
+        string? storedModLoaderVersion)
+    {
+        var materialized = versions.ToList();
+        if (materialized.Count == 0)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(storedModLoaderVersion))
+        {
+            var exact = materialized.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, storedModLoaderVersion, StringComparison.OrdinalIgnoreCase));
+            if (exact is not null)
+            {
+                return exact;
+            }
+
+            var partial = materialized.FirstOrDefault(candidate =>
+                candidate.Name.Contains(storedModLoaderVersion, StringComparison.OrdinalIgnoreCase)
+                || storedModLoaderVersion.Contains(candidate.Name, StringComparison.OrdinalIgnoreCase));
+            if (partial is not null)
+            {
+                return partial;
+            }
+        }
+
+        return materialized.FirstOrDefault(candidate => candidate.Recommended)
+               ?? materialized.FirstOrDefault(candidate => candidate.Latest)
+               ?? materialized[0];
+    }
+
+    private static string DefaultInstanceNameForLoader(InstanceType loaderType) => loaderType switch
+    {
+        InstanceType.Forge => "New Forge Instance",
+        InstanceType.NeoForge => "New NeoForge Instance",
+        InstanceType.Fabric => "New Fabric Instance",
+        InstanceType.Quilt => "New Quilt Instance",
+        _ => "New Vanilla Instance"
+    };
+
+    private void UpdateInstanceMetaFromForm()
+    {
+        if (IsModpackInstance)
+        {
+            return;
+        }
+
+        var loaderType = SelectedLoaderKindChoice?.Type ?? InstanceType.Vanilla;
+        InstanceTypeLabel = loaderType.ToString();
+        var loaderLabel = loaderType == InstanceType.Vanilla
+            ? "Vanilla profile"
+            : SelectedLoaderVersion?.Name ?? _storedModLoaderVersion ?? "Select loader version";
+        var minecraftVersion = _lockedMinecraftVersionId ?? SelectedMinecraftVersion?.Id ?? "unknown";
+        InstanceMetaLabel = $"{loaderType} instance · {loaderLabel} · Minecraft {minecraftVersion}";
     }
 
     private void BuildMemoryPresets()
@@ -1642,6 +2429,14 @@ public sealed partial class InstanceEditorViewModel(
 
     private void ReturnToHome(string? selectedInstanceId)
     {
+        if (!string.IsNullOrWhiteSpace(PendingReturnInstanceId))
+        {
+            var detailId = PendingReturnInstanceId;
+            PendingReturnInstanceId = null;
+            navigationService.NavigateTo<InstanceDetailViewModel>(viewModel => viewModel.OpenForInstance(detailId));
+            return;
+        }
+
         navigationService.NavigateTo<HomeViewModel>(viewModel =>
         {
             viewModel.PendingSelectedInstanceId = selectedInstanceId;
@@ -1703,14 +2498,28 @@ public sealed partial class InstanceEditorViewModel(
 
     partial void OnSelectedContentCategoryChanged(InstanceContentCategory value)
     {
+        if (value == InstanceContentCategory.Worlds)
+        {
+            IsModBrowserVisible = false;
+        }
+
         OnPropertyChanged(nameof(IsModsCategory));
         OnPropertyChanged(nameof(IsResourcePacksCategory));
         OnPropertyChanged(nameof(IsShaderPacksCategory));
         OnPropertyChanged(nameof(IsWorldsCategory));
+        OnPropertyChanged(nameof(IsCurseForgeContentBrowserCategory));
+        OnPropertyChanged(nameof(BrowseCurseForgeButtonLabel));
+        OnPropertyChanged(nameof(CurseForgeBrowserTitle));
+        OnPropertyChanged(nameof(ContentBrowserSubtitle));
+        OnPropertyChanged(nameof(CurseForgeSearchPlaceholder));
+        OnPropertyChanged(nameof(InstallCurseForgeSelectionLabel));
         OnPropertyChanged(nameof(IsContentCategoryEmpty));
         OnPropertyChanged(nameof(ContentCategoryTitle));
         OnPropertyChanged(nameof(ContentEmptyMessage));
         OpenContentFolderCommand.NotifyCanExecuteChanged();
+        AddContentFilesCommand.NotifyCanExecuteChanged();
+        ImportContentFilesCommand.NotifyCanExecuteChanged();
+        ToggleModBrowserCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsEditorReadyChanged(bool value)
@@ -1758,17 +2567,24 @@ public sealed partial class InstanceEditorViewModel(
 
     partial void OnIsContentBusyChanged(bool value)
     {
+        OnPropertyChanged(nameof(CanCancelContent));
+        CancelContentCommand.NotifyCanExecuteChanged();
         ToggleContentItemCommand.NotifyCanExecuteChanged();
         DeleteContentItemCommand.NotifyCanExecuteChanged();
         RevealContentItemCommand.NotifyCanExecuteChanged();
         OpenContentFolderCommand.NotifyCanExecuteChanged();
         RefreshContentCommand.NotifyCanExecuteChanged();
+        AddContentFilesCommand.NotifyCanExecuteChanged();
+        ImportContentFilesCommand.NotifyCanExecuteChanged();
+        ToggleModBrowserCommand.NotifyCanExecuteChanged();
+        SearchModsCommand.NotifyCanExecuteChanged();
+        InstallSelectedModCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnInstanceNameChanged(string value)
     {
         EditorTitle = string.IsNullOrWhiteSpace(value)
-            ? IsCreateMode ? "Create Vanilla Instance" : "Instance"
+            ? IsCreateMode ? "Create Instance" : "Instance"
             : value.Trim();
         OnPropertyChanged(nameof(InstanceAvatarLabel));
         RefreshValidation();
@@ -1784,8 +2600,66 @@ public sealed partial class InstanceEditorViewModel(
                 : $"Minecraft {value.Id}";
         }
 
+        if (IsLoaderEditable && _loaderVersionsLoaded)
+        {
+            _ = ReloadLoaderVersionsPreservingSelectionAsync();
+        }
+
+        UpdateInstanceMetaFromForm();
         SaveCommand.NotifyCanExecuteChanged();
         RefreshDirtyState();
+    }
+
+    partial void OnSelectedLoaderKindChoiceChanged(LoaderKindChoice? value)
+    {
+        OnPropertyChanged(nameof(RequiresLoaderVersion));
+        OnPropertyChanged(nameof(IsLoaderEditable));
+        OnPropertyChanged(nameof(CanChooseLoaderVersion));
+
+        if (_isPopulatingForm)
+        {
+            return;
+        }
+
+        if (IsCreateMode
+            && (InstanceName.StartsWith("New ", StringComparison.Ordinal)
+                || string.IsNullOrWhiteSpace(InstanceName)))
+        {
+            InstanceName = DefaultInstanceNameForLoader(value?.Type ?? InstanceType.Vanilla);
+        }
+
+        UpdateInstanceMetaFromForm();
+        _loaderVersionsLoaded = false;
+        AvailableLoaderVersions.Clear();
+        SelectedLoaderVersion = null;
+
+        if (SelectedSection == InstanceEditorSection.Version && IsLoaderEditable)
+        {
+            _ = LoadLoaderVersionsAsync(CancellationToken.None);
+            _loaderVersionsLoaded = true;
+        }
+
+        SaveCommand.NotifyCanExecuteChanged();
+        RefreshDirtyState();
+    }
+
+    partial void OnSelectedLoaderVersionChanged(MinecraftModLoaderIndex? value)
+    {
+        UpdateInstanceMetaFromForm();
+        SaveCommand.NotifyCanExecuteChanged();
+        RefreshDirtyState();
+    }
+
+    private async Task ReloadLoaderVersionsPreservingSelectionAsync()
+    {
+        var selectedName = SelectedLoaderVersion?.Name ?? _storedModLoaderVersion;
+        _loaderVersionsLoaded = false;
+        await LoadLoaderVersionsAsync(CancellationToken.None);
+        _loaderVersionsLoaded = true;
+        if (!string.IsNullOrWhiteSpace(selectedName))
+        {
+            SelectedLoaderVersion = SelectLoaderVersion(AvailableLoaderVersions, selectedName);
+        }
     }
 
     partial void OnSelectedModpackVersionChanged(ModpackFileVersion? value)
@@ -1879,15 +2753,31 @@ public sealed partial class InstanceEditorViewModel(
             }
         }
 
+        BeginLoadOperation();
+        var cancellationToken = _loadCancellationSource!.Token;
+
         IsBusy = true;
         IsEditorReady = true;
         SelectedSection = InstanceEditorSection.Overview;
+        _contentItemsLoaded = false;
+        _modpackVersionsLoaded = false;
+        _javaChoicesLoaded = false;
         StatusMessage = $"Switching to {instance.Name}...";
 
         try
         {
             await PopulateEditFormAsync(instance);
-            await LoadSnapshotAsync(includeSizes: true);
+            cancellationToken.ThrowIfCancellationRequested();
+            IsBusy = false;
+            await LoadSummaryAsync(cancellationToken);
+            if (!IsMinecraftVersionLocked)
+            {
+                await ReloadVersionsPreservingSelectionAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Instance switch cancelled.";
         }
         catch (Exception exception)
         {
@@ -1916,11 +2806,46 @@ public sealed partial class InstanceEditorViewModel(
 
     private static string FormatInstanceMeta(MinecraftInstance instance)
     {
-        var kind = instance.Type == InstanceType.CurseForge ? "CurseForge modpack" : $"{instance.Type} instance";
+        var kind = instance.Type switch
+        {
+            InstanceType.CurseForge => "CurseForge modpack",
+            InstanceType.Modrinth => "Modrinth modpack",
+            _ => $"{instance.Type} instance"
+        };
         var loader = string.IsNullOrWhiteSpace(instance.ModLoaderVersion)
-            ? (instance.Type == InstanceType.CurseForge ? "Modpack profile" : "Vanilla profile")
+            ? instance.Type is InstanceType.CurseForge or InstanceType.Modrinth
+                ? "Modpack profile"
+                : "Vanilla profile"
             : instance.ModLoaderVersion;
         return $"{kind} · {loader} · Minecraft {instance.MinecraftVersion}";
+    }
+
+    private bool IsSelectedModpackVersionChanged()
+    {
+        if (SelectedModpackVersion is null)
+        {
+            return false;
+        }
+
+        return SelectedEditableInstance?.Type == InstanceType.Modrinth
+            ? !string.Equals(
+                SelectedModpackVersion.ModrinthVersionId,
+                _currentModrinthVersionId,
+                StringComparison.OrdinalIgnoreCase)
+            : SelectedModpackVersion.FileId != _currentModpackFileId;
+    }
+
+    partial void OnSelectedModProviderChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsCurseForgeModProvider));
+        OnPropertyChanged(nameof(CurseForgeBrowserTitle));
+        OnPropertyChanged(nameof(ContentBrowserSubtitle));
+        OnPropertyChanged(nameof(CurseForgeSearchPlaceholder));
+        ModSearchResults.Clear();
+        ModFiles.Clear();
+        SelectedContentMod = null;
+        SelectedModFile = null;
+        OnPropertyChanged(nameof(HasModFiles));
     }
 
     private static void OpenPath(string path)
@@ -1938,5 +2863,73 @@ public sealed partial class InstanceEditorViewModel(
         }
 
         Process.Start("xdg-open", path);
+    }
+
+    private static int GetCurseForgeClassId(InstanceContentCategory category) => category switch
+    {
+        InstanceContentCategory.ResourcePacks => 12,
+        InstanceContentCategory.ShaderPacks => 6552,
+        _ => 6
+    };
+
+    private static string MapModrinthProjectType(InstanceContentCategory category) => category switch
+    {
+        InstanceContentCategory.ResourcePacks => "resourcepack",
+        InstanceContentCategory.ShaderPacks => "shader",
+        _ => "mod"
+    };
+
+    private static string? ResolveCurseForgeModLoader(MinecraftInstance instance) => ResolveInstanceModLoader(instance);
+
+    private static string? ResolveInstanceModLoader(MinecraftInstance instance) => instance.Type switch
+    {
+        InstanceType.Forge => "forge",
+        InstanceType.NeoForge => "neoforge",
+        InstanceType.Fabric => "fabric",
+        InstanceType.Quilt => "quilt",
+        InstanceType.CurseForge or InstanceType.Modrinth when !string.IsNullOrWhiteSpace(instance.ModLoaderVersion) =>
+            instance.ModLoaderVersion.Contains("fabric", StringComparison.OrdinalIgnoreCase) ? "fabric"
+            : instance.ModLoaderVersion.Contains("quilt", StringComparison.OrdinalIgnoreCase) ? "quilt"
+            : instance.ModLoaderVersion.Contains("neo", StringComparison.OrdinalIgnoreCase) ? "neoforge"
+            : "forge",
+        _ => null
+    };
+
+    private static IReadOnlyList<FilePickerTypeFilter> GetContentImportFilters(InstanceContentCategory category) =>
+        category switch
+        {
+            InstanceContentCategory.Mods =>
+            [
+                new FilePickerTypeFilter("Minecraft mods", [".jar"])
+            ],
+            InstanceContentCategory.ResourcePacks =>
+            [
+                new FilePickerTypeFilter("Resource packs", [".zip"])
+            ],
+            InstanceContentCategory.ShaderPacks =>
+            [
+                new FilePickerTypeFilter("Shader packs", [".zip"])
+            ],
+            InstanceContentCategory.Worlds => [],
+            _ => []
+        };
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _loadCancellationSource?.Cancel();
+        _loadCancellationSource?.Dispose();
+        _loadCancellationSource = null;
+        _maintenanceCancellationSource?.Cancel();
+        _maintenanceCancellationSource?.Dispose();
+        _maintenanceCancellationSource = null;
+        _contentCancellationSource?.Cancel();
+        _contentCancellationSource?.Dispose();
+        _contentCancellationSource = null;
     }
 }

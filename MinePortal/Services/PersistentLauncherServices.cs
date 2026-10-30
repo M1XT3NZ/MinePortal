@@ -76,6 +76,62 @@ public sealed class InstanceService(
         }
     }
 
+    public async Task<MinecraftInstance> CreateModLoaderInstanceAsync(
+        MinecraftInstanceConfiguration configuration,
+        InstanceType loaderType,
+        string modLoaderVersion,
+        CancellationToken cancellationToken = default)
+    {
+        if (loaderType is not (InstanceType.Forge or InstanceType.NeoForge or InstanceType.Fabric or InstanceType.Quilt))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(loaderType),
+                loaderType,
+                "Loader type must be Forge, NeoForge, Fabric, or Quilt.");
+        }
+
+        if (string.IsNullOrWhiteSpace(modLoaderVersion))
+        {
+            throw new ArgumentException("Mod loader version is required.", nameof(modLoaderVersion));
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var instanceId = Guid.NewGuid().ToString("N");
+            var normalizedConfiguration = NormalizeConfiguration(configuration, instanceId);
+            var instance = new MinecraftInstance(
+                instanceId,
+                normalizedConfiguration.Name,
+                loaderType,
+                normalizedConfiguration.MinecraftVersion,
+                modLoaderVersion.Trim(),
+                null,
+                null,
+                0,
+                false,
+                false)
+            {
+                GameDirectory = normalizedConfiguration.GameDirectory,
+                MinimumRamMb = normalizedConfiguration.MinimumRamMb,
+                MaximumRamMb = normalizedConfiguration.MaximumRamMb,
+                JavaExecutablePath = normalizedConfiguration.JavaExecutablePath,
+                JvmArguments = normalizedConfiguration.JvmArguments,
+                ScreenWidth = normalizedConfiguration.ScreenWidth,
+                ScreenHeight = normalizedConfiguration.ScreenHeight
+            };
+
+            store.Instances.Insert(0, instance);
+            await SaveStoreAsync(store, cancellationToken);
+            return instance;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<MinecraftInstance> CreateCurseForgeInstanceAsync(
         MinecraftInstanceConfiguration configuration,
         string? modLoaderVersion,
@@ -157,6 +213,11 @@ public sealed class InstanceService(
                 ScreenHeight = normalizedConfiguration.ScreenHeight
             };
 
+            if (existing.Type is not (InstanceType.CurseForge or InstanceType.Modrinth))
+            {
+                updated = ApplyLoaderConfiguration(updated, normalizedConfiguration);
+            }
+
             store.Instances[index] = updated;
             await SaveStoreAsync(store, cancellationToken);
             return updated;
@@ -230,6 +291,49 @@ public sealed class InstanceService(
                     ? existing.CurseForgeManifestName
                     : curseForgeManifestName.Trim(),
                 CurseForgeRequiredFileCount = Math.Max(0, curseForgeRequiredFileCount),
+                HasUpdate = hasUpdate
+            };
+
+            store.Instances[index] = updated;
+            await SaveStoreAsync(store, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<MinecraftInstance> UpdateModrinthMetadataAsync(
+        string instanceId,
+        string modrinthVersionId,
+        string? minecraftVersion,
+        string? modLoaderVersion,
+        bool hasUpdate,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var index = store.Instances.FindIndex(instance => instance.Id == instanceId);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Instance '{instanceId}' was not found.");
+            }
+
+            var existing = store.Instances[index];
+            var updated = existing with
+            {
+                MinecraftVersion = string.IsNullOrWhiteSpace(minecraftVersion)
+                    ? existing.MinecraftVersion
+                    : minecraftVersion.Trim(),
+                ModLoaderVersion = string.IsNullOrWhiteSpace(modLoaderVersion)
+                    ? existing.ModLoaderVersion
+                    : modLoaderVersion.Trim(),
+                ModrinthVersionId = string.IsNullOrWhiteSpace(modrinthVersionId)
+                    ? existing.ModrinthVersionId
+                    : modrinthVersionId.Trim(),
                 HasUpdate = hasUpdate
             };
 
@@ -365,6 +469,67 @@ public sealed class InstanceService(
         }
     }
 
+    public async Task<MinecraftInstance> SetInstanceIconUrlAsync(
+        string instanceId,
+        string? iconUrl,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var index = store.Instances.FindIndex(instance => instance.Id == instanceId);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Instance '{instanceId}' was not found.");
+            }
+
+            var updated = store.Instances[index] with
+            {
+                IconUrl = string.IsNullOrWhiteSpace(iconUrl) ? null : iconUrl.Trim()
+            };
+            store.Instances[index] = updated;
+            await SaveStoreAsync(store, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<MinecraftInstance> SetInstanceIconAsync(
+        string instanceId,
+        string? iconUrl,
+        string? iconPath,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var index = store.Instances.FindIndex(instance => instance.Id == instanceId);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Instance '{instanceId}' was not found.");
+            }
+
+            var existing = store.Instances[index];
+            var updated = existing with
+            {
+                IconUrl = string.IsNullOrWhiteSpace(iconUrl) ? existing.IconUrl : iconUrl.Trim(),
+                IconPath = string.IsNullOrWhiteSpace(iconPath) ? existing.IconPath : iconPath.Trim()
+            };
+            store.Instances[index] = updated;
+            await SaveStoreAsync(store, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task<InstanceStoreDocument> LoadStoreAsync(CancellationToken cancellationToken)
     {
         var store = await jsonFileStore.ReadAsync(
@@ -396,6 +561,35 @@ public sealed class InstanceService(
                 new("atm10", "All the Mods 10", InstanceType.CurseForge, "1.21.1", "NeoForge 21.1.90", null, DateTimeOffset.Now.AddDays(-2), 8_900_000_000, true, true),
                 new("better-mc", "Better MC", InstanceType.CurseForge, "1.20.1", "Forge 47.3.0", null, DateTimeOffset.Now.AddDays(-6), 6_200_000_000, true, false)
             ]
+        };
+    }
+
+    private static MinecraftInstance ApplyLoaderConfiguration(
+        MinecraftInstance instance,
+        MinecraftInstanceConfiguration configuration)
+    {
+        if (configuration.InstanceType == InstanceType.Vanilla)
+        {
+            return instance with
+            {
+                Type = InstanceType.Vanilla,
+                ModLoaderVersion = null
+            };
+        }
+
+        if (configuration.InstanceType is not (InstanceType.Forge or InstanceType.NeoForge or InstanceType.Fabric or InstanceType.Quilt))
+        {
+            return instance;
+        }
+
+        var modLoaderVersion = string.IsNullOrWhiteSpace(configuration.ModLoaderVersion)
+            ? instance.ModLoaderVersion
+            : configuration.ModLoaderVersion.Trim();
+
+        return instance with
+        {
+            Type = configuration.InstanceType,
+            ModLoaderVersion = modLoaderVersion
         };
     }
 
@@ -431,7 +625,9 @@ public sealed class InstanceService(
             JavaExecutablePath = configuration.JavaExecutablePath?.Trim() ?? string.Empty,
             JvmArguments = configuration.JvmArguments?.Trim() ?? string.Empty,
             ScreenWidth = Math.Max(854, configuration.ScreenWidth),
-            ScreenHeight = Math.Max(480, configuration.ScreenHeight)
+            ScreenHeight = Math.Max(480, configuration.ScreenHeight),
+            InstanceType = configuration.InstanceType,
+            ModLoaderVersion = configuration.ModLoaderVersion
         };
     }
 

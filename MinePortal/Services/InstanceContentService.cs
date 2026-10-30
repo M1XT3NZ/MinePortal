@@ -31,6 +31,14 @@ public sealed class InstanceContentService(IAppDataPaths appDataPaths) : IInstan
         return Task.Run(() => BuildSnapshot(instance, includeSizes, cancellationToken), cancellationToken);
     }
 
+    public Task<InstanceContentSummary> GetSummaryAsync(
+        MinecraftInstance instance,
+        bool includeSize = true,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run(() => BuildSummary(instance, includeSize, cancellationToken), cancellationToken);
+    }
+
     public Task SetEnabledAsync(
         MinecraftInstance instance,
         InstanceContentItem item,
@@ -143,6 +151,142 @@ public sealed class InstanceContentService(IAppDataPaths appDataPaths) : IInstan
         return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyList<string>> ImportFilesAsync(
+        MinecraftInstance instance,
+        InstanceContentCategory category,
+        IReadOnlyList<string> sourcePaths,
+        CancellationToken cancellationToken = default)
+    {
+        if (sourcePaths.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<string>>([]);
+        }
+
+        return Task.Run(
+            () => ImportFilesCore(instance, category, sourcePaths, cancellationToken),
+            cancellationToken);
+    }
+
+    private IReadOnlyList<string> ImportFilesCore(
+        MinecraftInstance instance,
+        InstanceContentCategory category,
+        IReadOnlyList<string> sourcePaths,
+        CancellationToken cancellationToken)
+    {
+        var destinationDirectory = GetCategoryDirectory(instance, category);
+        Directory.CreateDirectory(destinationDirectory);
+
+        var importedPaths = new List<string>();
+        var invalidPaths = new List<string>();
+
+        foreach (var sourcePath in sourcePaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(sourcePath))
+            {
+                continue;
+            }
+
+            var normalizedSourcePath = Path.GetFullPath(sourcePath.Trim());
+            if (!File.Exists(normalizedSourcePath) && !Directory.Exists(normalizedSourcePath))
+            {
+                invalidPaths.Add(normalizedSourcePath);
+                continue;
+            }
+
+            var isDirectory = Directory.Exists(normalizedSourcePath);
+            if (!IsImportSourceAllowed(category, normalizedSourcePath, isDirectory))
+            {
+                invalidPaths.Add(normalizedSourcePath);
+                continue;
+            }
+
+            var entryName = Path.GetFileName(normalizedSourcePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (string.IsNullOrWhiteSpace(entryName))
+            {
+                invalidPaths.Add(normalizedSourcePath);
+                continue;
+            }
+
+            var destinationPath = GetUniqueDestinationPath(destinationDirectory, entryName);
+            if (isDirectory)
+            {
+                CopyDirectory(normalizedSourcePath, destinationPath, cancellationToken);
+            }
+            else
+            {
+                File.Copy(normalizedSourcePath, destinationPath, overwrite: false);
+            }
+
+            importedPaths.Add(destinationPath);
+        }
+
+        if (invalidPaths.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Could not import {invalidPaths.Count} item(s) into {GetCategoryFolderName(category)}. Unsupported or missing paths: {string.Join(", ", invalidPaths.Take(3))}.");
+        }
+
+        return importedPaths;
+    }
+
+    private static bool IsImportSourceAllowed(InstanceContentCategory category, string path, bool isDirectory)
+    {
+        return category switch
+        {
+            InstanceContentCategory.Mods => !isDirectory && HasExtension(path, ".jar"),
+            InstanceContentCategory.ResourcePacks => isDirectory || HasExtension(path, ".zip"),
+            InstanceContentCategory.ShaderPacks => isDirectory || HasExtension(path, ".zip"),
+            InstanceContentCategory.Worlds => isDirectory,
+            _ => false
+        };
+    }
+
+    private static string GetUniqueDestinationPath(string destinationDirectory, string entryName)
+    {
+        var destinationPath = Path.Combine(destinationDirectory, entryName);
+        if (!File.Exists(destinationPath) && !Directory.Exists(destinationPath))
+        {
+            return destinationPath;
+        }
+
+        var extension = Path.GetExtension(entryName);
+        var baseName = string.IsNullOrEmpty(extension)
+            ? entryName
+            : entryName[..^extension.Length];
+        for (var attempt = 1; attempt < 1000; attempt++)
+        {
+            var candidateName = string.IsNullOrEmpty(extension)
+                ? $"{baseName} ({attempt})"
+                : $"{baseName} ({attempt}){extension}";
+            var candidatePath = Path.Combine(destinationDirectory, candidateName);
+            if (!File.Exists(candidatePath) && !Directory.Exists(candidatePath))
+            {
+                return candidatePath;
+            }
+        }
+
+        throw new IOException($"Could not find an unused name for '{entryName}' in '{destinationDirectory}'.");
+    }
+
+    private static void CopyDirectory(string sourceDirectory, string destinationDirectory, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(destinationDirectory);
+        foreach (var sourceFile in Directory.EnumerateFiles(sourceDirectory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var destinationFile = Path.Combine(destinationDirectory, Path.GetFileName(sourceFile));
+            File.Copy(sourceFile, destinationFile, overwrite: false);
+        }
+
+        foreach (var sourceSubdirectory in Directory.EnumerateDirectories(sourceDirectory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var destinationSubdirectory = Path.Combine(destinationDirectory, Path.GetFileName(sourceSubdirectory));
+            CopyDirectory(sourceSubdirectory, destinationSubdirectory, cancellationToken);
+        }
+    }
+
     private InstanceContentSnapshot BuildSnapshot(
         MinecraftInstance instance,
         bool includeSizes,
@@ -165,6 +309,97 @@ public sealed class InstanceContentService(IAppDataPaths appDataPaths) : IInstan
             shaderPacks,
             worlds,
             includeSizes ? GetDirectorySize(root, cancellationToken) : 0);
+    }
+
+    private InstanceContentSummary BuildSummary(
+        MinecraftInstance instance,
+        bool includeSize,
+        CancellationToken cancellationToken)
+    {
+        var root = GetGameDirectory(instance);
+        if (!Directory.Exists(root))
+        {
+            return InstanceContentSummary.Empty;
+        }
+
+        var (enabledMods, disabledMods) = CountMods(root, cancellationToken);
+        return new InstanceContentSummary(
+            enabledMods,
+            disabledMods,
+            CountCategoryEntries(root, InstanceContentCategory.ResourcePacks, cancellationToken),
+            CountCategoryEntries(root, InstanceContentCategory.ShaderPacks, cancellationToken),
+            CountCategoryEntries(root, InstanceContentCategory.Worlds, cancellationToken),
+            includeSize ? GetDirectorySize(root, cancellationToken) : 0);
+    }
+
+    private static (int Enabled, int Disabled) CountMods(string root, CancellationToken cancellationToken)
+    {
+        var directory = Path.Combine(root, GetCategoryFolderName(InstanceContentCategory.Mods));
+        if (!Directory.Exists(directory))
+        {
+            return (0, 0);
+        }
+
+        var enabled = 0;
+        var disabled = 0;
+        try
+        {
+            foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (Directory.Exists(entry) || !IsCategoryEntry(InstanceContentCategory.Mods, entry, isDirectory: false))
+                {
+                    continue;
+                }
+
+                if (HasDisabledSuffix(Path.GetFileName(entry)))
+                {
+                    disabled++;
+                }
+                else
+                {
+                    enabled++;
+                }
+            }
+        }
+        catch
+        {
+            return (0, 0);
+        }
+
+        return (enabled, disabled);
+    }
+
+    private static int CountCategoryEntries(
+        string root,
+        InstanceContentCategory category,
+        CancellationToken cancellationToken)
+    {
+        var directory = Path.Combine(root, GetCategoryFolderName(category));
+        if (!Directory.Exists(directory))
+        {
+            return 0;
+        }
+
+        var count = 0;
+        try
+        {
+            foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var isDirectory = Directory.Exists(entry);
+                if (IsCategoryEntry(category, entry, isDirectory))
+                {
+                    count++;
+                }
+            }
+        }
+        catch
+        {
+            return 0;
+        }
+
+        return count;
     }
 
     private static IReadOnlyList<InstanceContentItem> EnumerateCategory(

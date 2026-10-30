@@ -70,6 +70,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public string PageDescription => CurrentViewModel switch
     {
         HomeViewModel => "Launch instances, manage packs, and recover from crashes.",
+        InstanceDetailViewModel => "Play this pack, review its overview, and open settings.",
         ModpacksViewModel => "Browse and install CurseForge or Modrinth modpacks.",
         DownloadsViewModel => "Monitor active downloads and recent install history.",
         AccountsViewModel => "Manage Microsoft account sign-in for Minecraft.",
