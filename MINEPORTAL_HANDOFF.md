@@ -75,7 +75,7 @@ Instance screenshots and `servers.dat`; launcher self-update MVP; plugin host un
 
 ### Cancellation / navigation
 
-Transient page VMs cancel CTS on navigate-away; overview fetch cancels on leave; external overview links open in the system browser.
+Page load / overview fetch CTS cancel on navigate-away. Pack repair and update keep running after leaving Home/detail/editor so progress stays on Downloads (cancel from Downloads or the page Cancel button while still on that page). External overview links open in the system browser.
 
 ## Validation
 
