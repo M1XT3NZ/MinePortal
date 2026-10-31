@@ -64,6 +64,7 @@ public sealed class HomeViewModelTests
             return method.Name switch
             {
                 nameof(IAuthenticationService.GetCurrentAccountAsync) => Task.FromResult<Account?>(null),
+                $"get_{nameof(IAuthenticationService.CurrentAccount)}" => null,
                 _ => throw new NotSupportedException(method.Name)
             };
         });
@@ -87,17 +88,17 @@ public sealed class HomeViewModelTests
 
         return new HomeViewModel(
             instanceService,
-            launcherService,
+            new Lazy<ILauncherService>(() => launcherService),
             Unused<ISettingsService>(),
             authenticationService,
             Unused<INavigationService>(),
             Unused<ILaunchLogService>(),
-            Unused<IJavaRuntimeInstaller>(),
-            Unused<IInstanceImportExportService>(),
+            new Lazy<IJavaRuntimeInstaller>(Unused<IJavaRuntimeInstaller>),
+            new Lazy<IInstanceImportExportService>(Unused<IInstanceImportExportService>),
             Unused<IFilePickerService>(),
-            Unused<ICurseForgeService>(),
-            Unused<IModrinthService>(),
-            Unused<IModLoaderPreparationService>(),
+            new Lazy<ICurseForgeService>(Unused<ICurseForgeService>),
+            new Lazy<IModrinthService>(Unused<IModrinthService>),
+            new Lazy<IModLoaderPreparationService>(Unused<IModLoaderPreparationService>),
             confirmationService,
             remoteImageService,
             Unused<IInstanceIconCacheService>());

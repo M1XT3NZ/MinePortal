@@ -135,13 +135,20 @@ public sealed class ModpackInstallTests
             nameof(INavigationService.NavigateTo) => null!,
             _ => throw new NotSupportedException(method.Name)
         });
+        var minecraftService = CreateProxy<IMinecraftService>((method, _) => method.Name switch
+        {
+            nameof(IMinecraftService.GetAvailableVersionsAsync) =>
+                Task.FromResult<IReadOnlyList<MinecraftVersion>>([]),
+            _ => throw new NotSupportedException(method.Name)
+        });
         var viewModel = new ModpacksViewModel(
             curseForgeService,
             Unused<IModrinthService>(),
             remoteImageService,
             settingsService,
             dialogService,
-            navigationService)
+            navigationService,
+            minecraftService)
         {
             SelectedModpack = new ModpackCardViewModel(modpack, remoteImageService)
         };

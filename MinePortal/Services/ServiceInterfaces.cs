@@ -18,6 +18,8 @@ public interface ICurseForgeService
         string? category,
         int offset = 0,
         int pageSize = 25,
+        string? minecraftVersion = null,
+        string? modLoader = null,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ContentMod>> SearchModsAsync(
@@ -248,6 +250,10 @@ public interface IInstanceImportExportService
 
     Task<MinecraftInstance> ImportFromPrismFolderAsync(string folderPath, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<MinecraftInstance>> ImportFromPrismInstancesRootAsync(
+        string folderPath,
+        CancellationToken cancellationToken = default);
+
     Task ExportToPrismFolderAsync(
         MinecraftInstance instance,
         string destinationFolder,
@@ -410,6 +416,8 @@ public interface IModrinthService
         string? category = null,
         int offset = 0,
         int pageSize = 25,
+        string? minecraftVersion = null,
+        string? modLoader = null,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ContentMod>> SearchModsAsync(

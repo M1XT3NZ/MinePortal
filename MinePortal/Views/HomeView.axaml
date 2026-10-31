@@ -38,6 +38,12 @@
                                 Padding="8,6"
                                 MinHeight="30"
                                 ToolTip.Tip="Create Vanilla or custom" />
+                        <Button Command="{Binding CheckAllUpdatesCommand}"
+                                Classes="ghost"
+                                Content="Updates"
+                                Padding="8,6"
+                                MinHeight="30"
+                                ToolTip.Tip="Check all managed packs for updates" />
                         <Button Classes="ghost"
                                 Content="⋯"
                                 Padding="8,6"
@@ -46,8 +52,11 @@
                                 ToolTip.Tip="Import or export">
                             <Button.Flyout>
                                 <MenuFlyout>
+                                    <MenuItem Header="Check for updates" Command="{Binding CheckAllUpdatesCommand}" />
+                                    <Separator />
                                     <MenuItem Header="Import archive" Command="{Binding ImportCommand}" />
-                                    <MenuItem Header="Import Prism / MultiMC" Command="{Binding ImportPrismFolderCommand}" />
+                                    <MenuItem Header="Import Prism / MultiMC instance" Command="{Binding ImportPrismFolderCommand}" />
+                                    <MenuItem Header="Import Prism / MultiMC instances folder" Command="{Binding ImportPrismInstancesRootCommand}" />
                                     <Separator />
                                     <MenuItem Header="{Binding ExportButtonLabel}" Command="{Binding ExportCommand}" />
                                     <MenuItem Header="Export game files" Command="{Binding ExportPlainGameFilesCommand}" />

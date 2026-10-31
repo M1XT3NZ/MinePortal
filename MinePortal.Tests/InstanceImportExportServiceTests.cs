@@ -14,7 +14,7 @@ public sealed class InstanceImportExportServiceTests : IDisposable
     {
         var paths = new TestAppDataPaths(_tempDirectory);
         var instanceService = new InstanceService(new JsonFileStore(), paths);
-        var importExport = new InstanceImportExportService(instanceService, paths);
+        var importExport = CreateImportExport(instanceService, paths);
 
         var gameDirectory = Path.Combine(_tempDirectory, "source-game");
         Directory.CreateDirectory(Path.Combine(gameDirectory, "mods"));
@@ -63,7 +63,7 @@ public sealed class InstanceImportExportServiceTests : IDisposable
     {
         var paths = new TestAppDataPaths(_tempDirectory);
         var instanceService = new InstanceService(new JsonFileStore(), paths);
-        var importExport = new InstanceImportExportService(instanceService, paths);
+        var importExport = CreateImportExport(instanceService, paths);
 
         var gameDirectory = Path.Combine(_tempDirectory, "plain-game");
         Directory.CreateDirectory(Path.Combine(gameDirectory, "mods"));
@@ -98,7 +98,7 @@ public sealed class InstanceImportExportServiceTests : IDisposable
     {
         var paths = new TestAppDataPaths(_tempDirectory);
         var instanceService = new InstanceService(new JsonFileStore(), paths);
-        var importExport = new InstanceImportExportService(instanceService, paths);
+        var importExport = CreateImportExport(instanceService, paths);
 
         var prismFolder = Path.Combine(_tempDirectory, "prism-instance");
         Directory.CreateDirectory(Path.Combine(prismFolder, "minecraft", "mods"));
@@ -139,11 +139,81 @@ public sealed class InstanceImportExportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportFromPrismFolder_CopiesSharedMetaLibrariesAndVersions()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        var importExport = CreateImportExport(instanceService, paths);
+
+        var prismRoot = Path.Combine(_tempDirectory, "prism-root");
+        var instanceFolder = Path.Combine(prismRoot, "instances", "Prism Test Pack");
+        Directory.CreateDirectory(Path.Combine(instanceFolder, "minecraft", "mods"));
+        Directory.CreateDirectory(Path.Combine(prismRoot, "libraries", "com", "example"));
+        Directory.CreateDirectory(Path.Combine(prismRoot, "versions", "1.21.1"));
+        Directory.CreateDirectory(Path.Combine(prismRoot, "meta", "net.minecraft"));
+        await File.WriteAllTextAsync(Path.Combine(instanceFolder, "minecraft", "mods", "dummy.jar"), "mod-bytes");
+        await File.WriteAllTextAsync(Path.Combine(prismRoot, "libraries", "com", "example", "lib.jar"), "lib-bytes");
+        await File.WriteAllTextAsync(Path.Combine(prismRoot, "versions", "1.21.1", "1.21.1.json"), "{}");
+        await File.WriteAllTextAsync(Path.Combine(prismRoot, "meta", "net.minecraft", "1.21.1.json"), "{\"uid\":\"net.minecraft\"}");
+        await File.WriteAllTextAsync(
+            Path.Combine(instanceFolder, "instance.cfg"),
+            """
+            [General]
+            name=Prism Test Pack
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(instanceFolder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.21.1" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(instanceFolder);
+
+        Assert.Equal("lib-bytes", await File.ReadAllTextAsync(Path.Combine(paths.MinecraftDirectory, "libraries", "com", "example", "lib.jar")));
+        Assert.Equal("{}", await File.ReadAllTextAsync(Path.Combine(paths.MinecraftDirectory, "versions", "1.21.1", "1.21.1.json")));
+        Assert.Contains("net.minecraft", await File.ReadAllTextAsync(Path.Combine(paths.MinecraftDirectory, "meta", "net.minecraft", "1.21.1.json")), StringComparison.Ordinal);
+        Assert.Equal("lib-bytes", await File.ReadAllTextAsync(Path.Combine(imported.GameDirectory, "libraries", "com", "example", "lib.jar")));
+        Assert.Equal("{}", await File.ReadAllTextAsync(Path.Combine(imported.GameDirectory, "versions", "1.21.1", "1.21.1.json")));
+    }
+
+    [Fact]
+    public async Task ImportFromPrismInstancesRoot_ImportsAllInstancesAndSharedMeta()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        var importExport = CreateImportExport(instanceService, paths);
+
+        var prismRoot = Path.Combine(_tempDirectory, "prism-bulk");
+        Directory.CreateDirectory(Path.Combine(prismRoot, "libraries", "com", "shared"));
+        Directory.CreateDirectory(Path.Combine(prismRoot, "meta", "net.minecraft"));
+        await File.WriteAllTextAsync(Path.Combine(prismRoot, "libraries", "com", "shared", "core.jar"), "shared-lib");
+        await File.WriteAllTextAsync(Path.Combine(prismRoot, "meta", "net.minecraft", "1.20.1.json"), "{}");
+
+        await CreatePrismInstanceAsync(Path.Combine(prismRoot, "instances", "Alpha"), "Alpha", "1.20.1");
+        await CreatePrismInstanceAsync(Path.Combine(prismRoot, "instances", "Beta"), "Beta", "1.20.1");
+
+        var imported = await importExport.ImportFromPrismInstancesRootAsync(prismRoot);
+
+        Assert.Equal(2, imported.Count);
+        Assert.Contains(imported, instance => instance.Name == "Alpha");
+        Assert.Contains(imported, instance => instance.Name == "Beta");
+        Assert.Equal("shared-lib", await File.ReadAllTextAsync(Path.Combine(paths.MinecraftDirectory, "libraries", "com", "shared", "core.jar")));
+        Assert.All(
+            imported,
+            instance => Assert.True(File.Exists(Path.Combine(instance.GameDirectory, "libraries", "com", "shared", "core.jar"))));
+    }
+
+    [Fact]
     public async Task ExportToPrismFolder_WritesCfgMmcPackAndMinecraftFiles()
     {
         var paths = new TestAppDataPaths(_tempDirectory);
         var instanceService = new InstanceService(new JsonFileStore(), paths);
-        var importExport = new InstanceImportExportService(instanceService, paths);
+        var importExport = CreateImportExport(instanceService, paths);
 
         var gameDirectory = Path.Combine(_tempDirectory, "export-game");
         Directory.CreateDirectory(Path.Combine(gameDirectory, "mods"));
@@ -192,7 +262,7 @@ public sealed class InstanceImportExportServiceTests : IDisposable
     public async Task ImportFromPrismFolder_RejectsMissingPrismManifest()
     {
         var paths = new TestAppDataPaths(_tempDirectory);
-        var importExport = new InstanceImportExportService(new InstanceService(new JsonFileStore(), paths), paths);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
         var folder = Path.Combine(_tempDirectory, "incomplete");
         Directory.CreateDirectory(folder);
         await File.WriteAllTextAsync(Path.Combine(folder, "instance.cfg"), "name=Missing Pack");
@@ -204,7 +274,7 @@ public sealed class InstanceImportExportServiceTests : IDisposable
     public async Task ImportAsync_RejectsMissingSchema()
     {
         var paths = new TestAppDataPaths(_tempDirectory);
-        var importExport = new InstanceImportExportService(new InstanceService(new JsonFileStore(), paths), paths);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
         var archivePath = Path.Combine(_tempDirectory, "bad.zip");
         Directory.CreateDirectory(_tempDirectory);
         System.IO.Compression.ZipFile.CreateFromDirectory(
@@ -220,6 +290,47 @@ public sealed class InstanceImportExportServiceTests : IDisposable
         {
             Directory.Delete(_tempDirectory, recursive: true);
         }
+    }
+
+    private static InstanceImportExportService CreateImportExport(
+        IInstanceService instanceService,
+        TestAppDataPaths paths) =>
+        new(instanceService, paths, new TestSettingsService(paths.MinecraftDirectory));
+
+    private static async Task CreatePrismInstanceAsync(string folderPath, string name, string minecraftVersion)
+    {
+        Directory.CreateDirectory(Path.Combine(folderPath, "minecraft", "mods"));
+        await File.WriteAllTextAsync(Path.Combine(folderPath, "minecraft", "mods", $"{name}.jar"), name);
+        await File.WriteAllTextAsync(
+            Path.Combine(folderPath, "instance.cfg"),
+            $"""
+            [General]
+            name={name}
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(folderPath, "mmc-pack.json"),
+            $$"""
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "{{minecraftVersion}}" }
+              ]
+            }
+            """);
+    }
+
+    private sealed class TestSettingsService(string minecraftDirectory) : ISettingsService
+    {
+        public Task<LauncherSettings> LoadAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new LauncherSettings
+            {
+                SchemaVersion = 1,
+                MinecraftDirectory = minecraftDirectory,
+                Theme = "Dark"
+            });
+
+        public Task SaveAsync(LauncherSettings settings, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 
     private sealed class TestAppDataPaths(string rootDirectory) : IAppDataPaths

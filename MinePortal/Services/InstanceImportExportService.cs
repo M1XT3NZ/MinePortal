@@ -9,7 +9,8 @@ namespace MinePortal.Services;
 
 public sealed class InstanceImportExportService(
     IInstanceService instanceService,
-    IAppDataPaths appDataPaths) : IInstanceImportExportService
+    IAppDataPaths appDataPaths,
+    ISettingsService settingsService) : IInstanceImportExportService
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
@@ -227,9 +228,22 @@ public sealed class InstanceImportExportService(
         }
     }
 
-    public async Task<MinecraftInstance> ImportFromPrismFolderAsync(
+    public Task<MinecraftInstance> ImportFromPrismFolderAsync(
         string folderPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ImportPrismInstanceCoreAsync(
+            folderPath,
+            managedMinecraftDirectory: null,
+            prismRoot: null,
+            syncManagedLayout: true,
+            cancellationToken);
+
+    private async Task<MinecraftInstance> ImportPrismInstanceCoreAsync(
+        string folderPath,
+        string? managedMinecraftDirectory,
+        string? prismRoot,
+        bool syncManagedLayout,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
         {
@@ -265,11 +279,22 @@ public sealed class InstanceImportExportService(
         var importedId = Guid.NewGuid().ToString("N");
         var destinationGameDirectory = Path.Combine(appDataPaths.InstancesDirectory, importedId);
         Directory.CreateDirectory(appDataPaths.InstancesDirectory);
+        managedMinecraftDirectory ??= await ResolveManagedMinecraftDirectoryAsync(cancellationToken);
+        prismRoot ??= ResolvePrismLauncherRoot(folderPath);
 
         await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             CopyDirectory(sourceGameDirectory, destinationGameDirectory, cancellationToken);
+            if (prismRoot is not null)
+            {
+                ImportSharedPrismAssets(
+                    prismRoot,
+                    managedMinecraftDirectory,
+                    destinationGameDirectory,
+                    syncManagedLayout,
+                    cancellationToken);
+            }
         }, cancellationToken);
 
         var imported = new MinecraftInstance(
@@ -300,6 +325,56 @@ public sealed class InstanceImportExportService(
         }
 
         return await instanceService.RegisterImportedInstanceAsync(imported, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MinecraftInstance>> ImportFromPrismInstancesRootAsync(
+        string folderPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+        {
+            throw new DirectoryNotFoundException("The Prism/MultiMC folder was not found.");
+        }
+
+        var instancesRoot = ResolvePrismInstancesRoot(folderPath);
+        var instanceFolders = Directory.EnumerateDirectories(instancesRoot)
+            .Where(IsPrismInstanceFolder)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (instanceFolders.Count == 0)
+        {
+            throw new InvalidDataException(
+                "No Prism/MultiMC instances with mmc-pack.json and instance.cfg were found.");
+        }
+
+        var managedMinecraftDirectory = await ResolveManagedMinecraftDirectoryAsync(cancellationToken);
+        var prismRoot = ResolvePrismLauncherRoot(instancesRoot) ?? ResolvePrismLauncherRoot(folderPath);
+        if (prismRoot is not null)
+        {
+            await Task.Run(
+                () => ImportSharedPrismAssets(
+                    prismRoot,
+                    managedMinecraftDirectory,
+                    instanceGameDirectory: null,
+                    syncManagedLayout: true,
+                    cancellationToken),
+                cancellationToken);
+        }
+
+        var imported = new List<MinecraftInstance>(instanceFolders.Count);
+        foreach (var instanceFolder in instanceFolders)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            imported.Add(await ImportPrismInstanceCoreAsync(
+                instanceFolder,
+                managedMinecraftDirectory,
+                prismRoot,
+                syncManagedLayout: false,
+                cancellationToken));
+        }
+
+        return imported;
     }
 
     public async Task ExportToPrismFolderAsync(
@@ -552,6 +627,122 @@ public sealed class InstanceImportExportService(
         }
 
         throw new InvalidDataException("The folder is missing a minecraft/ or .minecraft/ game directory.");
+    }
+
+    private async Task<string> ResolveManagedMinecraftDirectoryAsync(CancellationToken cancellationToken)
+    {
+        var settings = await settingsService.LoadAsync(cancellationToken);
+        var managed = string.IsNullOrWhiteSpace(settings.MinecraftDirectory)
+            ? appDataPaths.MinecraftDirectory
+            : settings.MinecraftDirectory.Trim();
+        Directory.CreateDirectory(managed);
+        return managed;
+    }
+
+    private static string ResolvePrismInstancesRoot(string folderPath)
+    {
+        var nestedInstances = Path.Combine(folderPath, "instances");
+        if (Directory.Exists(nestedInstances)
+            && Directory.EnumerateDirectories(nestedInstances).Any(IsPrismInstanceFolder))
+        {
+            return nestedInstances;
+        }
+
+        if (Directory.EnumerateDirectories(folderPath).Any(IsPrismInstanceFolder))
+        {
+            return folderPath;
+        }
+
+        throw new InvalidDataException(
+            "Select a Prism/MultiMC instances folder (or the launcher root that contains instances/).");
+    }
+
+    private static bool IsPrismInstanceFolder(string folderPath) =>
+        File.Exists(Path.Combine(folderPath, "mmc-pack.json"))
+        && File.Exists(Path.Combine(folderPath, "instance.cfg"));
+
+    private static string? ResolvePrismLauncherRoot(string startPath)
+    {
+        var current = new DirectoryInfo(Path.GetFullPath(startPath));
+        for (var depth = 0; current is not null && depth < 6; depth++, current = current.Parent)
+        {
+            var metaDirectory = Path.Combine(current.FullName, "meta");
+            var librariesDirectory = Path.Combine(current.FullName, "libraries");
+            var versionsDirectory = Path.Combine(current.FullName, "versions");
+            var hasMeta = Directory.Exists(metaDirectory);
+            var hasLibraries = Directory.Exists(librariesDirectory);
+            var hasVersions = Directory.Exists(versionsDirectory);
+            if (hasMeta || hasLibraries || hasVersions)
+            {
+                return current.FullName;
+            }
+
+            if (string.Equals(current.Name, "instances", StringComparison.OrdinalIgnoreCase)
+                && current.Parent is not null)
+            {
+                var parent = current.Parent.FullName;
+                if (Directory.Exists(Path.Combine(parent, "meta"))
+                    || Directory.Exists(Path.Combine(parent, "libraries"))
+                    || Directory.Exists(Path.Combine(parent, "versions")))
+                {
+                    return parent;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static void ImportSharedPrismAssets(
+        string prismRoot,
+        string managedMinecraftDirectory,
+        string? instanceGameDirectory,
+        bool syncManagedLayout,
+        CancellationToken cancellationToken)
+    {
+        foreach (var relativeFolder in new[] { "libraries", "versions", "meta" })
+        {
+            var source = Path.Combine(prismRoot, relativeFolder);
+            if (!Directory.Exists(source))
+            {
+                continue;
+            }
+
+            if (syncManagedLayout)
+            {
+                MergeCopyDirectory(source, Path.Combine(managedMinecraftDirectory, relativeFolder), cancellationToken);
+            }
+
+            if (!string.IsNullOrWhiteSpace(instanceGameDirectory)
+                && relativeFolder is "libraries" or "versions")
+            {
+                MergeCopyDirectory(source, Path.Combine(instanceGameDirectory, relativeFolder), cancellationToken);
+            }
+        }
+    }
+
+    private static void MergeCopyDirectory(
+        string sourceDirectory,
+        string destinationDirectory,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(destinationDirectory);
+
+        foreach (var directory in Directory.EnumerateDirectories(sourceDirectory, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = Path.GetRelativePath(sourceDirectory, directory);
+            Directory.CreateDirectory(Path.Combine(destinationDirectory, relative));
+        }
+
+        foreach (var file in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = Path.GetRelativePath(sourceDirectory, file);
+            var destination = Path.Combine(destinationDirectory, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination, overwrite: true);
+        }
     }
 
     private sealed class MmcPackDocument

@@ -48,8 +48,9 @@ dotnet test MinePortal.sln -warnaserror
 - Home toolbar: Create + Browse packs primary; Import/Export menus (archive, Prism, plain game zip); shared `EmptyState` / `CrashPanel`.
 - Instance detail: `SegmentedNav` tabs (Overview / Content / Screenshots / Servers); list-row chrome; overview WebView.
 - Instance editor: section rail; empty Vanilla + Forge/NeoForge/Fabric/Quilt; CF/MR content browser; Add files / drag-drop.
-- Discover: CF/MR providers, category facets, load-more; filter card without duplicate shell title.
+- Discover: CF/MR providers, category facets, Minecraft version / loader filters, infinite-scroll plus Load more.
 - Native `.mineportal.zip`, plain game zip, Prism/MultiMC folder import/export.
+- Prism import copies shared `meta/`, `libraries/`, and `versions/` into managed Minecraft + instance roots; bulk import accepts an `instances/` folder or launcher root.
 - Pack icons: `IconUrl` + on-disk `IconPath` under `cache/icons/`.
 
 ### Minecraft engine and loaders
@@ -71,7 +72,8 @@ dotnet test MinePortal.sln -warnaserror
 
 ### Screenshots, servers, self-update, plugins
 
-Instance screenshots and `servers.dat`; launcher self-update MVP; plugin host under `plugins/`.
+Instance screenshots and `servers.dat`; launcher self-update MVP (default manifest is still the placeholder `https://mineportal.local/updates/latest.json` — set `UpdateManifestUrl` in Settings to a real `latest.json` feed before shipping); plugin host under `plugins/`.
+Home can bulk-check managed CurseForge/Modrinth packs for updates; install remains per-pack with the patch-notes dialog.
 
 ### Cancellation / navigation
 
@@ -88,10 +90,9 @@ Close running MinePortal.exe if outputs are locked.
 
 ## Next priorities
 
-1. Prism shared `meta/` import (libraries/versions into MinePortal’s managed Minecraft layout).
-2. Bulk import of an entire Prism `instances/` root.
-3. Discover infinite-scroll UX (beyond explicit Load more).
-4. Deeper Discover filters (MC version / loader chips on Discover itself).
+1. Host a real launcher update manifest and point Settings `UpdateManifestUrl` at it.
+2. Targeted tests for Prism meta/bulk import edge cases.
+3. Discover polish (sticky filters, remembered last provider/query).
 
 ## Deferred work
 

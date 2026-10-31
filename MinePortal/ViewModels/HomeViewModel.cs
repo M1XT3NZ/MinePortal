@@ -138,6 +138,9 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     public bool CanCancelMaintenance => IsBusy
                                         && _maintenanceCancellationSource is { IsCancellationRequested: false };
 
+    public bool CanCheckAllUpdates =>
+        !IsBusy && InstanceTiles.Any(tile => tile.CanCheckUpdates);
+
     [RelayCommand]
     private async Task InitializeAsync()
     {
@@ -262,6 +265,38 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         catch (Exception exception)
         {
             StatusMessage = $"Prism/MultiMC import failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRunManageAction))]
+    private async Task ImportPrismInstancesRootAsync()
+    {
+        try
+        {
+            var folderPath = await _filePickerService.PickFolderAsync(
+                "Import Prism/MultiMC instances folder (or launcher root)");
+            if (string.IsNullOrWhiteSpace(folderPath))
+            {
+                return;
+            }
+
+            ClearError();
+            IsBusy = true;
+            StatusMessage = "Importing Prism/MultiMC instances...";
+            var imported = await _importExportService.Value.ImportFromPrismInstancesRootAsync(folderPath);
+            StatusMessage = imported.Count == 1
+                ? $"Imported {imported[0].Name}."
+                : $"Imported {imported.Count} Prism/MultiMC instances.";
+            await RefreshInstancesAsync(imported.LastOrDefault()?.Id);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Prism/MultiMC bulk import failed: {exception.Message}";
             ReportError(StatusMessage);
         }
         finally
@@ -531,10 +566,13 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         OnPropertyChanged(nameof(ShowStatusMessage));
         ImportCommand.NotifyCanExecuteChanged();
         ImportPrismFolderCommand.NotifyCanExecuteChanged();
+        ImportPrismInstancesRootCommand.NotifyCanExecuteChanged();
         ExportCommand.NotifyCanExecuteChanged();
         ExportPlainGameFilesCommand.NotifyCanExecuteChanged();
         ExportPrismFolderCommand.NotifyCanExecuteChanged();
         CancelMaintenanceCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanCheckAllUpdates));
+        CheckAllUpdatesCommand.NotifyCanExecuteChanged();
     }
 
     private async Task RefreshInstancesAsync(string? selectedInstanceId = null)
@@ -698,6 +736,63 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         {
             IsBusy = false;
             EndMaintenanceOperation();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCheckAllUpdates))]
+    private async Task CheckAllUpdatesAsync()
+    {
+        var targets = InstanceTiles
+            .Where(tile => tile.IsManagedModpack)
+            .Select(tile => tile.Instance)
+            .ToList();
+        if (targets.Count == 0)
+        {
+            StatusMessage = "No managed modpacks to check.";
+            return;
+        }
+
+        ClearError();
+        var cancellationToken = BeginMaintenanceOperation();
+        IsBusy = true;
+        var updatesFound = 0;
+        var checkedCount = 0;
+        string? focusId = SelectedTile?.Instance.Id;
+        try
+        {
+            foreach (var instance in targets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                checkedCount++;
+                StatusMessage = $"Checking updates ({checkedCount}/{targets.Count}): {instance.Name}...";
+                var updated = await CheckUpdatesForInstanceAsync(instance, cancellationToken);
+                if (updated.HasUpdate)
+                {
+                    updatesFound++;
+                }
+
+                focusId = updated.Id;
+                await RefreshInstancesAsync(focusId);
+            }
+
+            StatusMessage = updatesFound == 0
+                ? $"All {targets.Count} packs are up to date."
+                : $"{updatesFound} of {targets.Count} packs have updates.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Update check cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Update check failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+            EndMaintenanceOperation();
+            CheckAllUpdatesCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -968,9 +1063,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         OnPropertyChanged(nameof(ExportButtonLabel));
         OnPropertyChanged(nameof(ExportButtonTooltip));
         OnPropertyChanged(nameof(ShowStatusMessage));
+        OnPropertyChanged(nameof(CanCheckAllUpdates));
         ExportCommand.NotifyCanExecuteChanged();
         ExportPlainGameFilesCommand.NotifyCanExecuteChanged();
         ExportPrismFolderCommand.NotifyCanExecuteChanged();
+        CheckAllUpdatesCommand.NotifyCanExecuteChanged();
     }
 
     private async Task BackfillMissingIconsAsync()

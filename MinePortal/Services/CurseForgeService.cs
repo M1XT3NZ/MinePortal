@@ -41,24 +41,41 @@ public sealed class CurseForgeService(
         string? category,
         int offset = 0,
         int pageSize = 25,
+        string? minecraftVersion = null,
+        string? modLoader = null,
         CancellationToken cancellationToken = default)
     {
         var apiKey = GetApiKey();
         var searchFilter = NormalizeSearchFilter(query, category);
         var safePageSize = Math.Clamp(pageSize, 1, 50);
         var safeOffset = Math.Max(0, offset);
-        var uri = BuildUri(
-            "/v1/mods/search",
-            new Dictionary<string, string?>
-            {
-                ["gameId"] = MinecraftGameId.ToString(),
-                ["classId"] = MinecraftModpacksClassId.ToString(),
-                ["searchFilter"] = searchFilter,
-                ["sortField"] = "2",
-                ["sortOrder"] = "desc",
-                ["pageSize"] = safePageSize.ToString(),
-                ["index"] = safeOffset.ToString()
-            });
+        var parameters = new Dictionary<string, string?>
+        {
+            ["gameId"] = MinecraftGameId.ToString(),
+            ["classId"] = MinecraftModpacksClassId.ToString(),
+            ["searchFilter"] = searchFilter,
+            ["sortField"] = "2",
+            ["sortOrder"] = "desc",
+            ["pageSize"] = safePageSize.ToString(),
+            ["index"] = safeOffset.ToString()
+        };
+
+        if (!string.IsNullOrWhiteSpace(minecraftVersion)
+            && !minecraftVersion.Equals("Any", StringComparison.OrdinalIgnoreCase))
+        {
+            parameters["gameVersion"] = minecraftVersion.Trim();
+        }
+
+        var loaderType = string.IsNullOrWhiteSpace(modLoader)
+                         || modLoader.Equals("Any", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : MapModLoaderType(modLoader);
+        if (!string.IsNullOrWhiteSpace(loaderType))
+        {
+            parameters["modLoaderType"] = loaderType;
+        }
+
+        var uri = BuildUri("/v1/mods/search", parameters);
 
         using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
         using var response = await httpClient.SendAsync(request, cancellationToken);

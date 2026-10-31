@@ -64,13 +64,20 @@ public sealed class LauncherUpdateService(
         }
         catch (Exception exception)
         {
+            var detail = exception.Message;
+            if (manifestUrl.Contains("mineportal.local", StringComparison.OrdinalIgnoreCase))
+            {
+                detail =
+                    "Update feed URL is still the placeholder (mineportal.local). Set a real UpdateManifestUrl in Settings when you host a latest.json feed.";
+            }
+
             return new LauncherUpdateCheckResult(
                 false,
                 Constants.ApplicationVersion,
                 null,
                 null,
                 null,
-                $"Could not check for updates: {exception.Message}");
+                $"Could not check for updates: {detail}");
         }
     }
 

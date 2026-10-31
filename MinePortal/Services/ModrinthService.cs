@@ -30,6 +30,8 @@ public sealed class ModrinthService(
         string? category = null,
         int offset = 0,
         int pageSize = 25,
+        string? minecraftVersion = null,
+        string? modLoader = null,
         CancellationToken cancellationToken = default)
     {
         var facetGroups = new List<string[]> { new[] { "project_type:modpack" } };
@@ -37,6 +39,18 @@ public sealed class ModrinthService(
         if (!string.IsNullOrWhiteSpace(categorySlug))
         {
             facetGroups.Add(new[] { $"categories:{categorySlug}" });
+        }
+
+        if (!string.IsNullOrWhiteSpace(minecraftVersion)
+            && !minecraftVersion.Equals("Any", StringComparison.OrdinalIgnoreCase))
+        {
+            facetGroups.Add(new[] { $"versions:{minecraftVersion.Trim()}" });
+        }
+
+        var loaderCategory = MapLoaderSearchCategory(modLoader);
+        if (!string.IsNullOrWhiteSpace(loaderCategory))
+        {
+            facetGroups.Add(new[] { $"categories:{loaderCategory}" });
         }
 
         var facets = JsonSerializer.Serialize(facetGroups);

@@ -12,9 +12,11 @@ public sealed partial class ModpacksViewModel(
     IRemoteImageService remoteImageService,
     ISettingsService settingsService,
     IModpackInstallDialogService installDialogService,
-    INavigationService navigationService) : PageViewModelBase("Browse"), IInitializableViewModel, IDisposable
+    INavigationService navigationService,
+    IMinecraftService minecraftService) : PageViewModelBase("Browse"), IInitializableViewModel, IDisposable
 {
     private const int PageSize = 25;
+    private const string AnyFilter = "Any";
 
     private static readonly string[] CurseForgeCategories =
         ["All", "Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
@@ -25,10 +27,20 @@ public sealed partial class ModpacksViewModel(
         "Multiplayer", "Optimization", "Quests", "Technology"
     ];
 
+    private static readonly string[] FallbackMinecraftVersions =
+    [
+        AnyFilter, "1.21.4", "1.21.3", "1.21.1", "1.21", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2",
+        "1.18.2", "1.16.5"
+    ];
+
+    private static readonly string[] ModLoaderFilters =
+        [AnyFilter, "Fabric", "Forge", "NeoForge", "Quilt"];
+
     private CancellationTokenSource? _installCancellationSource;
     private bool _disposed;
     private int _resultOffset;
     private bool _suppressCategorySearch;
+    private bool _suppressFilterSearch;
 
     [ObservableProperty]
     private string _searchQuery = string.Empty;
@@ -38,6 +50,12 @@ public sealed partial class ModpacksViewModel(
 
     [ObservableProperty]
     private string _selectedProvider = "CurseForge";
+
+    [ObservableProperty]
+    private string _selectedMinecraftVersion = AnyFilter;
+
+    [ObservableProperty]
+    private string _selectedModLoader = AnyFilter;
 
     [ObservableProperty]
     private ModpackCardViewModel? _selectedModpack;
@@ -60,6 +78,10 @@ public sealed partial class ModpacksViewModel(
     public ObservableCollection<string> Providers { get; } = ["CurseForge", "Modrinth"];
 
     public ObservableCollection<string> Categories { get; } = new(CurseForgeCategories);
+
+    public ObservableCollection<string> MinecraftVersions { get; } = new(FallbackMinecraftVersions);
+
+    public ObservableCollection<string> ModLoaders { get; } = new(ModLoaderFilters);
 
     public bool IsCurseForgeProvider => SelectedProvider == "CurseForge";
 
@@ -87,6 +109,7 @@ public sealed partial class ModpacksViewModel(
     [RelayCommand]
     private async Task InitializeAsync()
     {
+        await PopulateMinecraftVersionsAsync();
         await SearchAsync();
     }
 
@@ -100,6 +123,19 @@ public sealed partial class ModpacksViewModel(
     private async Task LoadMoreAsync()
     {
         await RunSearchAsync(reset: false);
+    }
+
+    public void RequestLoadMoreIfNeeded()
+    {
+        if (!CanLoadMoreResults())
+        {
+            return;
+        }
+
+        if (LoadMoreCommand.CanExecute(null))
+        {
+            LoadMoreCommand.Execute(null);
+        }
     }
 
     private bool CanLoadMoreResults() => CanLoadMore && !IsBusy && !IsLoadingMore;
@@ -129,17 +165,24 @@ public sealed partial class ModpacksViewModel(
                 NotifyResultState();
             }
 
+            var minecraftVersion = NormalizeOptionalFilter(SelectedMinecraftVersion);
+            var modLoader = NormalizeOptionalFilter(SelectedModLoader);
+
             var results = IsCurseForgeProvider
                 ? await curseForgeService.SearchModpacksAsync(
                     SearchQuery,
                     SelectedCategory,
                     _resultOffset,
-                    PageSize)
+                    PageSize,
+                    minecraftVersion,
+                    modLoader)
                 : await modrinthService.SearchModpacksAsync(
                     SearchQuery,
                     SelectedCategory,
                     _resultOffset,
-                    PageSize);
+                    PageSize,
+                    minecraftVersion,
+                    modLoader);
 
             foreach (var modpack in results)
             {
@@ -294,6 +337,50 @@ public sealed partial class ModpacksViewModel(
         return !IsBusy && !IsLoadingMore;
     }
 
+    private async Task PopulateMinecraftVersionsAsync()
+    {
+        try
+        {
+            var versions = await minecraftService.GetAvailableVersionsAsync();
+            var releaseIds = versions
+                .Where(version => version.Type == MinecraftReleaseType.Release)
+                .Select(version => version.Id)
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(24)
+                .ToList();
+
+            if (releaseIds.Count == 0)
+            {
+                return;
+            }
+
+            _suppressFilterSearch = true;
+            try
+            {
+                MinecraftVersions.Clear();
+                MinecraftVersions.Add(AnyFilter);
+                foreach (var id in releaseIds)
+                {
+                    MinecraftVersions.Add(id);
+                }
+
+                if (!MinecraftVersions.Contains(SelectedMinecraftVersion))
+                {
+                    SelectedMinecraftVersion = AnyFilter;
+                }
+            }
+            finally
+            {
+                _suppressFilterSearch = false;
+            }
+        }
+        catch
+        {
+            // Keep curated fallback versions.
+        }
+    }
+
     private void RefreshCategoriesForProvider()
     {
         var source = IsCurseForgeProvider ? CurseForgeCategories : ModrinthCategories;
@@ -317,6 +404,11 @@ public sealed partial class ModpacksViewModel(
         }
     }
 
+    private static string? NormalizeOptionalFilter(string? value) =>
+        string.IsNullOrWhiteSpace(value) || value.Equals(AnyFilter, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : value.Trim();
+
     partial void OnSelectedModpackChanged(ModpackCardViewModel? value)
     {
         InstallCommand.NotifyCanExecuteChanged();
@@ -335,6 +427,26 @@ public sealed partial class ModpacksViewModel(
     partial void OnSelectedCategoryChanged(string value)
     {
         if (_suppressCategorySearch)
+        {
+            return;
+        }
+
+        _ = SearchAsync();
+    }
+
+    partial void OnSelectedMinecraftVersionChanged(string value)
+    {
+        if (_suppressFilterSearch)
+        {
+            return;
+        }
+
+        _ = SearchAsync();
+    }
+
+    partial void OnSelectedModLoaderChanged(string value)
+    {
+        if (_suppressFilterSearch)
         {
             return;
         }
