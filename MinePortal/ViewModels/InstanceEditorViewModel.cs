@@ -2092,6 +2092,11 @@ public sealed partial class InstanceEditorViewModel(
     {
         _maintenanceCancellationSource?.Dispose();
         _maintenanceCancellationSource = null;
+        if (_disposed)
+        {
+            return;
+        }
+
         OnPropertyChanged(nameof(CanCancelMaintenance));
         CancelMaintenanceCommand.NotifyCanExecuteChanged();
         RepairCommand.NotifyCanExecuteChanged();
@@ -2925,9 +2930,8 @@ public sealed partial class InstanceEditorViewModel(
         _loadCancellationSource?.Cancel();
         _loadCancellationSource?.Dispose();
         _loadCancellationSource = null;
-        _maintenanceCancellationSource?.Cancel();
-        _maintenanceCancellationSource?.Dispose();
-        _maintenanceCancellationSource = null;
+        // Keep repair/update running after navigate-away; cancel from Downloads.
+        // EndMaintenanceOperation disposes the CTS when the task finishes.
         _contentCancellationSource?.Cancel();
         _contentCancellationSource?.Dispose();
         _contentCancellationSource = null;

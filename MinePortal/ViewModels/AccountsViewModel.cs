@@ -40,7 +40,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
     public AccountsViewModel(
         IAuthenticationService authenticationService,
         IRemoteImageService remoteImageService)
-        : base("Accounts")
+        : base("Account")
     {
         _authenticationService = authenticationService;
         _remoteImageService = remoteImageService;

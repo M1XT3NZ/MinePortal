@@ -23,10 +23,15 @@ public sealed class CmlibMicrosoftAuthenticationService(
     private readonly SemaphoreSlim _gate = new(1, 1);
     private Account? _currentAccount;
     private List<Account> _accounts = [];
+    private JELoginHandler? _loginHandler;
+    private IPublicClientApplication? _msalApplication;
+    private Task<IPublicClientApplication>? _msalApplicationTask;
 
     public event EventHandler<Account?>? CurrentAccountChanged;
 
     public event EventHandler<string>? AuthenticationStatusChanged;
+
+    public Account? CurrentAccount => _currentAccount;
 
     public async Task<Account?> GetCurrentAccountAsync(CancellationToken cancellationToken = default)
     {
@@ -46,17 +51,25 @@ public sealed class CmlibMicrosoftAuthenticationService(
                 var settings = await settingsService.LoadAsync(cancellationToken);
                 await EnsureAccountRegistryLoadedAsync(settings, cancellationToken);
                 var accountId = ResolvePreferredAccountId(settings);
-                _currentAccount = await AuthenticateSilentlyCoreAsync(accountId, settings, cancellationToken);
-                if (_currentAccount is not null)
+
+                // Show the known username immediately while silent MSAL restore runs.
+                PublishRegistryPreview(accountId);
+                var preview = _currentAccount;
+
+                var restored = await AuthenticateSilentlyCoreAsync(accountId, settings, cancellationToken);
+                if (restored is not null)
                 {
+                    _currentAccount = restored;
                     CurrentAccountChanged?.Invoke(this, _currentAccount);
+                    return _currentAccount;
                 }
 
-                return _currentAccount;
+                // Silent restore failed — keep registry identity for UI; launch can re-auth later.
+                return preview;
             }
             catch
             {
-                return null;
+                return _currentAccount;
             }
         }
         finally
@@ -363,12 +376,46 @@ public sealed class CmlibMicrosoftAuthenticationService(
 
     private async Task<JELoginHandler> CreateLoginHandlerAsync(CancellationToken cancellationToken)
     {
+        if (_loginHandler is not null)
+        {
+            return _loginHandler;
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(appDataPaths.AccountsFilePath)!);
         await RestoreAccountsFileAsync(cancellationToken);
 
-        return new JELoginHandlerBuilder()
+        _loginHandler = new JELoginHandlerBuilder()
             .WithAccountManager(appDataPaths.AccountsFilePath)
             .Build();
+        return _loginHandler;
+    }
+
+    private void PublishRegistryPreview(string? preferredAccountId)
+    {
+        if (_accounts.Count == 0)
+        {
+            return;
+        }
+
+        // Don't clobber a live token session with a registry stub.
+        if (_currentAccount is not null
+            && !string.IsNullOrWhiteSpace(_currentAccount.MinecraftAccessToken))
+        {
+            return;
+        }
+
+        var preview = !string.IsNullOrWhiteSpace(preferredAccountId)
+            ? _accounts.FirstOrDefault(account =>
+                string.Equals(account.Id, preferredAccountId, StringComparison.OrdinalIgnoreCase))
+            : _accounts.FirstOrDefault(account => account.IsActive) ?? _accounts.FirstOrDefault();
+
+        if (preview is null || string.IsNullOrWhiteSpace(preview.Username))
+        {
+            return;
+        }
+
+        _currentAccount = preview with { IsActive = true };
+        CurrentAccountChanged?.Invoke(this, _currentAccount);
     }
 
     private async Task RestoreAccountsFileAsync(CancellationToken cancellationToken)
@@ -488,8 +535,18 @@ public sealed class CmlibMicrosoftAuthenticationService(
             cancellationToken);
     }
 
-    private static Task<IPublicClientApplication> CreateMsalApplicationAsync()
+    private Task<IPublicClientApplication> CreateMsalApplicationAsync()
     {
+        if (_msalApplication is not null)
+        {
+            return Task.FromResult(_msalApplication);
+        }
+
+        if (_msalApplicationTask is not null)
+        {
+            return _msalApplicationTask;
+        }
+
         var clientId = BundledMicrosoftClientId.Trim();
 
         if (string.IsNullOrWhiteSpace(clientId))
@@ -503,7 +560,15 @@ public sealed class CmlibMicrosoftAuthenticationService(
                 "MinePortal is missing its Microsoft authentication client id. This is an application configuration issue, not a user setting.");
         }
 
-        return MsalClientHelper.BuildApplicationWithCache(clientId);
+        _msalApplicationTask = BuildAndCacheMsalApplicationAsync(clientId);
+        return _msalApplicationTask;
+    }
+
+    private async Task<IPublicClientApplication> BuildAndCacheMsalApplicationAsync(string clientId)
+    {
+        var app = await MsalClientHelper.BuildApplicationWithCache(clientId);
+        _msalApplication = app;
+        return app;
     }
 
     private static Account MapSession(MSession session, bool isActive)

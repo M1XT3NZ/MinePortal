@@ -5,10 +5,18 @@
                                 xmlns:vm="using:MinePortal.ViewModels"
                                 x:Class="MinePortal.Views.ModpacksView"
                                 x:DataType="vm:ModpacksViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="{StaticResource SectionSpacing}">
+    <Grid RowDefinitions="Auto,Auto,Auto,*"
+          RowSpacing="{StaticResource SectionSpacing}"
+          Margin="{StaticResource PagePadding}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <controls:PageHeader ShowTitle="False"
-                                   Subtitle="{Binding ProviderSubtitle}" />
+            <StackPanel Spacing="4">
+                <TextBlock Text="Browse"
+                           Classes="brand"
+                           FontSize="{StaticResource FontSizeTitle}" />
+                <TextBlock Text="{Binding ProviderSubtitle}"
+                           Classes="secondary"
+                           FontSize="13" />
+            </StackPanel>
             <StackPanel Grid.Column="1"
                         Orientation="Horizontal"
                         Spacing="8"
@@ -105,7 +113,11 @@
                                                        VerticalAlignment="Center"
                                                        IsVisible="{Binding !HasArtwork}" />
                                             <Image Source="{Binding Artwork}"
-                                                   Stretch="UniformToFill"
+                                                   Stretch="Uniform"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   MaxWidth="70"
+                                                   MaxHeight="70"
                                                    IsVisible="{Binding HasArtwork}" />
                                         </Panel>
                                     </Border>
@@ -196,15 +208,17 @@
                     <ScrollViewer IsVisible="{Binding HasSelectedModpack}"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="18">
-                            <Border MinHeight="168"
+                            <Border Width="120"
+                                    Height="120"
+                                    HorizontalAlignment="Left"
                                     CornerRadius="{StaticResource RadiusCard}"
                                     ClipToBounds="True"
                                     Background="{DynamicResource PanelBackgroundBrush}"
-                                    BorderBrush="{DynamicResource HairlineBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                                     BorderThickness="1">
                                 <Panel>
                                     <TextBlock Text="{Binding SelectedModpack.Initials}"
-                                               FontSize="42"
+                                               FontSize="28"
                                                FontWeight="Bold"
                                                Classes="muted"
                                                Opacity="0.45"
@@ -212,9 +226,11 @@
                                                VerticalAlignment="Center"
                                                IsVisible="{Binding !SelectedModpack.HasArtwork}" />
                                     <Image Source="{Binding SelectedModpack.Artwork}"
-                                           Stretch="UniformToFill"
-                                           HorizontalAlignment="Stretch"
-                                           VerticalAlignment="Stretch"
+                                           Stretch="Uniform"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           MaxWidth="104"
+                                           MaxHeight="104"
                                            IsVisible="{Binding SelectedModpack.HasArtwork}" />
                                 </Panel>
                             </Border>
@@ -255,9 +271,10 @@
                             <StackPanel Spacing="8">
                                 <Button Command="{Binding InstallCommand}"
                                         Classes="primary"
-                                        Content="Install modpack"
+                                        Content="Install this pack"
                                         HorizontalAlignment="Stretch"
-                                        MinHeight="40" />
+                                        MinHeight="40"
+                                        ToolTip.Tip="Download and add this pack to Home" />
                                 <Button Command="{Binding CancelInstallCommand}"
                                         Content="Cancel installation"
                                         HorizontalAlignment="Stretch"

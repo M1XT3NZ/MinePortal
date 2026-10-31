@@ -1,0 +1,67 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:MinePortal.Views"
+        x:Class="MinePortal.Views.PackUpdateWindow"
+        x:DataType="views:PackUpdateWindow"
+        Width="640"
+        Height="560"
+        MinWidth="520"
+        MinHeight="420"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        Title="Update pack"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Icon="/Assets/mineportal-mark.ico">
+    <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+        <StackPanel Spacing="6">
+            <TextBlock Text="Update available"
+                       FontSize="{StaticResource FontSizeTitle}"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Heading}"
+                       Classes="secondary"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding TargetLabel}"
+                       Classes="muted"
+                       FontSize="12"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1"
+                   Text="Patch notes"
+                   FontWeight="SemiBold"
+                   FontSize="13" />
+
+        <Border Grid.Row="2"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusControl}"
+                ClipToBounds="True"
+                Background="{DynamicResource PanelBackgroundBrush}">
+            <Panel>
+                <NativeWebView x:Name="ChangelogWebView"
+                               HorizontalAlignment="Stretch"
+                               VerticalAlignment="Stretch" />
+                <TextBlock Text="{Binding EmptyChangelogMessage}"
+                           Classes="muted"
+                           Margin="16"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding ShowEmptyChangelog}" />
+            </Panel>
+        </Border>
+
+        <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Classes="secondary"
+                    Click="Cancel_OnClick"
+                    Content="Cancel"
+                    MinWidth="96" />
+            <Button Classes="primary"
+                    Click="Confirm_OnClick"
+                    Content="Install update"
+                    MinWidth="128"
+                    FontWeight="SemiBold" />
+        </StackPanel>
+    </Grid>
+</Window>

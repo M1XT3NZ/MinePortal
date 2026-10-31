@@ -17,6 +17,7 @@ public sealed partial class PackTileViewModel : ObservableObject
     private readonly Func<PackTileViewModel, Task>? _repairAsync;
     private readonly Func<PackTileViewModel, Task>? _deleteAsync;
     private readonly Action<PackTileViewModel> _select;
+    private readonly Action<PackTileViewModel>? _openDetails;
 
     public PackTileViewModel(
         MinecraftInstance instance,
@@ -28,7 +29,8 @@ public sealed partial class PackTileViewModel : ObservableObject
         Func<PackTileViewModel, Task>? installUpdateAsync = null,
         Func<PackTileViewModel, Task>? repairAsync = null,
         Func<PackTileViewModel, Task>? deleteAsync = null,
-        Action<PackTileViewModel>? select = null)
+        Action<PackTileViewModel>? select = null,
+        Action<PackTileViewModel>? openDetails = null)
     {
         Instance = instance;
         _remoteImageService = remoteImageService;
@@ -40,6 +42,7 @@ public sealed partial class PackTileViewModel : ObservableObject
         _repairAsync = repairAsync;
         _deleteAsync = deleteAsync;
         _select = select ?? (_ => { });
+        _openDetails = openDetails;
     }
 
     public MinecraftInstance Instance { get; }
@@ -52,9 +55,11 @@ public sealed partial class PackTileViewModel : ObservableObject
         ? Instance.Type.ToString()
         : $"{Instance.Type} {Instance.ModLoaderVersion}";
 
+    public bool HasLastPlayed => Instance.LastPlayed is not null;
+
     public string LastPlayedLabel => Instance.LastPlayed is { } lastPlayed
         ? $"Last played {lastPlayed.LocalDateTime:g}"
-        : "Not played yet";
+        : string.Empty;
 
     public string Initials
     {
@@ -119,6 +124,13 @@ public sealed partial class PackTileViewModel : ObservableObject
 
     [RelayCommand]
     private void Select() => _select(this);
+
+    [RelayCommand]
+    private void OpenDetails()
+    {
+        _select(this);
+        _openDetails?.Invoke(this);
+    }
 
     [RelayCommand]
     private Task PlayAsync() => _playAsync(this);

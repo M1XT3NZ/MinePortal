@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using MinePortal.Helpers;
 using MinePortal.Services;
@@ -15,19 +16,57 @@ public partial class App : Application
 
     public override void Initialize()
     {
+        if (Program.IsStartupTraceEnabled())
+        {
+            StartupTrace.Mark("App.Initialize begin");
+        }
+
         AvaloniaXamlLoader.Load(this);
+
+        if (Program.IsStartupTraceEnabled())
+        {
+            StartupTrace.Mark("App.Initialize XAML loaded");
+        }
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
+        if (Program.IsStartupTraceEnabled())
+        {
+            StartupTrace.Mark("FrameworkInitialization begin");
+        }
+
         _serviceProvider = ConfigureServices();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
+            // Resolve only the shell VM here — do not create Home / CmlLib / marketplace
+            // services before the window can paint.
+            var mainWindowViewModel = _serviceProvider.GetRequiredService<MainWindowViewModel>();
+            var mainWindow = new MainWindow
             {
-                DataContext = _serviceProvider.GetRequiredService<MainWindowViewModel>(),
+                DataContext = mainWindowViewModel,
             };
+
+            mainWindow.Opened += (_, _) =>
+            {
+                if (Program.IsStartupTraceEnabled())
+                {
+                    StartupTrace.Mark("MainWindow.Opened");
+                }
+
+                // Let the first frame paint the chrome, then load Home.
+                Dispatcher.UIThread.Post(
+                    mainWindowViewModel.CompleteStartup,
+                    DispatcherPriority.Background);
+            };
+
+            desktop.MainWindow = mainWindow;
+
+            if (Program.IsStartupTraceEnabled())
+            {
+                StartupTrace.Mark("MainWindow assigned");
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -83,6 +122,14 @@ public partial class App : Application
         services.AddTransient<DownloadsViewModel>();
         services.AddTransient<AccountsViewModel>();
         services.AddTransient<SettingsViewModel>();
+
+        // MS.DI does not auto-wrap Lazy<T>; register factories used by HomeViewModel.
+        services.AddTransient(provider => new Lazy<ILauncherService>(provider.GetRequiredService<ILauncherService>));
+        services.AddTransient(provider => new Lazy<IJavaRuntimeInstaller>(provider.GetRequiredService<IJavaRuntimeInstaller>));
+        services.AddTransient(provider => new Lazy<IModLoaderPreparationService>(provider.GetRequiredService<IModLoaderPreparationService>));
+        services.AddTransient(provider => new Lazy<ICurseForgeService>(provider.GetRequiredService<ICurseForgeService>));
+        services.AddTransient(provider => new Lazy<IModrinthService>(provider.GetRequiredService<IModrinthService>));
+        services.AddTransient(provider => new Lazy<IInstanceImportExportService>(provider.GetRequiredService<IInstanceImportExportService>));
 
         return services.BuildServiceProvider();
     }

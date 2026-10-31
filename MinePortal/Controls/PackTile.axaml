@@ -3,123 +3,121 @@
              xmlns:vm="using:MinePortal.ViewModels"
              x:Class="MinePortal.Controls.PackTile"
              x:DataType="vm:PackTileViewModel"
-             Width="268"
-             Margin="0,0,16,16">
+             HorizontalAlignment="Stretch"
+             Margin="0,0,0,10">
     <Border Background="{DynamicResource CardBackgroundBrush}"
-            BorderBrush="{DynamicResource HairlineBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
             BorderThickness="1"
-            CornerRadius="{StaticResource RadiusTile}"
-            ClipToBounds="True"
-            ToolTip.Tip="Click for overview · Right-click for more actions">
+            CornerRadius="{StaticResource RadiusCard}"
+            Padding="12"
+            ToolTip.Tip="Open shows pack details. Play starts the game.">
         <Border.ContextMenu>
             <ContextMenu>
-                <MenuItem Header="Folder" Command="{Binding OpenFolderCommand}" />
-                <MenuItem Header="Updates"
+                <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
+                <MenuItem Header="Check for updates"
                           Command="{Binding CheckUpdatesCommand}"
                           IsVisible="{Binding CanCheckUpdates}" />
                 <MenuItem Header="Install update"
                           Command="{Binding InstallUpdateCommand}"
                           IsVisible="{Binding CanInstallUpdate}" />
-                <MenuItem Header="Repair"
+                <MenuItem Header="Repair pack files"
                           Command="{Binding RepairCommand}"
                           IsVisible="{Binding CanRepair}" />
                 <Separator IsVisible="{Binding CanDelete}" />
-                <MenuItem Header="Delete"
+                <MenuItem Header="Delete pack"
                           Command="{Binding DeleteCommand}"
                           IsVisible="{Binding CanDelete}" />
             </ContextMenu>
         </Border.ContextMenu>
         <Border.Styles>
             <Style Selector="Border:pointerover">
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
                 <Setter Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
             </Style>
         </Border.Styles>
-        <Grid RowDefinitions="188,Auto">
-            <!-- Art-first plane -->
-            <Border Background="{DynamicResource PanelBackgroundBrush}"
+        <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="16">
+            <Border Width="72"
+                    Height="72"
+                    CornerRadius="{StaticResource RadiusControl}"
+                    ClipToBounds="True"
+                    Background="{DynamicResource PanelBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1"
                     PointerPressed="OnTilePointerPressed"
-                    Cursor="Hand">
+                    Cursor="Hand"
+                    ToolTip.Tip="Open pack page">
                 <Panel>
                     <TextBlock Text="{Binding Initials}"
-                               FontSize="48"
+                               FontSize="20"
                                FontWeight="Bold"
                                Classes="muted"
+                               Opacity="0.45"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
-                               Opacity="0.35"
                                IsVisible="{Binding !HasArtwork}" />
                     <Image Source="{Binding Artwork}"
-                           Stretch="UniformToFill"
-                           HorizontalAlignment="Stretch"
-                           VerticalAlignment="Stretch"
+                           Stretch="Uniform"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           MaxWidth="60"
+                           MaxHeight="60"
                            IsVisible="{Binding HasArtwork}" />
-
-                    <!-- Bottom scrim for title overlay -->
-                    <Border VerticalAlignment="Bottom"
-                            Height="72"
-                            Background="{DynamicResource HeroScrimBrush}" />
-
-                    <StackPanel VerticalAlignment="Bottom"
-                                Margin="12,0,12,10"
-                                Spacing="2">
-                        <TextBlock Text="{Binding Name}"
-                                   FontWeight="SemiBold"
-                                   FontSize="15"
-                                   TextTrimming="CharacterEllipsis"
-                                   MaxLines="2"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding LoaderLabel}"
-                                   Classes="muted"
-                                   FontSize="11"
-                                   TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-
-                    <Border Background="{DynamicResource CardElevatedBrush}"
-                            BorderBrush="{DynamicResource BorderSubtleBrush}"
-                            BorderThickness="1"
-                            CornerRadius="{StaticResource RadiusBadge}"
-                            Padding="7,3"
-                            Margin="10"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Top"
-                            IsVisible="{Binding HasUpdate}">
-                        <TextBlock Text="Update" Classes="warning" FontSize="10" FontWeight="SemiBold" />
-                    </Border>
-                    <Border Background="#9908090B"
-                            CornerRadius="{StaticResource RadiusBadge}"
-                            Padding="7,3"
-                            Margin="10"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Top"
-                            IsVisible="{Binding IsReady}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <Ellipse Width="6"
-                                     Height="6"
-                                     Fill="{DynamicResource SuccessBrush}"
-                                     VerticalAlignment="Center" />
-                            <TextBlock Text="Ready" Classes="success" FontSize="10" FontWeight="SemiBold" />
-                        </StackPanel>
-                    </Border>
                 </Panel>
             </Border>
 
-            <Grid Grid.Row="1"
-                  ColumnDefinitions="*,Auto"
-                  ColumnSpacing="8"
-                  Margin="10,10,10,10">
+            <StackPanel Grid.Column="1"
+                        Spacing="4"
+                        VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding LoaderLabel}"
+                           Classes="muted"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Border Classes="badge success" IsVisible="{Binding IsReady}">
+                        <TextBlock Text="Ready to play"
+                                   Classes="success"
+                                   FontSize="11"
+                                   FontWeight="SemiBold" />
+                    </Border>
+                    <Border Classes="badge" IsVisible="{Binding HasUpdate}">
+                        <TextBlock Text="Update available"
+                                   Classes="warning"
+                                   FontSize="11"
+                                   FontWeight="SemiBold" />
+                    </Border>
+                    <TextBlock Text="{Binding LastPlayedLabel}"
+                               Classes="muted"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding HasLastPlayed}" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
                 <Button Command="{Binding PlayCommand}"
                         Classes="primary"
-                        HorizontalAlignment="Stretch"
-                        MinHeight="36"
-                        Content="Play" />
-                <Button Grid.Column="1"
-                        Command="{Binding OpenSettingsCommand}"
+                        Content="Play"
+                        MinWidth="96"
+                        MinHeight="40"
+                        ToolTip.Tip="Start Minecraft with this pack" />
+                <Button Command="{Binding SelectCommand}"
+                        Classes="secondary"
+                        Content="Open"
+                        MinHeight="40"
+                        ToolTip.Tip="Open mods, overview, and pack info" />
+                <Button Command="{Binding OpenSettingsCommand}"
                         Classes="ghost"
                         Content="Edit"
-                        MinWidth="56"
-                        ToolTip.Tip="Instance settings" />
-            </Grid>
+                        MinHeight="40"
+                        ToolTip.Tip="Change settings, mods, Java, and version" />
+            </StackPanel>
         </Grid>
     </Border>
 </UserControl>

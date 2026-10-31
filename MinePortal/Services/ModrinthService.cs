@@ -267,6 +267,51 @@ public sealed class ModrinthService(
         return null;
     }
 
+    public async Task<string?> GetVersionChangelogHtmlAsync(
+        string versionId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(versionId))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var response = await httpClient.GetAsync(
+                $"{BaseUrl}/version/{Uri.EscapeDataString(versionId.Trim())}",
+                cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var version = await response.Content.ReadFromJsonAsync<ModrinthVersion>(JsonOptions, cancellationToken);
+            if (string.IsNullOrWhiteSpace(version?.Changelog))
+            {
+                return null;
+            }
+
+            return FormatChangelogHtml(version.Changelog);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string FormatChangelogHtml(string changelog)
+    {
+        var trimmed = changelog.Trim();
+        if (trimmed.Contains('<', StringComparison.Ordinal)
+            && trimmed.Contains('>', StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
+        return $"<pre style=\"white-space:pre-wrap;font-family:Segoe UI,sans-serif\">{System.Net.WebUtility.HtmlEncode(trimmed)}</pre>";
+    }
+
     public async Task<string?> GetProjectWebsiteUrlAsync(string projectId, CancellationToken cancellationToken = default)
     {
         var project = await GetProjectAsync(projectId, cancellationToken);
@@ -387,6 +432,37 @@ public sealed class ModrinthService(
             downloadReporter.FailOperation(operationId, exception.Message);
             throw;
         }
+    }
+
+    public async Task<PackUpdatePreview?> GetUpdatePreviewAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default)
+    {
+        if (instance.Type != InstanceType.Modrinth || string.IsNullOrWhiteSpace(instance.ModrinthProjectId))
+        {
+            return null;
+        }
+
+        var latest = await GetLatestCompatibleVersionAsync(
+            instance.ModrinthProjectId,
+            instance.MinecraftVersion,
+            instance.ModLoaderVersion,
+            cancellationToken);
+        if (latest is null
+            || string.IsNullOrWhiteSpace(latest.Id)
+            || string.Equals(latest.Id, instance.ModrinthVersionId, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var targetLabel = !string.IsNullOrWhiteSpace(latest.Name)
+            ? latest.Name.Trim()
+            : latest.Id;
+        var changelog = !string.IsNullOrWhiteSpace(latest.Changelog)
+            ? FormatChangelogHtml(latest.Changelog)
+            : await GetVersionChangelogHtmlAsync(latest.Id, cancellationToken);
+
+        return new PackUpdatePreview(instance.Name, targetLabel, changelog);
     }
 
     public async Task<MinecraftInstance> CheckForUpdatesAsync(
@@ -718,6 +794,7 @@ public sealed class ModrinthService(
                 .ToList();
             var managedPaths = new List<string>(files.Count);
             var completed = 0;
+            var downloadFailures = new List<string>();
             foreach (var file in files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -726,11 +803,24 @@ public sealed class ModrinthService(
                 var url = file.Downloads.FirstOrDefault();
                 if (string.IsNullOrWhiteSpace(url))
                 {
+                    downloadFailures.Add($"{file.Path}: no download URL");
                     continue;
                 }
 
-                await DownloadFileAsync(url, destination, operationId, cancellationToken);
-                managedPaths.Add(NormalizeManagedPath(file.Path));
+                try
+                {
+                    await DownloadFileAsync(url, destination, operationId, cancellationToken);
+                    managedPaths.Add(NormalizeManagedPath(file.Path));
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    downloadFailures.Add($"{file.Path}: {exception.Message}");
+                }
+
                 completed++;
                 downloadReporter.ReportTaskProgress(
                     operationId,
@@ -738,6 +828,13 @@ public sealed class ModrinthService(
                     completed,
                     files.Count,
                     $"Downloaded {completed}/{files.Count} mod files.");
+            }
+
+            if (downloadFailures.Count > 0)
+            {
+                // Do not prune old managed mods when the new set is incomplete.
+                throw new InvalidOperationException(
+                    $"Failed to download {downloadFailures.Count}/{files.Count} Modrinth files. First failure: {downloadFailures[0]}");
             }
 
             await WriteManagedFilesSnapshotAsync(installRoot, managedPaths, cancellationToken);
@@ -1087,6 +1184,8 @@ public sealed class ModrinthService(
         public string Id { get; set; } = string.Empty;
 
         public string Name { get; set; } = string.Empty;
+
+        public string? Changelog { get; set; }
 
         [JsonPropertyName("date_published")]
         public DateTimeOffset DatePublished { get; set; }

@@ -13,9 +13,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly INavigationService _navigationService;
     private readonly IAuthenticationService _authenticationService;
     private readonly ISettingsService _settingsService;
+    private bool _startupCompleted;
 
     [ObservableProperty]
-    private ViewModelBase _currentViewModel;
+    private ViewModelBase? _currentViewModel;
 
     [ObservableProperty]
     private Account? _currentAccount;
@@ -28,6 +29,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _isBusy;
+
+    [ObservableProperty]
+    private bool _isStarting = true;
 
     [ObservableProperty]
     private double _sidebarWidth = 240;
@@ -43,11 +47,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         NavigationItems =
         [
-            new("Home", "Ho", typeof(HomeViewModel), Navigate),
-            new("Discover", "Di", typeof(ModpacksViewModel), Navigate),
-            new("Downloads", "Dl", typeof(DownloadsViewModel), Navigate),
-            new("Accounts", "Ac", typeof(AccountsViewModel), Navigate),
-            new("Settings", "Se", typeof(SettingsViewModel), Navigate)
+            new("Home", "Home", typeof(HomeViewModel), Navigate),
+            new("Browse", "Browse", typeof(ModpacksViewModel), Navigate),
+            new("Downloads", "Down", typeof(DownloadsViewModel), Navigate),
+            new("Account", "Acct", typeof(AccountsViewModel), Navigate),
+            new("Settings", "Set", typeof(SettingsViewModel), Navigate)
         ];
 
         _navigationService.CurrentViewModelChanged += (_, viewModel) =>
@@ -58,8 +62,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         _authenticationService.CurrentAccountChanged += (_, account) => CurrentAccount = account;
 
-        _navigationService.NavigateTo<HomeViewModel>();
-        _currentViewModel = _navigationService.CurrentViewModel;
+        // Home is intentionally not created here — CompleteStartup runs after the window paints.
         UpdateNavigationSelection(typeof(HomeViewModel));
     }
 
@@ -69,25 +72,58 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public string PageDescription => CurrentViewModel switch
     {
-        HomeViewModel => "Launch instances, manage packs, and recover from crashes.",
-        InstanceDetailViewModel => "Play this pack, review its overview, and open settings.",
-        ModpacksViewModel => "Browse and install CurseForge or Modrinth modpacks.",
-        DownloadsViewModel => "Monitor active downloads and recent install history.",
-        AccountsViewModel => "Manage Microsoft account sign-in for Minecraft.",
-        SettingsViewModel => "Configure Java, memory, theme, and paths.",
-        InstanceEditorViewModel => "Manage instance identity, content, Java settings, and pack versions.",
-        _ => "Vanilla, CurseForge, accounts, downloads, and settings in one place."
+        HomeViewModel => "Pick a pack and press Play.",
+        InstanceDetailViewModel => "Play this pack or change its mods and settings.",
+        ModpacksViewModel => "Search CurseForge or Modrinth and install a pack.",
+        DownloadsViewModel => "See installs and updates that are in progress.",
+        AccountsViewModel => "Sign in with Microsoft to play online.",
+        SettingsViewModel => "Memory, Java, folders, and appearance.",
+        InstanceEditorViewModel => "Name, version, mods, Java, and advanced options.",
+        _ => "Install packs, play Minecraft, and manage your library."
     };
 
     public bool IsAccountSignedIn => CurrentAccount is not null;
 
-    public string SidebarToggleLabel => IsSidebarCollapsed ? "Expand" : "Collapse Sidebar";
+    public string SidebarToggleLabel => IsSidebarCollapsed ? "Expand menu" : "Collapse menu";
 
-    public string AddInstanceLabel => IsSidebarCollapsed ? "+" : "+ Add Instance";
+    public string AddInstanceLabel => IsSidebarCollapsed ? "+" : "Create instance";
 
-    public string ThemeButtonLabel => $"Theme · {ThemeLabel}";
+    public string ThemeButtonLabel => ThemeLabel == "Dark" ? "Light mode" : "Dark mode";
 
     public bool IsSidebarExpanded => !IsSidebarCollapsed;
+
+    /// <summary>
+    /// Called after MainWindow paints so Home DI / XAML never block the first frame.
+    /// </summary>
+    public void CompleteStartup()
+    {
+        if (_startupCompleted)
+        {
+            return;
+        }
+
+        _startupCompleted = true;
+
+        if (Program.IsStartupTraceEnabled())
+        {
+            StartupTrace.Mark("CompleteStartup begin");
+        }
+
+        CurrentAccount = _authenticationService.CurrentAccount;
+        _navigationService.NavigateTo<HomeViewModel>();
+
+        if (Program.IsStartupTraceEnabled())
+        {
+            StartupTrace.Mark("Home navigated");
+        }
+
+        IsStarting = false;
+
+        if (InitializeCommand.CanExecute(null))
+        {
+            InitializeCommand.Execute(null);
+        }
+    }
 
     partial void OnCurrentAccountChanged(Account? value)
     {
@@ -95,7 +131,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsAccountSignedIn));
     }
 
-    partial void OnCurrentViewModelChanged(ViewModelBase value)
+    partial void OnCurrentViewModelChanged(ViewModelBase? value)
     {
         OnPropertyChanged(nameof(PageDescription));
     }
@@ -116,17 +152,30 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task InitializeAsync()
     {
-        IsBusy = true;
         try
         {
-            CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
             var settings = await _settingsService.LoadAsync();
             ThemeLabel = settings.Theme;
             ApplyTheme(settings.Theme);
         }
-        finally
+        catch
         {
-            IsBusy = false;
+            // Theme load is best-effort; keep the shell usable.
+        }
+
+        // Microsoft silent restore can take seconds — never block shell chrome on it.
+        _ = RestoreAccountInBackgroundAsync();
+    }
+
+    private async Task RestoreAccountInBackgroundAsync()
+    {
+        try
+        {
+            CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
+        }
+        catch
+        {
+            // Account restore is best-effort.
         }
     }
 

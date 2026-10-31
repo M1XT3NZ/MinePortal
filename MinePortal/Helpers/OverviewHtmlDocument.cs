@@ -21,15 +21,25 @@ public static class OverviewHtmlDocument
                      html, body {
                        margin: 0;
                        padding: 0;
-                       background: #121417;
-                       color: #E8EAED;
+                       background: #141414;
+                       color: #EAEAEA;
                        font-family: Segoe UI, sans-serif;
                        font-size: 14px;
                        line-height: 1.5;
                        overflow-x: hidden;
                      }
                      body { padding: 16px; box-sizing: border-box; max-width: 100%; }
-                     a { color: #9EC1FF; }
+                     a { color: #EAEAEA; text-decoration: underline; }
+                     h1, h2, h3, h4 { color: #FFFFFF; font-weight: 600; }
+                     .patch-notes-heading {
+                       margin-top: 28px;
+                       padding-top: 16px;
+                       border-top: 1px solid #2E2E2E;
+                       font-size: 16px;
+                       letter-spacing: 0.04em;
+                       text-transform: uppercase;
+                       color: #A3A3A3;
+                     }
                      {{ImageFitCssRule}}
                      table { max-width: 100% !important; width: 100% !important; table-layout: fixed; }
                      pre, code { white-space: pre-wrap; word-break: break-word; max-width: 100%; }

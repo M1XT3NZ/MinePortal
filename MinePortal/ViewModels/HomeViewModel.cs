@@ -12,17 +12,17 @@ namespace MinePortal.ViewModels;
 public sealed partial class HomeViewModel : PageViewModelBase, IInitializableViewModel, IDisposable
 {
     private readonly IInstanceService _instanceService;
-    private readonly ILauncherService _launcherService;
+    private readonly Lazy<ILauncherService> _launcherService;
     private readonly ISettingsService _settingsService;
     private readonly IAuthenticationService _authenticationService;
     private readonly INavigationService _navigationService;
     private readonly ILaunchLogService _launchLogService;
-    private readonly IJavaRuntimeInstaller _javaRuntimeInstaller;
-    private readonly IInstanceImportExportService _importExportService;
+    private readonly Lazy<IJavaRuntimeInstaller> _javaRuntimeInstaller;
+    private readonly Lazy<IInstanceImportExportService> _importExportService;
     private readonly IFilePickerService _filePickerService;
-    private readonly ICurseForgeService _curseForgeService;
-    private readonly IModrinthService _modrinthService;
-    private readonly IModLoaderPreparationService _modLoaderPreparationService;
+    private readonly Lazy<ICurseForgeService> _curseForgeService;
+    private readonly Lazy<IModrinthService> _modrinthService;
+    private readonly Lazy<IModLoaderPreparationService> _modLoaderPreparationService;
     private readonly IConfirmationDialogService _confirmationDialogService;
     private readonly IRemoteImageService _remoteImageService;
     private readonly IInstanceIconCacheService _iconCacheService;
@@ -68,17 +68,17 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     public HomeViewModel(
         IInstanceService instanceService,
-        ILauncherService launcherService,
+        Lazy<ILauncherService> launcherService,
         ISettingsService settingsService,
         IAuthenticationService authenticationService,
         INavigationService navigationService,
         ILaunchLogService launchLogService,
-        IJavaRuntimeInstaller javaRuntimeInstaller,
-        IInstanceImportExportService importExportService,
+        Lazy<IJavaRuntimeInstaller> javaRuntimeInstaller,
+        Lazy<IInstanceImportExportService> importExportService,
         IFilePickerService filePickerService,
-        ICurseForgeService curseForgeService,
-        IModrinthService modrinthService,
-        IModLoaderPreparationService modLoaderPreparationService,
+        Lazy<ICurseForgeService> curseForgeService,
+        Lazy<IModrinthService> modrinthService,
+        Lazy<IModLoaderPreparationService> modLoaderPreparationService,
         IConfirmationDialogService confirmationDialogService,
         IRemoteImageService remoteImageService,
         IInstanceIconCacheService iconCacheService)
@@ -150,19 +150,24 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 _isSubscribedToAccount = true;
             }
 
-            SubscribeToLaunchEvents();
-            CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
+            // Sync immediately — restore may have finished before this view subscribed.
+            CurrentAccount = _authenticationService.CurrentAccount;
+
+            // Local instance list first — do not construct CmlLib / marketplace services yet.
             var selectedInstanceId = PendingSelectedInstanceId;
             PendingSelectedInstanceId = null;
             await RefreshInstancesAsync(selectedInstanceId);
             StatusMessage = HasInstances ? "Ready" : "Create an instance to get started.";
-            _ = BackfillMissingIconsAsync();
         }
         finally
         {
             IsLoading = false;
             NotifyHomeState();
         }
+
+        // Heavy services after first usable desk paint.
+        Dispatcher.UIThread.Post(SubscribeToLaunchEvents, DispatcherPriority.Background);
+        _ = BackfillMissingIconsAsync();
     }
 
     [RelayCommand]
@@ -221,7 +226,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             ClearError();
             IsBusy = true;
             StatusMessage = "Importing instance archive...";
-            var imported = await _importExportService.ImportAsync(archivePath);
+            var imported = await _importExportService.Value.ImportAsync(archivePath);
             StatusMessage = $"Imported {imported.Name}.";
             await RefreshInstancesAsync(imported.Id);
         }
@@ -250,7 +255,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             ClearError();
             IsBusy = true;
             StatusMessage = "Importing Prism/MultiMC instance...";
-            var imported = await _importExportService.ImportFromPrismFolderAsync(folderPath);
+            var imported = await _importExportService.Value.ImportFromPrismFolderAsync(folderPath);
             StatusMessage = $"Imported {imported.Name}.";
             await RefreshInstancesAsync(imported.Id);
         }
@@ -296,7 +301,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             ClearError();
             IsBusy = true;
             StatusMessage = $"Exporting {instance.Name}...";
-            await _importExportService.ExportAsync(instance, destinationPath);
+            await _importExportService.Value.ExportAsync(instance, destinationPath);
             StatusMessage = $"Exported {instance.Name}.";
         }
         catch (Exception exception)
@@ -340,7 +345,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             ClearError();
             IsBusy = true;
             StatusMessage = $"Exporting game files for {instance.Name}...";
-            await _importExportService.ExportPlainGameDirectoryAsync(instance, destinationPath);
+            await _importExportService.Value.ExportPlainGameDirectoryAsync(instance, destinationPath);
             StatusMessage = $"Exported game files for {instance.Name}.";
         }
         catch (Exception exception)
@@ -374,7 +379,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             ClearError();
             IsBusy = true;
             StatusMessage = $"Exporting {instance.Name} to Prism/MultiMC folder...";
-            await _importExportService.ExportToPrismFolderAsync(instance, folderPath);
+            await _importExportService.Value.ExportToPrismFolderAsync(instance, folderPath);
             StatusMessage = $"Exported {instance.Name} to Prism/MultiMC folder.";
         }
         catch (Exception exception)
@@ -399,7 +404,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         try
         {
             StatusMessage = $"Installing Java runtime for Minecraft {CompatibleJavaVersionId}...";
-            await _javaRuntimeInstaller.InstallRuntimeForVersionAsync(CompatibleJavaVersionId);
+            await _javaRuntimeInstaller.Value.InstallRuntimeForVersionAsync(CompatibleJavaVersionId);
             CanInstallCompatibleJava = false;
             StatusMessage = $"Java runtime for Minecraft {CompatibleJavaVersionId} installed. Try launching again.";
         }
@@ -501,6 +506,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         ExportCommand.NotifyCanExecuteChanged();
         ExportPlainGameFilesCommand.NotifyCanExecuteChanged();
         ExportPrismFolderCommand.NotifyCanExecuteChanged();
+        OpenSelectedDetailsCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnStatusMessageChanged(string value) => OnPropertyChanged(nameof(ShowStatusMessage));
@@ -537,6 +543,8 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         var previousSelectedId = selectedInstanceId ?? SelectedTile?.Instance.Id;
 
         InstanceTiles.Clear();
+        const int immediateArtworkBudget = 8;
+        var index = 0;
         foreach (var instance in instances.OrderByDescending(candidate => candidate.LastPlayed ?? DateTimeOffset.MinValue))
         {
             var tile = new PackTileViewModel(
@@ -549,14 +557,26 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 InstallUpdateAsync,
                 RepairInstanceAsync,
                 DeleteInstanceAsync,
-                SelectTile);
+                SelectTile,
+                OpenDetailsForTile);
             InstanceTiles.Add(tile);
-            _ = tile.LoadArtworkAsync();
+            if (index < immediateArtworkBudget
+                || string.Equals(instance.Id, previousSelectedId, StringComparison.OrdinalIgnoreCase))
+            {
+                _ = tile.LoadArtworkAsync();
+            }
+
+            index++;
         }
 
         SelectedTile = !string.IsNullOrWhiteSpace(previousSelectedId)
             ? InstanceTiles.FirstOrDefault(tile => tile.Instance.Id == previousSelectedId) ?? InstanceTiles.FirstOrDefault()
             : InstanceTiles.FirstOrDefault();
+
+        if (SelectedTile is not null)
+        {
+            _ = SelectedTile.LoadArtworkAsync();
+        }
 
         NotifyHomeState();
     }
@@ -564,9 +584,28 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private void SelectTile(PackTileViewModel tile)
     {
         SelectedTile = tile;
+        _ = tile.LoadArtworkAsync();
+    }
+
+    private void OpenDetailsForTile(PackTileViewModel tile)
+    {
+        SelectedTile = tile;
         _navigationService.NavigateTo<InstanceDetailViewModel>(viewModel =>
             viewModel.OpenForInstance(tile.Instance.Id));
     }
+
+    [RelayCommand(CanExecute = nameof(CanOpenSelectedDetails))]
+    private void OpenSelectedDetails()
+    {
+        if (SelectedTile is null)
+        {
+            return;
+        }
+
+        OpenDetailsForTile(SelectedTile);
+    }
+
+    private bool CanOpenSelectedDetails() => SelectedTile is not null;
 
     private async Task LaunchInstanceAsync(PackTileViewModel tile)
     {
@@ -582,7 +621,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             CompatibleJavaVersionId = null;
             CrashLogPath = "No launch log yet.";
             StatusMessage = $"Launching {tile.Instance.Name}...";
-            await _launcherService.LaunchAsync(tile.Instance, await _settingsService.LoadAsync());
+            await _launcherService.Value.LaunchAsync(tile.Instance, await _settingsService.LoadAsync());
             StatusMessage = $"{tile.Instance.Name} process started.";
         }
         catch (JavaCompatibilityException exception)
@@ -666,6 +705,30 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     {
         SelectedTile = tile;
         ClearError();
+        try
+        {
+            StatusMessage = $"Loading update details for {tile.Instance.Name}...";
+            var preview = await GetUpdatePreviewForInstanceAsync(tile.Instance);
+            if (preview is null)
+            {
+                StatusMessage = $"{tile.Instance.Name} is already up to date.";
+                await RefreshInstancesAsync(tile.Instance.Id);
+                return;
+            }
+
+            if (!await _confirmationDialogService.ConfirmPackUpdateAsync(preview))
+            {
+                StatusMessage = "Update cancelled.";
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not load update details: {exception.Message}";
+            ReportError(StatusMessage);
+            return;
+        }
+
         var cancellationToken = BeginMaintenanceOperation();
         IsBusy = true;
         try
@@ -704,7 +767,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             StatusMessage = $"Repairing {tile.Instance.Name}. Progress is available on Downloads.";
             var repaired = await RepairForInstanceAsync(tile.Instance, cancellationToken);
             var settings = await _settingsService.LoadAsync(cancellationToken);
-            await _modLoaderPreparationService.PrepareModLoaderAsync(repaired, settings, cancellationToken);
+            await _modLoaderPreparationService.Value.PrepareModLoaderAsync(repaired, settings, cancellationToken);
             StatusMessage = $"{repaired.Name} repair completed. Loader artifacts are ready.";
             await RefreshInstancesAsync(repaired.Id);
         }
@@ -766,22 +829,27 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         MinecraftInstance instance,
         CancellationToken cancellationToken) =>
         instance.Type == InstanceType.Modrinth
-            ? _modrinthService.CheckForUpdatesAsync(instance, cancellationToken)
-            : _curseForgeService.CheckForUpdatesAsync(instance, cancellationToken);
+            ? _modrinthService.Value.CheckForUpdatesAsync(instance, cancellationToken)
+            : _curseForgeService.Value.CheckForUpdatesAsync(instance, cancellationToken);
+
+    private Task<PackUpdatePreview?> GetUpdatePreviewForInstanceAsync(MinecraftInstance instance) =>
+        instance.Type == InstanceType.Modrinth
+            ? _modrinthService.Value.GetUpdatePreviewAsync(instance)
+            : _curseForgeService.Value.GetUpdatePreviewAsync(instance);
 
     private Task<MinecraftInstance> InstallUpdateForInstanceAsync(
         MinecraftInstance instance,
         CancellationToken cancellationToken) =>
         instance.Type == InstanceType.Modrinth
-            ? _modrinthService.InstallUpdateAsync(instance, cancellationToken)
-            : _curseForgeService.InstallUpdateAsync(instance, cancellationToken);
+            ? _modrinthService.Value.InstallUpdateAsync(instance, cancellationToken)
+            : _curseForgeService.Value.InstallUpdateAsync(instance, cancellationToken);
 
     private Task<MinecraftInstance> RepairForInstanceAsync(
         MinecraftInstance instance,
         CancellationToken cancellationToken) =>
         instance.Type == InstanceType.Modrinth
-            ? _modrinthService.RepairInstanceAsync(instance, cancellationToken)
-            : _curseForgeService.RepairInstanceAsync(instance, cancellationToken);
+            ? _modrinthService.Value.RepairInstanceAsync(instance, cancellationToken)
+            : _curseForgeService.Value.RepairInstanceAsync(instance, cancellationToken);
 
     private void SubscribeToLaunchEvents()
     {
@@ -790,7 +858,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             return;
         }
 
-        _launcherService.LaunchProcessExited += OnLaunchProcessExited;
+        _launcherService.Value.LaunchProcessExited += OnLaunchProcessExited;
         _isSubscribedToLaunchEvents = true;
     }
 
@@ -843,7 +911,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         _disposed = true;
         if (_isSubscribedToLaunchEvents)
         {
-            _launcherService.LaunchProcessExited -= OnLaunchProcessExited;
+            _launcherService.Value.LaunchProcessExited -= OnLaunchProcessExited;
             _isSubscribedToLaunchEvents = false;
         }
 
@@ -853,9 +921,9 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             _isSubscribedToAccount = false;
         }
 
-        _maintenanceCancellationSource?.Cancel();
-        _maintenanceCancellationSource?.Dispose();
-        _maintenanceCancellationSource = null;
+        // Do not cancel in-flight repair/update work when leaving Home.
+        // Progress stays on Downloads; cancel from there or via Cancel on Home.
+        // EndMaintenanceOperation disposes the CTS when the task finishes.
     }
 
     private async Task RefreshCrashLogAsync(MinecraftInstance instance)
@@ -877,6 +945,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     {
         _maintenanceCancellationSource?.Dispose();
         _maintenanceCancellationSource = null;
+        if (_disposed)
+        {
+            return;
+        }
+
         OnPropertyChanged(nameof(CanCancelMaintenance));
         CancelMaintenanceCommand.NotifyCanExecuteChanged();
     }
@@ -908,6 +981,10 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         }
 
         _iconBackfillStarted = true;
+
+        // Let first paint + instance artwork settle before network icon repair.
+        await Task.Delay(1500);
+
         var needsBackfill = InstanceTiles
             .Where(tile =>
                 (string.IsNullOrWhiteSpace(tile.Instance.IconPath)
@@ -925,11 +1002,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 {
                     if (tile.Instance.CurseForgeProjectId > 0)
                     {
-                        iconUrl = await _curseForgeService.GetProjectIconUrlAsync(tile.Instance.CurseForgeProjectId);
+                        iconUrl = await _curseForgeService.Value.GetProjectIconUrlAsync(tile.Instance.CurseForgeProjectId);
                     }
                     else if (!string.IsNullOrWhiteSpace(tile.Instance.ModrinthProjectId))
                     {
-                        iconUrl = await _modrinthService.GetProjectIconUrlAsync(tile.Instance.ModrinthProjectId);
+                        iconUrl = await _modrinthService.Value.GetProjectIconUrlAsync(tile.Instance.ModrinthProjectId);
                     }
                 }
 
@@ -962,7 +1039,8 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                     InstallUpdateAsync,
                     RepairInstanceAsync,
                     DeleteInstanceAsync,
-                    SelectTile);
+                    SelectTile,
+                    OpenDetailsForTile);
                 InstanceTiles[index] = refreshed;
                 if (wasSelected)
                 {

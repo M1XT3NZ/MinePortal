@@ -16,12 +16,13 @@ public partial class InstanceDetailView : InitializableUserControl
     {
         InitializeComponent();
         OverviewWebView.NavigationStarted += OverviewWebView_OnNavigationStarted;
+        OverviewWebView.AdapterCreated += OverviewWebView_OnAdapterCreated;
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += (_, _) =>
         {
             if (_pendingNavigate && _subscribedViewModel is not null)
             {
-                NavigateOverview(_subscribedViewModel.OverviewDocumentPath);
+                NavigateOverview(_subscribedViewModel.OverviewHtml);
             }
         };
         DetachedFromVisualTree += (_, _) => Unsubscribe();
@@ -34,16 +35,25 @@ public partial class InstanceDetailView : InitializableUserControl
         {
             _subscribedViewModel = viewModel;
             viewModel.PropertyChanged += OnViewModelPropertyChanged;
-            NavigateOverview(viewModel.OverviewDocumentPath);
+            NavigateOverview(viewModel.OverviewHtml);
         }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(InstanceDetailViewModel.OverviewDocumentPath)
+        if (e.PropertyName is nameof(InstanceDetailViewModel.OverviewHtml)
+                or nameof(InstanceDetailViewModel.OverviewDocumentPath)
             && sender is InstanceDetailViewModel viewModel)
         {
-            Dispatcher.UIThread.Post(() => NavigateOverview(viewModel.OverviewDocumentPath));
+            Dispatcher.UIThread.Post(() => NavigateOverview(viewModel.OverviewHtml));
+        }
+    }
+
+    private void OverviewWebView_OnAdapterCreated(object? sender, EventArgs e)
+    {
+        if (_subscribedViewModel is not null)
+        {
+            NavigateOverview(_subscribedViewModel.OverviewHtml);
         }
     }
 
@@ -70,35 +80,17 @@ public partial class InstanceDetailView : InitializableUserControl
         }
     }
 
-    private void NavigateOverview(string? documentPath)
+    private void NavigateOverview(string? html)
     {
-        if (string.IsNullOrWhiteSpace(documentPath) || !File.Exists(documentPath))
+        if (string.IsNullOrWhiteSpace(html))
         {
             return;
         }
 
         try
         {
-            var fullPath = Path.GetFullPath(documentPath);
-            var uri = new Uri(fullPath, UriKind.Absolute);
-            OverviewWebView.Navigate(uri);
+            OverviewWebView.NavigateToString(html);
             _pendingNavigate = false;
-
-            // Retry once if the native host was not ready yet.
-            Dispatcher.UIThread.Post(() =>
-            {
-                try
-                {
-                    if (this.IsAttachedToVisualTree())
-                    {
-                        OverviewWebView.Navigate(uri);
-                    }
-                }
-                catch
-                {
-                    _pendingNavigate = true;
-                }
-            }, DispatcherPriority.Background);
         }
         catch
         {

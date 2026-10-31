@@ -5,6 +5,9 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <ApplicationManifest>app.manifest</ApplicationManifest>
+        <!-- Faster cold start for published builds; Debug still JITs. -->
+        <PublishReadyToRun>true</PublishReadyToRun>
+        <TieredCompilation>true</TieredCompilation>
     </PropertyGroup>
 
     <ItemGroup>

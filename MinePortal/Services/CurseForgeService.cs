@@ -443,6 +443,38 @@ public sealed class CurseForgeService(
         return null;
     }
 
+    public async Task<string?> GetFileChangelogHtmlAsync(
+        int projectId,
+        int fileId,
+        CancellationToken cancellationToken = default)
+    {
+        if (projectId <= 0 || fileId <= 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var apiKey = GetApiKey();
+            using var request = CreateRequest(
+                HttpMethod.Get,
+                new Uri($"{BaseUrl}/v1/mods/{projectId}/files/{fileId}/changelog"),
+                apiKey);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var payload = await ReadApiResponseAsync<CurseForgeDataResponse<string>>(response, cancellationToken);
+            return string.IsNullOrWhiteSpace(payload.Data) ? null : payload.Data;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public async Task<string?> GetProjectWebsiteUrlAsync(int projectId, CancellationToken cancellationToken = default)
     {
         var mod = await GetProjectAsync(projectId, cancellationToken);
@@ -471,6 +503,40 @@ public sealed class CurseForgeService(
         using var response = await httpClient.SendAsync(request, cancellationToken);
         var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeMod>>(response, cancellationToken);
         return payload.Data;
+    }
+
+    public async Task<PackUpdatePreview?> GetUpdatePreviewAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default)
+    {
+        if (instance.Type != InstanceType.CurseForge || instance.CurseForgeProjectId <= 0)
+        {
+            return null;
+        }
+
+        var apiKey = GetApiKey();
+        var latestFile = await GetLatestCompatibleFileAsync(
+            instance.CurseForgeProjectId,
+            instance.MinecraftVersion,
+            instance.ModLoaderVersion,
+            apiKey,
+            cancellationToken);
+        if (latestFile is null || latestFile.Id <= 0 || latestFile.Id == instance.CurseForgeFileId)
+        {
+            return null;
+        }
+
+        var targetLabel = !string.IsNullOrWhiteSpace(latestFile.DisplayName)
+            ? latestFile.DisplayName.Trim()
+            : !string.IsNullOrWhiteSpace(latestFile.FileName)
+                ? latestFile.FileName.Trim()
+                : $"CurseForge file {latestFile.Id}";
+        var changelog = await GetFileChangelogHtmlAsync(
+            instance.CurseForgeProjectId,
+            latestFile.Id,
+            cancellationToken);
+
+        return new PackUpdatePreview(instance.Name, targetLabel, changelog);
     }
 
     public async Task<MinecraftInstance> CheckForUpdatesAsync(
@@ -589,11 +655,8 @@ public sealed class CurseForgeService(
                 .Where(file => file.Required)
                 .ToList();
 
-            await RemovePreviousManagedModsAsync(
-                instance.GameDirectory,
-                modsDirectory,
-                requiredFiles,
-                cancellationToken);
+            // Download the full next set first. Never delete old managed jars until the new
+            // downloads succeed — otherwise a failed update leaves the pack missing mods.
             var managedFiles = await DownloadManifestFilesAsync(
                 requiredFiles,
                 modsDirectory,
@@ -815,12 +878,43 @@ public sealed class CurseForgeService(
         var files = await GetProjectFilesAsync(projectId, apiKey, cancellationToken);
         var loaderGameVersion = GetLoaderGameVersion(modLoaderVersion);
 
-        return files
+        // Prefer client/main pack files. Server packs share game versions and would
+        // "update" an instance into the wrong archive (missing/wrong mods).
+        var compatible = files
+            .Where(file => !IsServerPackFile(file))
             .Where(file => IsCompatibleFile(file, minecraftVersion, loaderGameVersion))
+            .ToList();
+
+        var release = compatible
             .Where(file => file.ReleaseType == CurseForgeFileReleaseTypeRelease)
             .OrderByDescending(file => file.FileDate)
             .ThenByDescending(file => file.Id)
             .FirstOrDefault();
+        if (release is not null)
+        {
+            return release;
+        }
+
+        // Fall back to any compatible non-server file if no Release-tagged pack exists.
+        return compatible
+            .OrderByDescending(file => file.FileDate)
+            .ThenByDescending(file => file.Id)
+            .FirstOrDefault();
+    }
+
+    private static bool IsServerPackFile(CurseForgeFile file)
+    {
+        if (file.IsServerPack)
+        {
+            return true;
+        }
+
+        var name = $"{file.DisplayName} {file.FileName}";
+        return name.Contains("server pack", StringComparison.OrdinalIgnoreCase)
+               || name.Contains("serverpack", StringComparison.OrdinalIgnoreCase)
+               || (name.Contains("server", StringComparison.OrdinalIgnoreCase)
+                   && name.Contains(".zip", StringComparison.OrdinalIgnoreCase)
+                   && !name.Contains("client", StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task<IReadOnlyList<CurseForgeFile>> GetProjectFilesAsync(
@@ -1529,42 +1623,6 @@ public sealed class CurseForgeService(
             cancellationToken);
     }
 
-    private static async Task RemovePreviousManagedModsAsync(
-        string instanceDirectory,
-        string modsDirectory,
-        IReadOnlyList<CurseForgeManifestFile> nextRequiredFiles,
-        CancellationToken cancellationToken)
-    {
-        var previousFiles = await ReadManagedFilesSnapshotAsync(instanceDirectory, cancellationToken);
-        if (previousFiles is null || previousFiles.Count == 0)
-        {
-            return;
-        }
-
-        var nextFileIds = nextRequiredFiles
-            .Select(file => (file.ProjectId, file.FileId))
-            .ToHashSet();
-        var modsDirectoryFullPath = Path.GetFullPath(modsDirectory);
-        foreach (var previousFile in previousFiles)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (nextFileIds.Contains((previousFile.ProjectId, previousFile.FileId))
-                || string.IsNullOrWhiteSpace(previousFile.FileName))
-            {
-                continue;
-            }
-
-            var candidatePath = Path.GetFullPath(Path.Combine(modsDirectory, previousFile.FileName));
-            if (!IsPathInside(candidatePath, modsDirectoryFullPath) || !File.Exists(candidatePath))
-            {
-                continue;
-            }
-
-            File.Delete(candidatePath);
-        }
-    }
-
     private static Task<string> CreateUpdateBackupAsync(
         string instanceDirectory,
         CancellationToken cancellationToken)
@@ -1890,6 +1948,8 @@ public sealed class CurseForgeService(
         public DateTimeOffset FileDate { get; set; }
 
         public int ReleaseType { get; set; }
+
+        public bool IsServerPack { get; set; }
 
         public List<string> GameVersions { get; set; } = [];
 

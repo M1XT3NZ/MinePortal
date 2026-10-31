@@ -65,6 +65,12 @@ public interface ICurseForgeService
 
     Task<string?> GetProjectDescriptionHtmlAsync(int projectId, CancellationToken cancellationToken = default);
 
+    Task<string?> GetFileChangelogHtmlAsync(int projectId, int fileId, CancellationToken cancellationToken = default);
+
+    Task<PackUpdatePreview?> GetUpdatePreviewAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default);
+
     Task<string?> GetProjectWebsiteUrlAsync(int projectId, CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> CheckForUpdatesAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
@@ -93,6 +99,9 @@ public interface IAuthenticationService
     event EventHandler<Account?>? CurrentAccountChanged;
 
     event EventHandler<string>? AuthenticationStatusChanged;
+
+    /// <summary>Last known account for UI (may lack a live token until silent restore finishes).</summary>
+    Account? CurrentAccount { get; }
 
     Task<Account?> GetCurrentAccountAsync(CancellationToken cancellationToken = default);
 
@@ -305,6 +314,10 @@ public interface IConfirmationDialogService
     Task<bool> ConfirmDiscardInstanceChangesAsync(
         string instanceName,
         CancellationToken cancellationToken = default);
+
+    Task<bool> ConfirmPackUpdateAsync(
+        PackUpdatePreview preview,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IInstanceService
@@ -432,6 +445,12 @@ public interface IModrinthService
     Task<string?> GetProjectIconUrlAsync(string projectId, CancellationToken cancellationToken = default);
 
     Task<string?> GetProjectDescriptionHtmlAsync(string projectId, CancellationToken cancellationToken = default);
+
+    Task<string?> GetVersionChangelogHtmlAsync(string versionId, CancellationToken cancellationToken = default);
+
+    Task<PackUpdatePreview?> GetUpdatePreviewAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default);
 
     Task<string?> GetProjectWebsiteUrlAsync(string projectId, CancellationToken cancellationToken = default);
 

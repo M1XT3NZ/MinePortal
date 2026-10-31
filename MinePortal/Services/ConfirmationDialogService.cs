@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using MinePortal.Models;
 using MinePortal.Views;
 
 namespace MinePortal.Services;
@@ -43,6 +44,16 @@ public sealed class ConfirmationDialogService : IConfirmationDialogService
             $"Your pending changes to {instanceName} will be lost.",
             "Discard changes",
             destructive: true);
+        return await ShowAsync(dialog);
+    }
+
+    public async Task<bool> ConfirmPackUpdateAsync(
+        PackUpdatePreview preview,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var dialog = new PackUpdateWindow(preview);
         return await ShowAsync(dialog);
     }
 

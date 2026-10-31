@@ -646,18 +646,25 @@ public sealed class SettingsService(
     IAppDataPaths appDataPaths) : ISettingsService
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private LauncherSettings? _cached;
 
     public async Task<LauncherSettings> LoadAsync(CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            if (_cached is not null)
+            {
+                return Clone(_cached);
+            }
+
             var settings = await jsonFileStore.ReadAsync(
                 appDataPaths.SettingsFilePath,
                 CreateDefaultSettings,
                 cancellationToken);
 
-            return Normalize(settings);
+            _cached = Normalize(settings);
+            return Clone(_cached);
         }
         finally
         {
@@ -670,15 +677,35 @@ public sealed class SettingsService(
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            var normalized = Normalize(settings);
             await jsonFileStore.WriteAsync(
                 appDataPaths.SettingsFilePath,
-                Normalize(settings),
+                normalized,
                 cancellationToken);
+            _cached = Clone(normalized);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private static LauncherSettings Clone(LauncherSettings settings)
+    {
+        return new LauncherSettings
+        {
+            SchemaVersion = settings.SchemaVersion,
+            ActiveAccountId = settings.ActiveAccountId,
+            MinimumRamMb = settings.MinimumRamMb,
+            MaximumRamMb = settings.MaximumRamMb,
+            JavaExecutablePath = settings.JavaExecutablePath,
+            MinecraftDirectory = settings.MinecraftDirectory,
+            Theme = settings.Theme,
+            Language = settings.Language,
+            EnableAutomaticUpdates = settings.EnableAutomaticUpdates,
+            UpdateManifestUrl = settings.UpdateManifestUrl,
+            CloseLauncherAfterGameStarts = settings.CloseLauncherAfterGameStarts
+        };
     }
 
     private LauncherSettings CreateDefaultSettings()

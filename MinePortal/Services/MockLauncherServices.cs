@@ -15,6 +15,8 @@ public sealed class AuthenticationService : IAuthenticationService
 
     public event EventHandler<string>? AuthenticationStatusChanged;
 
+    public Account? CurrentAccount => _currentAccount;
+
     public Task<Account?> GetCurrentAccountAsync(CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_currentAccount);

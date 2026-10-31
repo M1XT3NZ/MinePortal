@@ -85,6 +85,9 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
     private string? _overviewDocumentPath;
 
     [ObservableProperty]
+    private string? _overviewHtml;
+
+    [ObservableProperty]
     private string? _packWebsiteUrl;
 
     [ObservableProperty]
@@ -260,9 +263,11 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             ? Instance.Type.ToString()
             : $"{Instance.Type} {Instance.ModLoaderVersion}";
 
+    public bool HasLastPlayed => Instance?.LastPlayed is not null;
+
     public string LastPlayedLabel => Instance?.LastPlayed is { } lastPlayed
         ? $"Last played {lastPlayed.LocalDateTime:g}"
-        : "Not played yet";
+        : string.Empty;
 
     public bool IsOverviewTab => SelectedTab == InstanceDetailTab.Overview;
 
@@ -614,8 +619,33 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             return;
         }
 
-        var cancellationToken = BeginMaintenance();
         ClearError();
+        try
+        {
+            StatusMessage = $"Loading update details for {Instance.Name}...";
+            var preview = await GetUpdatePreviewForInstanceAsync(Instance);
+            if (preview is null)
+            {
+                StatusMessage = $"{Instance.Name} is already up to date.";
+                Instance = await CheckUpdatesForInstanceAsync(Instance, CancellationToken.None);
+                NotifyInstanceDerived();
+                return;
+            }
+
+            if (!await _confirmationDialogService.ConfirmPackUpdateAsync(preview))
+            {
+                StatusMessage = "Update cancelled.";
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not load update details: {exception.Message}";
+            ReportError(StatusMessage);
+            return;
+        }
+
+        var cancellationToken = BeginMaintenance();
         IsBusy = true;
         try
         {
@@ -640,6 +670,11 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             EndMaintenance();
         }
     }
+
+    private Task<PackUpdatePreview?> GetUpdatePreviewForInstanceAsync(MinecraftInstance instance) =>
+        instance.Type == InstanceType.Modrinth
+            ? _modrinthService.GetUpdatePreviewAsync(instance)
+            : _curseForgeService.GetUpdatePreviewAsync(instance);
 
     [RelayCommand(CanExecute = nameof(CanRepair))]
     private async Task RepairAsync()
@@ -758,9 +793,8 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
 
         _disposed = true;
         UnsubscribeFromLaunchEvents();
-        _maintenanceCancellationSource?.Cancel();
-        _maintenanceCancellationSource?.Dispose();
-        _maintenanceCancellationSource = null;
+        // Keep repair/update running after navigate-away; cancel from Downloads.
+        // EndMaintenance disposes the CTS when the task finishes.
         _detailCancellationSource?.Cancel();
         _detailCancellationSource?.Dispose();
         _detailCancellationSource = null;
@@ -888,21 +922,8 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             cancellationToken.ThrowIfCancellationRequested();
             PackWebsiteUrl = websiteUrl;
 
-            if (!string.IsNullOrWhiteSpace(html))
-            {
-                OverviewDocumentPath = await WriteOverviewDocumentAsync(html, Instance.Name);
-                return;
-            }
-
-            var emptyBody = projectId > 0 || !string.IsNullOrWhiteSpace(Instance.ModrinthProjectId)
-                ? "<p>Couldn't load this pack's overview from CurseForge/Modrinth right now.</p>"
-                : "<p>No pack description is available for this instance.</p>";
-            if (!string.IsNullOrWhiteSpace(websiteUrl))
-            {
-                emptyBody += $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(websiteUrl)}\">Open on the provider website</a></p>";
-            }
-
-            OverviewDocumentPath = await WriteOverviewDocumentAsync(emptyBody, Instance.Name);
+            var body = BuildOverviewBody(html, websiteUrl, projectId, Instance.ModrinthProjectId);
+            await PublishOverviewDocumentAsync(body, Instance.Name);
         }
         catch (OperationCanceledException)
         {
@@ -910,7 +931,7 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         }
         catch (Exception exception)
         {
-            OverviewDocumentPath = await WriteOverviewDocumentAsync(
+            await PublishOverviewDocumentAsync(
                 $"<p>Couldn't load pack overview: {System.Net.WebUtility.HtmlEncode(exception.Message)}</p>",
                 Instance.Name);
         }
@@ -918,6 +939,41 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         {
             IsOverviewBusy = false;
         }
+    }
+
+    private static string BuildOverviewBody(
+        string? descriptionHtml,
+        string? websiteUrl,
+        int curseForgeProjectId,
+        string? modrinthProjectId)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(descriptionHtml))
+        {
+            parts.Add(descriptionHtml);
+        }
+        else if (curseForgeProjectId > 0 || !string.IsNullOrWhiteSpace(modrinthProjectId))
+        {
+            parts.Add("<p>Couldn't load this pack's overview from CurseForge/Modrinth right now.</p>");
+        }
+        else
+        {
+            parts.Add("<p>No pack description is available for this instance.</p>");
+        }
+
+        if (!string.IsNullOrWhiteSpace(websiteUrl))
+        {
+            parts.Add(
+                $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(websiteUrl)}\">Open on the provider website</a></p>");
+        }
+
+        return string.Join(Environment.NewLine, parts);
+    }
+
+    private async Task PublishOverviewDocumentAsync(string bodyHtml, string title)
+    {
+        OverviewDocumentPath = await WriteOverviewDocumentAsync(bodyHtml, title);
+        OverviewHtml = OverviewHtmlDocument.Wrap(bodyHtml, title);
     }
 
     private async Task RefreshAfterMaintenanceAsync()
@@ -1286,6 +1342,7 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         OnPropertyChanged(nameof(VersionBadge));
         OnPropertyChanged(nameof(LoaderBadge));
         OnPropertyChanged(nameof(LastPlayedLabel));
+        OnPropertyChanged(nameof(HasLastPlayed));
         CheckUpdatesCommand.NotifyCanExecuteChanged();
         InstallUpdateCommand.NotifyCanExecuteChanged();
         RepairCommand.NotifyCanExecuteChanged();
@@ -1379,6 +1436,11 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
     {
         _maintenanceCancellationSource?.Dispose();
         _maintenanceCancellationSource = null;
+        if (_disposed)
+        {
+            return;
+        }
+
         OnPropertyChanged(nameof(CanCancelMaintenance));
         CancelMaintenanceCommand.NotifyCanExecuteChanged();
     }

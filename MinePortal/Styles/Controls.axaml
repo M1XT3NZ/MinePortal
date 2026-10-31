@@ -3,7 +3,12 @@
         xmlns:controls="using:MinePortal.Controls">
     <Style Selector="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-        <Setter Property="FontFamily" Value="Inter" />
+        <Setter Property="FontFamily" Value="Segoe UI, San Francisco, Ubuntu, sans-serif" />
+    </Style>
+    <Style Selector="TextBlock.brand">
+        <Setter Property="FontFamily" Value="Segoe UI Semibold, Segoe UI, sans-serif" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="0.4" />
     </Style>
     <Style Selector="TextBlock.muted">
         <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
@@ -99,12 +104,20 @@
     </Style>
 
     <Style Selector="Button">
+        <Setter Property="FontFamily" Value="Segoe UI, San Francisco, Ubuntu, sans-serif" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
         <Setter Property="Padding" Value="12,8" />
         <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
         <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+            </Transitions>
+        </Setter>
     </Style>
     <Style Selector="Button.segment">
         <Setter Property="Background" Value="Transparent" />

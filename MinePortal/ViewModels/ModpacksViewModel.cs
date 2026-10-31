@@ -12,7 +12,7 @@ public sealed partial class ModpacksViewModel(
     IRemoteImageService remoteImageService,
     ISettingsService settingsService,
     IModpackInstallDialogService installDialogService,
-    INavigationService navigationService) : PageViewModelBase("Discover"), IInitializableViewModel, IDisposable
+    INavigationService navigationService) : PageViewModelBase("Browse"), IInitializableViewModel, IDisposable
 {
     private const int PageSize = 25;
 
@@ -78,9 +78,9 @@ public sealed partial class ModpacksViewModel(
         : $"{Modpacks.Count} modpacks";
 
     public string ProviderSubtitle =>
-        "Search CurseForge or Modrinth and install packs straight into your library.";
+        "Find a modpack, then install it into your Home library.";
 
-    public string LoadingResultsLabel => $"Loading {SelectedProvider} modpacks...";
+    public string LoadingResultsLabel => $"Searching {SelectedProvider}…";
 
     public string ViewOnProviderLabel => $"View on {SelectedProvider}";
 
