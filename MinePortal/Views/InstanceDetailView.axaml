@@ -110,7 +110,9 @@
                                               Command="{Binding RepairCommand}"
                                               IsVisible="{Binding CanRepair}" />
                                     <Separator />
-                                    <MenuItem Header="Delete pack" Command="{Binding DeleteCommand}" />
+                                    <MenuItem Header="Delete pack and files…"
+                                              Command="{Binding DeleteCommand}"
+                                              ToolTip.Tip="Remove this pack from Home and delete its managed files" />
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>

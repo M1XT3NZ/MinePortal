@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using MinePortal.Services;
 
 namespace MinePortal.Views;
 
@@ -56,13 +57,15 @@ public partial class MicrosoftLoginWindow : Window
 
     private void LoginWebView_OnNavigationStarted(object? sender, WebViewNavigationStartingEventArgs args)
     {
-        if (_redirectUri is null || args.Request is null || !IsRedirectMatch(args.Request, _redirectUri))
+        if (_redirectUri is null
+            || !MsalRedirectMatcher.TryCompleteFromNavigation(args.Request, _redirectUri, out var completed)
+            || completed is null)
         {
             return;
         }
 
         args.Cancel = true;
-        _completion.TrySetResult(args.Request);
+        _completion.TrySetResult(completed);
     }
 
     private void MicrosoftLoginWindow_OnClosing(object? sender, WindowClosingEventArgs args)
@@ -79,14 +82,4 @@ public partial class MicrosoftLoginWindow : Window
         Close();
     }
 
-    private static bool IsRedirectMatch(Uri actualUri, Uri expectedRedirectUri)
-    {
-        return string.Equals(actualUri.Scheme, expectedRedirectUri.Scheme, StringComparison.OrdinalIgnoreCase)
-               && string.Equals(actualUri.Host, expectedRedirectUri.Host, StringComparison.OrdinalIgnoreCase)
-               && actualUri.Port == expectedRedirectUri.Port
-               && string.Equals(
-                   actualUri.AbsolutePath.TrimEnd('/'),
-                   expectedRedirectUri.AbsolutePath.TrimEnd('/'),
-                   StringComparison.OrdinalIgnoreCase);
-    }
 }

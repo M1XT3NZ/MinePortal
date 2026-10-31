@@ -62,7 +62,14 @@
                                     Spacing="10"
                                     VerticalAlignment="Center">
                             <Border Classes="badge"
-                                    HorizontalAlignment="Left">
+                                    HorizontalAlignment="Left"
+                                    IsVisible="{Binding NeedsReauthentication}">
+                                <TextBlock Text="{Binding AccountStateLabel}"
+                                           FontSize="12" />
+                            </Border>
+                            <Border Classes="badge"
+                                    HorizontalAlignment="Left"
+                                    IsVisible="{Binding !NeedsReauthentication}">
                                 <TextBlock Text="{Binding AccountStateLabel}"
                                            Classes="secondary"
                                            FontSize="12" />
@@ -151,11 +158,11 @@
                                             </Grid>
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <Button Content="Use"
-                                                        Command="{Binding $parent[views:AccountsView].DataContext.SetActiveAccountCommand}"
+                                                        Command="{Binding $parent[views:AccountsView].((vm:AccountsViewModel)DataContext).SetActiveAccountCommand}"
                                                         CommandParameter="{Binding}"
                                                         Padding="10,5" />
                                                 <Button Content="Remove"
-                                                        Command="{Binding $parent[views:AccountsView].DataContext.RemoveAccountCommand}"
+                                                        Command="{Binding $parent[views:AccountsView].((vm:AccountsViewModel)DataContext).RemoveAccountCommand}"
                                                         CommandParameter="{Binding}"
                                                         Padding="10,5" />
                                             </StackPanel>

@@ -12,4 +12,7 @@ public sealed record Account(
     public string Xuid { get; init; } = string.Empty;
 
     public DateTimeOffset MinecraftAccessTokenExpiresAt { get; init; }
+
+    /// <summary>True when registry preview is shown but silent MSAL restore failed.</summary>
+    public bool NeedsReauthentication { get; init; }
 }

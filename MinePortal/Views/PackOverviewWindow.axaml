@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:MinePortal.Views"
+        x:Class="MinePortal.Views.PackOverviewWindow"
+        x:DataType="views:PackOverviewWindow"
+        Width="720"
+        Height="640"
+        MinWidth="520"
+        MinHeight="420"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        Title="{Binding Title}"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Icon="/Assets/mineportal-mark.ico">
+    <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+        <StackPanel Spacing="6">
+            <TextBlock Text="{Binding PackName}"
+                       FontSize="{StaticResource FontSizeTitle}"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Summary}"
+                       Classes="secondary"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding HasSummary}" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1"
+                   Text="Overview from the provider page"
+                   FontWeight="SemiBold"
+                   FontSize="13" />
+
+        <Border Grid.Row="2"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusControl}"
+                ClipToBounds="True"
+                Background="{DynamicResource PanelBackgroundBrush}">
+            <NativeWebView x:Name="OverviewWebView"
+                           HorizontalAlignment="Stretch"
+                           VerticalAlignment="Stretch" />
+        </Border>
+
+        <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Classes="ghost"
+                    Click="OpenWebsite_OnClick"
+                    Content="Open in browser"
+                    IsVisible="{Binding CanOpenWebsite}"
+                    MinWidth="120" />
+            <Button Classes="primary"
+                    Click="Close_OnClick"
+                    Content="Close"
+                    MinWidth="96" />
+        </StackPanel>
+    </Grid>
+</Window>

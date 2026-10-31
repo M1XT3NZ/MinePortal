@@ -5,33 +5,65 @@ using MinePortal.Models;
 
 namespace MinePortal.Services;
 
-public sealed class PluginService(IAppDataPaths appDataPaths, IServiceProvider serviceProvider) : IPluginService, IPluginHost
+public sealed class PluginService(
+    IAppDataPaths appDataPaths,
+    IServiceProvider serviceProvider,
+    ISettingsService settingsService) : IPluginService, IPluginHost
 {
     private readonly List<LoadedPluginInfo> _loadedPlugins = [];
     private readonly List<string> _logs = [];
+    private readonly List<LoadedPluginRuntime> _runtimes = [];
+    private readonly object _gate = new();
 
-    public IReadOnlyList<LoadedPluginInfo> LoadedPlugins => _loadedPlugins;
+    public IReadOnlyList<LoadedPluginInfo> LoadedPlugins
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _loadedPlugins.ToList();
+            }
+        }
+    }
 
     public string PluginsDirectory => appDataPaths.PluginsDirectory;
 
     public IServiceProvider Services => serviceProvider;
 
-    public IReadOnlyList<string> Logs => _logs;
+    public IReadOnlyList<string> Logs
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _logs.ToList();
+            }
+        }
+    }
 
     public void Log(string message)
     {
-        _logs.Add($"{DateTimeOffset.Now:t} {message}");
-        if (_logs.Count > 200)
+        lock (_gate)
         {
-            _logs.RemoveAt(0);
+            _logs.Add($"{DateTimeOffset.Now:t} {message}");
+            while (_logs.Count > 200)
+            {
+                _logs.RemoveAt(0);
+            }
         }
     }
 
     public async Task LoadPluginsAsync(CancellationToken cancellationToken = default)
     {
+        await UnloadPluginsAsync(cancellationToken);
+
         Directory.CreateDirectory(PluginsDirectory);
-        _loadedPlugins.Clear();
-        _logs.Clear();
+        Log("Scanning plugins directory.");
+
+        var settings = await settingsService.LoadAsync(cancellationToken);
+        var disabled = new HashSet<string>(
+            settings.DisabledPluginIds ?? [],
+            StringComparer.OrdinalIgnoreCase);
 
         var assemblies = Directory.EnumerateFiles(PluginsDirectory, "*.dll", SearchOption.TopDirectoryOnly).ToList();
         if (assemblies.Count == 0)
@@ -44,9 +76,10 @@ public sealed class PluginService(IAppDataPaths appDataPaths, IServiceProvider s
         {
             cancellationToken.ThrowIfCancellationRequested();
             var fullPath = Path.GetFullPath(assemblyPath);
+            AssemblyLoadContext? alc = null;
             try
             {
-                var alc = new AssemblyLoadContext(
+                alc = new AssemblyLoadContext(
                     $"MinePortalPlugin:{Path.GetFileNameWithoutExtension(fullPath)}",
                     isCollectible: true);
                 var assembly = alc.LoadFromAssemblyPath(fullPath);
@@ -57,13 +90,15 @@ public sealed class PluginService(IAppDataPaths appDataPaths, IServiceProvider s
 
                 if (pluginTypes.Count == 0)
                 {
-                    _loadedPlugins.Add(new LoadedPluginInfo(
+                    AddEntry(new LoadedPluginInfo(
                         Path.GetFileNameWithoutExtension(fullPath),
                         Path.GetFileName(fullPath),
                         "—",
                         fullPath,
                         "Skipped",
-                        "No IMinePortalPlugin implementation found."));
+                        "No IMinePortalPlugin implementation found.",
+                        IsEnabled: false));
+                    UnloadContext(alc);
                     continue;
                 }
 
@@ -75,37 +110,160 @@ public sealed class PluginService(IAppDataPaths appDataPaths, IServiceProvider s
                         continue;
                     }
 
+                    var enabled = !disabled.Contains(plugin.Id);
+                    if (!enabled)
+                    {
+                        AddEntry(new LoadedPluginInfo(
+                            plugin.Id,
+                            plugin.Name,
+                            plugin.Version,
+                            fullPath,
+                            "Disabled",
+                            IsEnabled: false));
+                        Log($"Skipped disabled plugin {plugin.Name} ({plugin.Id}).");
+                        continue;
+                    }
+
                     await plugin.InitializeAsync(this, cancellationToken);
-                    _loadedPlugins.Add(new LoadedPluginInfo(
+                    var loadContext = alc
+                        ?? throw new InvalidOperationException("Plugin load context was unexpectedly released.");
+                    AddEntry(new LoadedPluginInfo(
                         plugin.Id,
                         plugin.Name,
                         plugin.Version,
                         fullPath,
-                        "Loaded"));
+                        "Loaded",
+                        IsEnabled: true));
+                    lock (_gate)
+                    {
+                        _runtimes.Add(new LoadedPluginRuntime(plugin.Id, plugin, loadContext));
+                    }
+
+                    alc = null; // owned by runtime until unload
                     Log($"Loaded plugin {plugin.Name} {plugin.Version}.");
+                }
+
+                if (alc is not null)
+                {
+                    // Types found but none stayed enabled / initialized — free the context.
+                    UnloadContext(alc);
                 }
             }
             catch (ReflectionTypeLoadException exception)
             {
-                var detail = string.Join("; ", exception.LoaderExceptions.Select(error => error?.Message).Where(message => !string.IsNullOrWhiteSpace(message)));
+                UnloadContext(alc);
+                var detail = string.Join(
+                    "; ",
+                    exception.LoaderExceptions.Select(error => error?.Message).Where(message => !string.IsNullOrWhiteSpace(message)));
                 AddFailure(fullPath, detail);
             }
             catch (Exception exception)
             {
+                UnloadContext(alc);
                 AddFailure(fullPath, exception.Message);
             }
         }
     }
 
+    public Task UnloadPluginsAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        List<LoadedPluginRuntime> runtimes;
+        lock (_gate)
+        {
+            runtimes = _runtimes.ToList();
+            _runtimes.Clear();
+            _loadedPlugins.Clear();
+        }
+
+        foreach (var runtime in runtimes)
+        {
+            try
+            {
+                UnloadContext(runtime.LoadContext);
+                Log($"Unloaded plugin {runtime.Id}.");
+            }
+            catch (Exception exception)
+            {
+                Log($"Failed to unload plugin {runtime.Id}: {exception.Message}");
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public async Task SetPluginEnabledAsync(
+        string pluginId,
+        bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(pluginId))
+        {
+            throw new ArgumentException("Plugin id is required.", nameof(pluginId));
+        }
+
+        var settings = await settingsService.LoadAsync(cancellationToken);
+        settings.DisabledPluginIds ??= [];
+        var disabled = settings.DisabledPluginIds;
+        var wasDisabled = disabled.Contains(pluginId, StringComparer.OrdinalIgnoreCase);
+        if (enabled && wasDisabled)
+        {
+            disabled.RemoveAll(id => string.Equals(id, pluginId, StringComparison.OrdinalIgnoreCase));
+            await settingsService.SaveAsync(settings, cancellationToken);
+            Log($"Enabled plugin {pluginId}.");
+            await LoadPluginsAsync(cancellationToken);
+            return;
+        }
+
+        if (!enabled && !wasDisabled)
+        {
+            disabled.Add(pluginId);
+            await settingsService.SaveAsync(settings, cancellationToken);
+            Log($"Disabled plugin {pluginId}.");
+            await LoadPluginsAsync(cancellationToken);
+        }
+    }
+
     private void AddFailure(string assemblyPath, string message)
     {
-        _loadedPlugins.Add(new LoadedPluginInfo(
+        AddEntry(new LoadedPluginInfo(
             Path.GetFileNameWithoutExtension(assemblyPath),
             Path.GetFileName(assemblyPath),
             "—",
             assemblyPath,
             "Failed",
-            message));
+            message,
+            IsEnabled: false));
         Log($"Failed to load {Path.GetFileName(assemblyPath)}: {message}");
     }
+
+    private void AddEntry(LoadedPluginInfo info)
+    {
+        lock (_gate)
+        {
+            _loadedPlugins.Add(info);
+        }
+    }
+
+    private static void UnloadContext(AssemblyLoadContext? context)
+    {
+        if (context is null)
+        {
+            return;
+        }
+
+        try
+        {
+            context.Unload();
+        }
+        catch
+        {
+            // Collectible unload is best-effort.
+        }
+    }
+
+    private sealed record LoadedPluginRuntime(
+        string Id,
+        IMinePortalPlugin Plugin,
+        AssemblyLoadContext LoadContext);
 }

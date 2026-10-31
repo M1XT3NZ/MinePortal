@@ -40,6 +40,18 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var updateService = _serviceProvider.GetRequiredService<ILauncherUpdateService>();
+            updateService.ShutdownRequested += (_, _) =>
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime)
+                    {
+                        lifetime.Shutdown();
+                    }
+                });
+            };
+
             // Resolve only the shell VM here — do not create Home / CmlLib / marketplace
             // services before the window can paint.
             var mainWindowViewModel = _serviceProvider.GetRequiredService<MainWindowViewModel>();
@@ -67,14 +79,33 @@ public partial class App : Application
             {
                 StartupTrace.Mark("MainWindow assigned");
             }
+
+            _ = LoadPluginsAtStartupAsync(_serviceProvider);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
+    private static async Task LoadPluginsAtStartupAsync(IServiceProvider services)
+    {
+        try
+        {
+            var plugins = services.GetRequiredService<IPluginService>();
+            await plugins.LoadPluginsAsync();
+        }
+        catch
+        {
+            // Plugin startup is best-effort; Settings can reload.
+        }
+    }
+
     private static ServiceProvider ConfigureServices()
     {
         var services = new ServiceCollection();
+        var useMocks = string.Equals(
+            Environment.GetEnvironmentVariable("MINEPORTAL_USE_MOCK_SERVICES"),
+            "1",
+            StringComparison.Ordinal);
 
         services.AddSingleton<IAppDataPaths, AppDataPaths>();
         services.AddSingleton<IJsonFileStore, JsonFileStore>();
@@ -94,7 +125,15 @@ public partial class App : Application
         services.AddSingleton<ICurseForgeService, CurseForgeService>();
         services.AddSingleton<IModrinthService, ModrinthService>();
         services.AddSingleton<ISecureTokenStore, SecureTokenStore>();
-        services.AddSingleton<IAuthenticationService, CmlibMicrosoftAuthenticationService>();
+        if (useMocks)
+        {
+            services.AddSingleton<IAuthenticationService, AuthenticationService>();
+        }
+        else
+        {
+            services.AddSingleton<IAuthenticationService, CmlibMicrosoftAuthenticationService>();
+        }
+
         services.AddSingleton<ILauncherService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IModLoaderPreparationService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IJavaCompatibilityService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());

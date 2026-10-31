@@ -20,9 +20,13 @@ public sealed class LauncherSettings
 
     public bool EnableAutomaticUpdates { get; set; } = true;
 
+    public bool AutoApplyUpdates { get; set; }
+
     public string UpdateManifestUrl { get; set; } = Helpers.Constants.DefaultUpdateManifestUrl;
 
     public bool CloseLauncherAfterGameStarts { get; set; }
+
+    public List<string> DisabledPluginIds { get; set; } = [];
 
     public string DiscoverProvider { get; set; } = "CurseForge";
 

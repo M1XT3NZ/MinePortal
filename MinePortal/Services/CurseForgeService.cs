@@ -27,6 +27,10 @@ public sealed class CurseForgeService(
     private const string ManifestSnapshotFileName = "mineportal-curseforge-manifest.json";
     private const string ManagedFilesSnapshotFileName = "mineportal-curseforge-files.json";
 
+    // App/developer configuration. CurseForge API keys must not be exposed in
+    // user-facing settings. For local/CI override, set MINEPORTAL_CURSEFORGE_API_KEY.
+    private const string BundledCurseForgeApiKey = "$2a$10$Qn3W7Ucej3XgwlevZgR5nu41DHZR79XXQgAeFRxUDWKc150RXo5wa";
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -1853,9 +1857,14 @@ public sealed class CurseForgeService(
     private static string GetApiKey()
     {
         var apiKey = Environment.GetEnvironmentVariable(DeveloperApiKeyEnvironmentVariable)?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            apiKey = BundledCurseForgeApiKey.Trim();
+        }
+
         return string.IsNullOrWhiteSpace(apiKey)
             ? throw new InvalidOperationException(
-                $"CurseForge API key missing. Set the {DeveloperApiKeyEnvironmentVariable} environment variable before using CurseForge features.")
+                "MinePortal is missing its CurseForge API key. This is application configuration, not a user setting.")
             : apiKey;
     }
 

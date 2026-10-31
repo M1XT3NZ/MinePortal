@@ -61,11 +61,26 @@ public sealed class CmlibMicrosoftAuthenticationService(
                 {
                     _currentAccount = restored;
                     CurrentAccountChanged?.Invoke(this, _currentAccount);
+                    AuthenticationStatusChanged?.Invoke(this, $"Signed in as {restored.Username}.");
                     return _currentAccount;
                 }
 
-                // Silent restore failed — keep registry identity for UI; launch can re-auth later.
-                return preview;
+                // Silent restore failed — keep registry identity with a re-auth flag for UI.
+                if (preview is not null)
+                {
+                    _currentAccount = preview with
+                    {
+                        NeedsReauthentication = true,
+                        MinecraftAccessToken = string.Empty
+                    };
+                    CurrentAccountChanged?.Invoke(this, _currentAccount);
+                    AuthenticationStatusChanged?.Invoke(
+                        this,
+                        $"Could not restore {preview.Username}. Sign in again to play online.");
+                    return _currentAccount;
+                }
+
+                return null;
             }
             catch
             {

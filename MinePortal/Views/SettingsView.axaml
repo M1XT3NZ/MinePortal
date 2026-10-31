@@ -78,6 +78,7 @@
                             <Button Grid.Column="1" Command="{Binding BrowseMinecraftDirectoryCommand}" Content="Browse" />
                         </Grid>
                         <CheckBox IsChecked="{Binding Settings.EnableAutomaticUpdates}" Content="Enable automatic updates" />
+                        <CheckBox IsChecked="{Binding Settings.AutoApplyUpdates}" Content="Auto-apply after download (restart and replace)" />
                         <TextBlock Text="Update feed URL" Classes="muted" />
                         <TextBox Text="{Binding Settings.UpdateManifestUrl}" />
                         <TextBlock Text="{Binding CurrentVersionLabel}" Classes="muted" FontSize="12" />
@@ -94,8 +95,12 @@
                                     IsVisible="{Binding CanOpenUpdateDownload}" />
                             <Button Command="{Binding DownloadUpdateCommand}"
                                     Classes="secondary"
-                                    Content="Download update"
+                                    Content="Download"
                                     IsVisible="{Binding CanOpenUpdateDownload}" />
+                            <Button Command="{Binding DownloadAndApplyUpdateCommand}"
+                                    Classes="primary"
+                                    Content="Download and apply"
+                                    IsVisible="{Binding CanApplyUpdate}" />
                         </StackPanel>
                         <CheckBox IsChecked="{Binding Settings.CloseLauncherAfterGameStarts}" Content="Close launcher after game starts" />
                     </StackPanel>
@@ -132,9 +137,14 @@
                             <DataTemplate x:DataType="models:LoadedPluginInfo">
                                 <Border Classes="card" Padding="12" Margin="0,0,0,8">
                                     <StackPanel Spacing="4">
-                                        <Grid ColumnDefinitions="*,Auto">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Status}" Classes="muted" FontSize="12" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Status}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+                                            <Button Grid.Column="2"
+                                                    Classes="ghost"
+                                                    Content="{Binding EnableToggleLabel}"
+                                                    Command="{Binding $parent[views:InitializableUserControl].((vm:SettingsViewModel)DataContext).TogglePluginEnabledCommand}"
+                                                    CommandParameter="{Binding}" />
                                         </Grid>
                                         <TextBlock Text="{Binding Version}" Classes="muted" FontSize="11" />
                                         <TextBlock Text="{Binding ErrorMessage}"
@@ -146,6 +156,13 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Text="Plugin logs" Classes="muted" FontSize="12" />
+                    <TextBox Text="{Binding PluginLogsText}"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             MinHeight="96"
+                             MaxHeight="180" />
                 </StackPanel>
             </Border>
         </Grid>

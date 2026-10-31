@@ -125,6 +125,7 @@ public sealed partial class InstanceEditorViewModel(
     private int _maximumRamMb = 6144;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(JavaPathSummary))]
     private string _javaExecutablePath = string.Empty;
 
     [ObservableProperty]
@@ -215,6 +216,22 @@ public sealed partial class InstanceEditorViewModel(
     public ObservableCollection<MemoryPreset> MemoryPresets { get; } = [];
 
     public ObservableCollection<JavaChoice> JavaChoices { get; } = [];
+
+    public string JavaPathSummary
+    {
+        get
+        {
+            var globalPath = string.IsNullOrWhiteSpace(_settings?.JavaExecutablePath)
+                ? "(not set — install or browse in Settings)"
+                : _settings.JavaExecutablePath;
+            if (string.IsNullOrWhiteSpace(JavaExecutablePath))
+            {
+                return $"Using launcher default: {globalPath}";
+            }
+
+            return $"Instance override: {JavaExecutablePath}{Environment.NewLine}Global default: {globalPath}";
+        }
+    }
 
     public ObservableCollection<InstanceContentItem> Mods { get; } = [];
 
@@ -1639,8 +1656,11 @@ public sealed partial class InstanceEditorViewModel(
             _javaChoicesLoaded = true;
             SyncJavaChoice();
             StatusMessage = installations.Count == 0
-                ? "No Java installations were found. Browse for a java executable manually."
+                ? string.IsNullOrWhiteSpace(_settings?.JavaExecutablePath)
+                    ? "No Java installations were found. Install a runtime in Settings or browse for a java executable. “Launcher default” cannot launch until a global path is set."
+                    : "No local Java installs discovered; this instance can still use the launcher default from Settings."
                 : $"Found {installations.Count} Java installation(s).";
+            OnPropertyChanged(nameof(JavaPathSummary));
             // Compatibility check is secondary; don't block the Java tab on it.
             _ = RefreshJavaCompatibilityAsync();
         }
@@ -2693,6 +2713,7 @@ public sealed partial class InstanceEditorViewModel(
 
     partial void OnJavaExecutablePathChanged(string value)
     {
+        OnPropertyChanged(nameof(JavaPathSummary));
         if (_isPopulatingForm || _isSyncingJavaChoice)
         {
             return;

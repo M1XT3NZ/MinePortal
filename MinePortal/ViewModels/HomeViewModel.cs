@@ -126,7 +126,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         : $"Export · {TruncateLabel(SelectedTile.Name, 18)}";
 
     public string ExportButtonTooltip => SelectedTile is null
-        ? "Select an instance tile, then export it"
+        ? "Select a pack card first, then export it"
         : $"Export {SelectedTile.Name}";
 
     public bool ShowStatusMessage =>
@@ -911,7 +911,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         try
         {
             await _instanceService.DeleteInstanceAsync(tile.Instance.Id);
-            StatusMessage = $"Deleted {deletedName}.";
+            StatusMessage = $"Deleted {deletedName} and its managed files.";
             await RefreshInstancesAsync();
         }
         catch (Exception exception)

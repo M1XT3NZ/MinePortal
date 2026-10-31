@@ -766,6 +766,10 @@
                                            Classes="muted"
                                            FontSize="12"
                                            TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding JavaPathSummary}"
+                                           Classes="secondary"
+                                           FontSize="12"
+                                           TextWrapping="Wrap" />
                                 <ComboBox ItemsSource="{Binding JavaChoices}"
                                           SelectedItem="{Binding SelectedJavaChoice}"
                                           HorizontalAlignment="Stretch"

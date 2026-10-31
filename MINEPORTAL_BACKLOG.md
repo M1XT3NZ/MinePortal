@@ -1,6 +1,6 @@
 # MinePortal backlog
 
-Items **not** in the current top-15 workstream. Keep this file when picking the next batch of work. See also [MINEPORTAL_HANDOFF.md](MINEPORTAL_HANDOFF.md).
+Items still open after the launcher-update / auth / Java / plugins slice. See also [MINEPORTAL_HANDOFF.md](MINEPORTAL_HANDOFF.md).
 
 ## Product features
 
@@ -27,36 +27,16 @@ Items **not** in the current top-15 workstream. Keep this file when picking the 
 - Import format version migration beyond v1
 - More Prism edge cases: Java path from `instance.cfg`, duplicate names, partial shared-copy failure UX
 
-## Launcher self-update
+## Residual gaps from this slice
 
-- Non-Windows apply scripts / in-app apply
-- Auto-apply after download
-- Broader update UX beyond Settings + startup banner
-
-## Auth / accounts
-
-- Silent-restore failure UX polish + automated tests
-- MSAL / WebView login automated tests
-- SecureTokenStore tests
-- Remove or wire unused `MockLauncherServices`
-
-## Java
-
-- Broader discovery beyond known roots / caps
-- Dedicated discovery/install/compatibility tests
-- Global vs per-instance Java edge-case UX
-
-## Plugins
-
-- Sample plugin project + authoring docs
-- Enable/disable, unload, sandbox
-- Show plugin logs in Settings
-- Load plugins at app startup (not only Settings init)
+- True OS-level plugin security sandbox (current “sandbox” is ALC enable/disable/unload only)
+- Live MSAL / WebView end-to-end login tests (unit coverage uses fakes + redirect matcher)
+- Hosted production update feed beyond the Settings URL placeholder
 
 ## Tests still thin
 
 - ViewModels: Modpacks, Settings, Downloads, Accounts, MainWindow, most of InstanceDetail
-- Services: Navigation, dialogs, file picker, remote images, screenshots, plugins, Java, Cmlib launcher, CF/MR search/install paths beyond existing update/repair tests
+- Services: Navigation, dialogs, file picker, remote images, screenshots, plugins, Cmlib launcher, CF/MR search/install paths beyond existing update/repair tests
 - Managed-file pruner tests
 - Launch-log path edge cases
 - Cancellation state transitions and partial-file cleanup (CF/MR/Downloads)

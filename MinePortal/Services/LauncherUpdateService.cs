@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using MinePortal.Helpers;
 using MinePortal.Models;
@@ -17,6 +18,8 @@ public sealed class LauncherUpdateService(
     {
         PropertyNameCaseInsensitive = true
     };
+
+    public event EventHandler? ShutdownRequested;
 
     public async Task<LauncherUpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
@@ -97,6 +100,56 @@ public sealed class LauncherUpdateService(
 
     public async Task DownloadUpdateAsync(LauncherUpdateCheckResult result, CancellationToken cancellationToken = default)
     {
+        var destination = await DownloadPackageCoreAsync(result, cancellationToken);
+        WriteApplyScripts(destination, result.AvailableVersion!);
+    }
+
+    public async Task ApplyUpdateAsync(LauncherUpdateCheckResult result, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(result.AvailableVersion))
+        {
+            throw new InvalidOperationException("No update version is available to apply.");
+        }
+
+        var packagePath = ResolveExistingPackagePath(result.AvailableVersion)
+                          ?? await DownloadPackageCoreAsync(result, cancellationToken);
+
+        var scripts = WriteApplyScripts(packagePath, result.AvailableVersion);
+        var pid = Environment.ProcessId;
+        var installDirectory = Path.GetDirectoryName(Environment.ProcessPath)
+                               ?? AppContext.BaseDirectory;
+        var relaunchPath = Environment.ProcessPath ?? Path.Combine(installDirectory, "MinePortal");
+
+        StartDetachedApply(scripts, packagePath, installDirectory, relaunchPath, pid);
+        ShutdownRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public string? ResolveExistingPackagePath(string version)
+    {
+        var updatesDirectory = Path.Combine(appDataPaths.RootDirectory, "updates");
+        if (!Directory.Exists(updatesDirectory))
+        {
+            return null;
+        }
+
+        foreach (var extension in new[] { ".zip", ".exe", ".msi", string.Empty })
+        {
+            var candidate = Path.Combine(updatesDirectory, $"MinePortal-{version}{extension}");
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return Directory.EnumerateFiles(updatesDirectory, $"MinePortal-{version}*")
+            .FirstOrDefault(path => !path.EndsWith(".part", StringComparison.OrdinalIgnoreCase)
+                                    && !path.Contains("apply-", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<string> DownloadPackageCoreAsync(
+        LauncherUpdateCheckResult result,
+        CancellationToken cancellationToken)
+    {
         if (string.IsNullOrWhiteSpace(result.DownloadUrl) || string.IsNullOrWhiteSpace(result.AvailableVersion))
         {
             throw new InvalidOperationException("No downloadable update is available.");
@@ -163,10 +216,10 @@ public sealed class LauncherUpdateService(
 
             File.Move(partialPath, destination, overwrite: true);
             partialPath = null;
-            WriteApplyInstructions(destination, result.AvailableVersion);
             downloadReporter.CompleteOperation(
                 operationId,
-                $"Update downloaded to {destination}. Close MinePortal and run the apply script in the updates folder.");
+                $"Update downloaded to {destination}.");
+            return destination;
         }
         catch (OperationCanceledException)
         {
@@ -182,12 +235,132 @@ public sealed class LauncherUpdateService(
         }
     }
 
+    public static ApplyScriptPaths WriteApplyScripts(string packagePath, string version)
+    {
+        var directory = Path.GetDirectoryName(packagePath)!;
+        var cmdPath = Path.Combine(directory, $"apply-{version}.cmd");
+        var ps1Path = Path.Combine(directory, $"apply-{version}.ps1");
+        var shPath = Path.Combine(directory, $"apply-{version}.sh");
+
+        // Placeholder install/relaunch filled at apply time via args, but scripts also document manual use.
+        File.WriteAllText(cmdPath, BuildCmdScript(), Encoding.ASCII);
+        File.WriteAllText(ps1Path, BuildPowerShellScript(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.WriteAllText(shPath, BuildShellScript(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        return new ApplyScriptPaths(cmdPath, ps1Path, shPath);
+    }
+
+    public static string BuildCmdScript() =>
+        """
+        @echo off
+        setlocal
+        set "PACKAGE=%~1"
+        set "INSTALL=%~2"
+        set "RELAUNCH=%~3"
+        set "PID=%~4"
+        if "%PACKAGE%"=="" exit /b 1
+        :wait
+        tasklist /FI "PID eq %PID%" 2>NUL | find "%PID%" >NUL
+        if %ERRORLEVEL%==0 (
+          timeout /t 1 /nobreak >NUL
+          goto wait
+        )
+        if /I "%PACKAGE:~-4%"==".zip" (
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath '%PACKAGE%' -DestinationPath '%INSTALL%' -Force"
+        ) else (
+          copy /Y "%PACKAGE%" "%INSTALL%\"
+        )
+        start "" "%RELAUNCH%"
+        endlocal
+        """;
+
+    public static string BuildPowerShellScript() =>
+        """
+        param(
+          [Parameter(Mandatory=$true)][string]$Package,
+          [Parameter(Mandatory=$true)][string]$InstallDir,
+          [Parameter(Mandatory=$true)][string]$Relaunch,
+          [Parameter(Mandatory=$true)][int]$ProcessId
+        )
+        while (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) {
+          Start-Sleep -Seconds 1
+        }
+        if ($Package.ToLowerInvariant().EndsWith('.zip')) {
+          Expand-Archive -LiteralPath $Package -DestinationPath $InstallDir -Force
+        } else {
+          Copy-Item -LiteralPath $Package -Destination $InstallDir -Force
+        }
+        Start-Process -FilePath $Relaunch
+        """;
+
+    public static string BuildShellScript() =>
+        """
+        #!/usr/bin/env bash
+        set -euo pipefail
+        PACKAGE="${1:?}"
+        INSTALL="${2:?}"
+        RELAUNCH="${3:?}"
+        PID="${4:?}"
+        while kill -0 "$PID" 2>/dev/null; do sleep 1; done
+        if [[ "$PACKAGE" == *.zip ]]; then
+          unzip -o "$PACKAGE" -d "$INSTALL"
+        else
+          cp -f "$PACKAGE" "$INSTALL/"
+        fi
+        nohup "$RELAUNCH" >/dev/null 2>&1 &
+        """;
+
+    private static void StartDetachedApply(
+        ApplyScriptPaths scripts,
+        string packagePath,
+        string installDirectory,
+        string relaunchPath,
+        int pid)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell",
+                Arguments =
+                    $"-NoProfile -ExecutionPolicy Bypass -File \"{scripts.PowerShellPath}\" -Package \"{packagePath}\" -InstallDir \"{installDirectory}\" -Relaunch \"{relaunchPath}\" -ProcessId {pid}",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "/bin/chmod",
+                Arguments = $"+x \"{scripts.ShellPath}\"",
+                UseShellExecute = false
+            })?.WaitForExit(3000);
+        }
+        catch
+        {
+            // Best-effort chmod.
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = scripts.ShellPath,
+            Arguments = $"\"{packagePath}\" \"{installDirectory}\" \"{relaunchPath}\" {pid}",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        });
+    }
+
     private static async Task<string> ComputeSha256HexAsync(string path, CancellationToken cancellationToken)
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true);
         var hash = await SHA256.HashDataAsync(stream, cancellationToken);
         return Convert.ToHexString(hash);
     }
+
+    public static string ComputeSha256Hex(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
 
     private static void TryDeletePartial(string? partialPath)
     {
@@ -204,24 +377,6 @@ public sealed class LauncherUpdateService(
         {
             // Best-effort cleanup of incomplete downloads.
         }
-    }
-
-    private static void WriteApplyInstructions(string packagePath, string version)
-    {
-        var directory = Path.GetDirectoryName(packagePath)!;
-        var scriptPath = Path.Combine(directory, $"apply-{version}.cmd");
-        var exePath = Environment.ProcessPath ?? "MinePortal.exe";
-        var lines = new[]
-        {
-            "@echo off",
-            "echo Close MinePortal before continuing.",
-            "pause",
-            $"echo Replace the installed MinePortal files with the contents of:",
-            $"echo {packagePath}",
-            $"echo Then relaunch: {exePath}",
-            "pause"
-        };
-        File.WriteAllLines(scriptPath, lines);
     }
 
     public static bool IsNewerVersion(string candidate, string current)
@@ -252,3 +407,5 @@ public sealed class LauncherUpdateService(
         return string.Join('.', parts.Take(4));
     }
 }
+
+public sealed record ApplyScriptPaths(string CmdPath, string PowerShellPath, string ShellPath);

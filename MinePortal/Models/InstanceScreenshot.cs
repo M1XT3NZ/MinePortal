@@ -34,4 +34,8 @@ public sealed record LoadedPluginInfo(
     string Version,
     string AssemblyPath,
     string Status,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    bool IsEnabled = true)
+{
+    public string EnableToggleLabel => IsEnabled ? "Disable" : "Enable";
+}

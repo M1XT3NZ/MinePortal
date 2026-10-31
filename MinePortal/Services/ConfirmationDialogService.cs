@@ -57,6 +57,20 @@ public sealed class ConfirmationDialogService : IConfirmationDialogService
         return await ShowAsync(dialog);
     }
 
+    public async Task<bool> ConfirmActionAsync(
+        string title,
+        string heading,
+        string message,
+        string confirmLabel = "Continue",
+        bool destructive = false,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var dialog = new ConfirmActionWindow(title, heading, message, confirmLabel, destructive);
+        return await ShowAsync(dialog);
+    }
+
     private static async Task<bool> ShowAsync(Window dialog)
     {
         var owner = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow

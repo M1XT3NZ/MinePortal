@@ -92,6 +92,7 @@ public sealed class HomeViewModelTests
         var confirmationService = CreateProxy<IConfirmationDialogService>((method, _) => method.Name switch
         {
             nameof(IConfirmationDialogService.ConfirmInstanceDeletionAsync) => Task.FromResult(confirmDeletion),
+            nameof(IConfirmationDialogService.ConfirmActionAsync) => Task.FromResult(true),
             _ => throw new NotSupportedException(method.Name)
         });
 

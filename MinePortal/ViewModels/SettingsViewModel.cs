@@ -15,7 +15,8 @@ public sealed partial class SettingsViewModel(
     IJavaRuntimeInstaller javaRuntimeInstaller,
     IFilePickerService filePickerService,
     ILauncherUpdateService launcherUpdateService,
-    IPluginService pluginService) : PageViewModelBase("Settings"), IInitializableViewModel
+    IPluginService pluginService,
+    IConfirmationDialogService confirmationDialogService) : PageViewModelBase("Settings"), IInitializableViewModel
 {
     private CancellationTokenSource? _runtimeInstallCancellationSource;
 
@@ -41,6 +42,9 @@ public sealed partial class SettingsViewModel(
     private bool _isDownloadingUpdate;
 
     [ObservableProperty]
+    private bool _isApplyingUpdate;
+
+    [ObservableProperty]
     private string _updateStatusMessage = $"MinePortal {Constants.ApplicationVersion}";
 
     [ObservableProperty]
@@ -48,6 +52,9 @@ public sealed partial class SettingsViewModel(
 
     [ObservableProperty]
     private string _pluginsStatusMessage = "Plugins have not been scanned yet.";
+
+    [ObservableProperty]
+    private string _pluginLogsText = string.Empty;
 
     public ObservableCollection<string> Themes { get; } = ["Dark", "Light", "System"];
 
@@ -69,6 +76,11 @@ public sealed partial class SettingsViewModel(
 
     public bool CanOpenUpdateDownload => UpdateCheckResult?.UpdateAvailable == true
                                          && !string.IsNullOrWhiteSpace(UpdateCheckResult.DownloadUrl);
+
+    public bool CanApplyUpdate => UpdateCheckResult?.UpdateAvailable == true
+                                  && !string.IsNullOrWhiteSpace(UpdateCheckResult.AvailableVersion)
+                                  && !IsApplyingUpdate
+                                  && !IsDownloadingUpdate;
 
     [RelayCommand]
     private async Task InitializeAsync()
@@ -96,6 +108,7 @@ public sealed partial class SettingsViewModel(
         try
         {
             await javaRuntimeInstaller.InstallRecommendedRuntimeAsync(cancellationSource.Token);
+            javaService.InvalidateDiscoveryCache();
             await RefreshJavaInstallationsAsync(cancellationSource.Token);
             StatusMessage = SelectedJavaInstallation is null
                 ? "Java runtime installation completed, but no Java executable was detected. Check the Downloads page for errors."
@@ -178,6 +191,7 @@ public sealed partial class SettingsViewModel(
     [RelayCommand]
     private async Task RefreshJavaAsync()
     {
+        javaService.InvalidateDiscoveryCache();
         await RefreshJavaInstallationsAsync();
     }
 
@@ -199,9 +213,7 @@ public sealed partial class SettingsViewModel(
         finally
         {
             IsCheckingUpdates = false;
-            OnPropertyChanged(nameof(CanOpenUpdateDownload));
-            OpenUpdateDownloadCommand.NotifyCanExecuteChanged();
-            DownloadUpdateCommand.NotifyCanExecuteChanged();
+            NotifyUpdateCommands();
         }
     }
 
@@ -234,25 +246,55 @@ public sealed partial class SettingsViewModel(
         }
 
         IsDownloadingUpdate = true;
+        NotifyUpdateCommands();
         try
         {
             await launcherUpdateService.DownloadUpdateAsync(UpdateCheckResult);
             StatusMessage = "Update package downloaded. See Downloads and the updates folder.";
             UpdateStatusMessage = StatusMessage;
+
+            if (Settings.AutoApplyUpdates)
+            {
+                await ApplyUpdateCoreAsync(confirm: false);
+            }
         }
         catch (OperationCanceledException)
         {
             StatusMessage = "Update download cancelled.";
+            UpdateStatusMessage = StatusMessage;
         }
         catch (Exception exception)
         {
             StatusMessage = $"Update download failed: {exception.Message}";
+            UpdateStatusMessage = StatusMessage;
             ReportError(StatusMessage);
         }
         finally
         {
             IsDownloadingUpdate = false;
+            NotifyUpdateCommands();
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanApplyUpdate))]
+    private async Task DownloadAndApplyUpdateAsync()
+    {
+        if (UpdateCheckResult is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirmationDialogService.ConfirmActionAsync(
+            "Apply launcher update",
+            "Download and apply update?",
+            $"MinePortal {UpdateCheckResult.AvailableVersion} will download (if needed), then restart to replace the installed files.",
+            "Download and apply");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        await ApplyUpdateCoreAsync(confirm: false);
     }
 
     [RelayCommand]
@@ -261,20 +303,96 @@ public sealed partial class SettingsViewModel(
         try
         {
             await pluginService.LoadPluginsAsync();
-            Plugins.Clear();
-            foreach (var plugin in pluginService.LoadedPlugins)
-            {
-                Plugins.Add(plugin);
-            }
-
-            PluginsStatusMessage = Plugins.Count == 0
-                ? $"No plugins loaded. Drop .dll files into {pluginService.PluginsDirectory}."
-                : $"{Plugins.Count} plugin entr{(Plugins.Count == 1 ? "y" : "ies")}.";
+            SyncPluginsFromService();
         }
         catch (Exception exception)
         {
             PluginsStatusMessage = $"Could not load plugins: {exception.Message}";
             ReportError(PluginsStatusMessage);
+        }
+    }
+
+    [RelayCommand]
+    private async Task TogglePluginEnabledAsync(LoadedPluginInfo? plugin)
+    {
+        if (plugin is null || string.IsNullOrWhiteSpace(plugin.Id))
+        {
+            return;
+        }
+
+        try
+        {
+            var enable = !plugin.IsEnabled;
+            await pluginService.SetPluginEnabledAsync(plugin.Id, enable);
+            SyncPluginsFromService();
+            StatusMessage = enable
+                ? $"Enabled plugin {plugin.Name}."
+                : $"Disabled plugin {plugin.Name}.";
+        }
+        catch (Exception exception)
+        {
+            PluginsStatusMessage = $"Could not change plugin state: {exception.Message}";
+            ReportError(PluginsStatusMessage);
+        }
+    }
+
+    private void SyncPluginsFromService()
+    {
+        Plugins.Clear();
+        foreach (var plugin in pluginService.LoadedPlugins)
+        {
+            Plugins.Add(plugin);
+        }
+
+        PluginsStatusMessage = Plugins.Count == 0
+            ? $"No plugins loaded. Drop .dll files into {pluginService.PluginsDirectory}."
+            : $"{Plugins.Count} plugin entr{(Plugins.Count == 1 ? "y" : "ies")}. Plugins run in-process with host privileges; enable/disable only isolates load lifecycle.";
+
+        var logs = pluginService.Logs;
+        PluginLogsText = logs.Count == 0
+            ? "No plugin log lines yet."
+            : string.Join(Environment.NewLine, logs.TakeLast(40));
+    }
+
+    private async Task ApplyUpdateCoreAsync(bool confirm)
+    {
+        if (UpdateCheckResult is null)
+        {
+            return;
+        }
+
+        if (confirm)
+        {
+            var confirmed = await confirmationDialogService.ConfirmActionAsync(
+                "Apply launcher update",
+                "Apply update now?",
+                $"MinePortal {UpdateCheckResult.AvailableVersion} will restart to replace the installed files.",
+                "Apply now");
+            if (!confirmed)
+            {
+                return;
+            }
+        }
+
+        IsApplyingUpdate = true;
+        NotifyUpdateCommands();
+        try
+        {
+            UpdateStatusMessage = "Preparing update apply script and restart…";
+            await launcherUpdateService.ApplyUpdateAsync(UpdateCheckResult);
+            StatusMessage = "Update apply started. MinePortal will exit and relaunch.";
+            UpdateStatusMessage = StatusMessage;
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Update apply failed: {exception.Message}";
+            UpdateStatusMessage = StatusMessage;
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsApplyingUpdate = false;
+            NotifyUpdateCommands();
         }
     }
 
@@ -290,13 +408,26 @@ public sealed partial class SettingsViewModel(
                                    ?? JavaInstallations.FirstOrDefault(java => java.IsRecommended)
                                    ?? JavaInstallations.FirstOrDefault();
 
-        JavaDetectionSummary = JavaInstallations.Count == 0
-            ? "No Java runtime was detected. Set a Java executable path manually or install Java before launching Minecraft."
-            : $"{JavaInstallations.Count} Java installation(s) detected.";
+        if (JavaInstallations.Count == 0)
+        {
+            JavaDetectionSummary =
+                "No Java runtime was detected. Use Install runtime, Browse for a java executable, or install a JDK (Adoptium, SDKMAN, Scoop, Chocolatey). Instances using “Launcher default” need a global Java path before launch.";
+            StatusMessage = "Settings loaded. Java is not currently detected — install or browse before launching.";
+        }
+        else
+        {
+            JavaDetectionSummary = $"{JavaInstallations.Count} Java installation(s) detected. Global default applies to instances that use “Launcher default”.";
+            StatusMessage = "Launcher settings are loaded.";
+        }
+    }
 
-        StatusMessage = JavaInstallations.Count == 0
-            ? "Settings loaded. Java is not currently detected."
-            : "Launcher settings are loaded.";
+    private void NotifyUpdateCommands()
+    {
+        OnPropertyChanged(nameof(CanOpenUpdateDownload));
+        OnPropertyChanged(nameof(CanApplyUpdate));
+        OpenUpdateDownloadCommand.NotifyCanExecuteChanged();
+        DownloadUpdateCommand.NotifyCanExecuteChanged();
+        DownloadAndApplyUpdateCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanInstallJavaRuntime()
@@ -332,11 +463,13 @@ public sealed partial class SettingsViewModel(
 
     partial void OnUpdateCheckResultChanged(LauncherUpdateCheckResult? value)
     {
-        OnPropertyChanged(nameof(CanOpenUpdateDownload));
         OnPropertyChanged(nameof(HasUpdateReleaseNotes));
-        OpenUpdateDownloadCommand.NotifyCanExecuteChanged();
-        DownloadUpdateCommand.NotifyCanExecuteChanged();
+        NotifyUpdateCommands();
     }
+
+    partial void OnIsDownloadingUpdateChanged(bool value) => NotifyUpdateCommands();
+
+    partial void OnIsApplyingUpdateChanged(bool value) => NotifyUpdateCommands();
 
     private static void ApplyTheme(string theme)
     {

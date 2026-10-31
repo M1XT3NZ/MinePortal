@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MinePortal.Helpers;
 using MinePortal.Models;
 using MinePortal.Services;
 
@@ -74,6 +75,9 @@ public sealed partial class ModpacksViewModel(
 
     [ObservableProperty]
     private bool _isLoadingMore;
+
+    [ObservableProperty]
+    private bool _isLoadingOverview;
 
     public ObservableCollection<string> Providers { get; } = ["CurseForge", "Modrinth"];
 
@@ -395,7 +399,7 @@ public sealed partial class ModpacksViewModel(
 
     private bool CanInstallSelectedModpack()
     {
-        return SelectedModpack is not null && !IsBusy;
+        return SelectedModpack is not null && !IsBusy && !IsLoadingOverview;
     }
 
     private bool CanSearch()
@@ -478,7 +482,71 @@ public sealed partial class ModpacksViewModel(
     partial void OnSelectedModpackChanged(ModpackCardViewModel? value)
     {
         InstallCommand.NotifyCanExecuteChanged();
+        ShowOverviewCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasSelectedModpack));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShowOverview))]
+    private async Task ShowOverviewAsync()
+    {
+        if (SelectedModpack is null)
+        {
+            return;
+        }
+
+        IsLoadingOverview = true;
+        ClearError();
+        StatusMessage = $"Loading overview for {SelectedModpack.Name}…";
+        try
+        {
+            var card = SelectedModpack;
+            string? html = null;
+            string? websiteUrl = null;
+            if (IsCurseForgeProvider && card.Modpack.CurseForgeProjectId > 0)
+            {
+                html = await curseForgeService.GetProjectDescriptionHtmlAsync(card.Modpack.CurseForgeProjectId);
+                websiteUrl = await curseForgeService.GetProjectWebsiteUrlAsync(card.Modpack.CurseForgeProjectId);
+            }
+            else if (!string.IsNullOrWhiteSpace(card.Modpack.ModrinthProjectId))
+            {
+                html = await modrinthService.GetProjectDescriptionHtmlAsync(card.Modpack.ModrinthProjectId);
+                websiteUrl = await modrinthService.GetProjectWebsiteUrlAsync(card.Modpack.ModrinthProjectId);
+            }
+
+            var summaryFallback = string.IsNullOrWhiteSpace(card.Summary)
+                ? "<p>No short summary was returned for this pack.</p>"
+                : $"<p>{System.Net.WebUtility.HtmlEncode(card.Summary)}</p>";
+            var body = string.IsNullOrWhiteSpace(html) ? summaryFallback : html;
+            if (!string.IsNullOrWhiteSpace(websiteUrl))
+            {
+                body +=
+                    $"<p><a href=\"{System.Net.WebUtility.HtmlEncode(websiteUrl)}\">Open on {SelectedProvider}</a></p>";
+            }
+
+            await installDialogService.ShowOverviewAsync(
+                card.Name,
+                card.Summary,
+                OverviewHtmlDocument.Wrap(body, card.Name),
+                websiteUrl);
+            StatusMessage = $"Showing overview for {card.Name}.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = "Could not open pack overview.";
+            ReportError($"Overview failed: {exception.Message}");
+        }
+        finally
+        {
+            IsLoadingOverview = false;
+        }
+    }
+
+    private bool CanShowOverview() => SelectedModpack is not null && !IsBusy && !IsLoadingOverview;
+
+    partial void OnIsLoadingOverviewChanged(bool value)
+    {
+        ShowOverviewCommand.NotifyCanExecuteChanged();
+        InstallCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnSelectedProviderChanged(string value)

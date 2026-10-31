@@ -306,6 +306,13 @@ public interface IModpackInstallDialogService
         IReadOnlyList<ModpackFileVersion> versions,
         LauncherSettings settings,
         CancellationToken cancellationToken = default);
+
+    Task ShowOverviewAsync(
+        string packName,
+        string? summary,
+        string htmlDocument,
+        string? websiteUrl,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IConfirmationDialogService
@@ -323,6 +330,14 @@ public interface IConfirmationDialogService
 
     Task<bool> ConfirmPackUpdateAsync(
         PackUpdatePreview preview,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> ConfirmActionAsync(
+        string title,
+        string heading,
+        string message,
+        string confirmLabel = "Continue",
+        bool destructive = false,
         CancellationToken cancellationToken = default);
 }
 
@@ -488,11 +503,17 @@ public interface ISettingsService
 
 public interface ILauncherUpdateService
 {
+    event EventHandler? ShutdownRequested;
+
     Task<LauncherUpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default);
 
     Task OpenDownloadPageAsync(LauncherUpdateCheckResult result, CancellationToken cancellationToken = default);
 
     Task DownloadUpdateAsync(LauncherUpdateCheckResult result, CancellationToken cancellationToken = default);
+
+    Task ApplyUpdateAsync(LauncherUpdateCheckResult result, CancellationToken cancellationToken = default);
+
+    string? ResolveExistingPackagePath(string version);
 }
 
 public interface IInstanceScreenshotService
@@ -540,7 +561,13 @@ public interface IPluginService
 {
     IReadOnlyList<LoadedPluginInfo> LoadedPlugins { get; }
 
+    IReadOnlyList<string> Logs { get; }
+
     Task LoadPluginsAsync(CancellationToken cancellationToken = default);
+
+    Task UnloadPluginsAsync(CancellationToken cancellationToken = default);
+
+    Task SetPluginEnabledAsync(string pluginId, bool enabled, CancellationToken cancellationToken = default);
 
     string PluginsDirectory { get; }
 }

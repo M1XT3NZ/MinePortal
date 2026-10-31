@@ -38,6 +38,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private double _sidebarWidth = 240;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLauncherUpdateBanner))]
     private string _launcherUpdateBanner = string.Empty;
 
     public MainWindowViewModel(
@@ -74,7 +75,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<NavigationItemViewModel> NavigationItems { get; }
 
-    public string AccountDisplayName => CurrentAccount?.Username ?? "Not signed in";
+    public string AccountDisplayName => CurrentAccount is null
+        ? "Not signed in"
+        : CurrentAccount.NeedsReauthentication
+            ? $"{CurrentAccount.Username} (sign in)"
+            : CurrentAccount.Username;
 
     public string PageDescription => CurrentViewModel switch
     {
@@ -88,7 +93,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _ => "Install packs, play Minecraft, and manage your library."
     };
 
-    public bool IsAccountSignedIn => CurrentAccount is not null;
+    public bool IsAccountSignedIn => CurrentAccount is not null && !CurrentAccount.NeedsReauthentication;
 
     public string SidebarToggleLabel => IsSidebarCollapsed ? "Expand menu" : "Collapse menu";
 
@@ -97,6 +102,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public string ThemeButtonLabel => ThemeLabel == "Dark" ? "Light mode" : "Dark mode";
 
     public bool IsSidebarExpanded => !IsSidebarCollapsed;
+
+    public bool HasLauncherUpdateBanner => !string.IsNullOrWhiteSpace(LauncherUpdateBanner);
 
     /// <summary>
     /// Called after MainWindow paints so Home DI / XAML never block the first frame.
@@ -192,6 +199,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             // Startup update check is best-effort.
         }
+    }
+
+    [RelayCommand]
+    private void DismissUpdateBanner()
+    {
+        LauncherUpdateBanner = string.Empty;
+    }
+
+    [RelayCommand]
+    private void OpenUpdateSettings()
+    {
+        _navigationService.NavigateTo<SettingsViewModel>();
     }
 
     private static string ResolveThemeLabel(string theme) =>

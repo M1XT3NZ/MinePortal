@@ -11,8 +11,8 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
 {
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(3);
     private const int MaxConcurrentProbes = 4;
-    private const int MaxBundledCandidates = 12;
-    private const int MaxPlatformCandidates = 24;
+    private const int MaxBundledCandidates = 24;
+    private const int MaxPlatformCandidates = 48;
 
     private readonly object _cacheGate = new();
     private IReadOnlyList<JavaInstallation>? _cachedInstallations;
@@ -101,9 +101,72 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
             yield return pathCandidate;
         }
 
+        foreach (var pathCandidate in DiscoverExtraRoots().Take(MaxPlatformCandidates))
+        {
+            yield return pathCandidate;
+        }
+
         foreach (var pathCandidate in DiscoverPlatformCandidates().Take(MaxPlatformCandidates))
         {
             yield return pathCandidate;
+        }
+    }
+
+    private static IEnumerable<string> DiscoverExtraRoots()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrWhiteSpace(home))
+        {
+            foreach (var root in new[]
+                     {
+                         Path.Combine(home, ".sdkman", "candidates", "java"),
+                         Path.Combine(home, ".jdks"),
+                         Path.Combine(home, ".jabba", "jdk"),
+                         Path.Combine(home, "scoop", "apps"),
+                         Path.Combine(home, ".Chocolatey", "lib")
+                     })
+            {
+                if (!Directory.Exists(root))
+                {
+                    continue;
+                }
+
+                foreach (var javaPath in SafeEnumerateFiles(root, GetJavaExecutableName(), maxDepth: 6))
+                {
+                    yield return javaPath;
+                }
+            }
+        }
+
+        // Chocolatey / Scoop machine-wide shims when present.
+        foreach (var shimRoot in new[]
+                 {
+                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "chocolatey", "bin"),
+                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "scoop", "shims")
+                 })
+        {
+            if (string.IsNullOrWhiteSpace(shimRoot))
+            {
+                continue;
+            }
+
+            yield return Path.Combine(shimRoot, GetJavaExecutableName());
+        }
+
+        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
+        {
+            foreach (var root in new[] { "/usr/lib/jvm", "/usr/local/opt", "/opt/homebrew/opt" })
+            {
+                if (!Directory.Exists(root))
+                {
+                    continue;
+                }
+
+                foreach (var javaPath in SafeEnumerateFiles(root, GetJavaExecutableName(), maxDepth: 5))
+                {
+                    yield return javaPath;
+                }
+            }
         }
     }
 
@@ -336,6 +399,45 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
         }
     }
 
+    public static int ParseMajorVersion(string rawVersion)
+    {
+        var parts = rawVersion.Split(['.', '_', '-'], StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return 0;
+        }
+
+        if (parts[0] == "1" && parts.Length > 1 && int.TryParse(parts[1], out var legacyMajorVersion))
+        {
+            return legacyMajorVersion;
+        }
+
+        return int.TryParse(parts[0], out var majorVersion) ? majorVersion : 0;
+    }
+
+    public static JavaInstallation? PreferRecommended(IEnumerable<JavaInstallation> installations)
+    {
+        var list = installations.ToList();
+        if (list.Count == 0)
+        {
+            return null;
+        }
+
+        var recommendedPath = list
+            .OrderByDescending(java => java.MajorVersion >= 21)
+            .ThenByDescending(java => java.MajorVersion >= 17)
+            .ThenByDescending(java => java.MajorVersion)
+            .First()
+            .Path;
+
+        return list
+            .OrderByDescending(java => java.Path == recommendedPath)
+            .ThenByDescending(java => java.MajorVersion)
+            .ThenBy(java => java.Path)
+            .Select(java => java with { IsRecommended = java.Path == recommendedPath })
+            .First();
+    }
+
     private static JavaVersionInfo? ParseVersion(string output)
     {
         var match = JavaVersionRegex().Match(output);
@@ -352,22 +454,6 @@ public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : I
         }
 
         return new JavaVersionInfo(rawVersion, majorVersion);
-    }
-
-    private static int ParseMajorVersion(string rawVersion)
-    {
-        var parts = rawVersion.Split(['.', '_', '-'], StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0)
-        {
-            return 0;
-        }
-
-        if (parts[0] == "1" && parts.Length > 1 && int.TryParse(parts[1], out var legacyMajorVersion))
-        {
-            return legacyMajorVersion;
-        }
-
-        return int.TryParse(parts[0], out var majorVersion) ? majorVersion : 0;
     }
 
     private static string GetJavaExecutableName()

@@ -12,14 +12,14 @@
         Icon="/Assets/mineportal-mark.ico">
     <Border Classes="card" Margin="16">
         <StackPanel Spacing="14">
-            <TextBlock Text="Delete instance?"
+            <TextBlock Text="Delete pack?"
                        Classes="title"
                        FontWeight="SemiBold" />
-            <TextBlock Text="{Binding InstanceName, StringFormat='Remove {0} from your library?' }"
+            <TextBlock Text="{Binding InstanceName, StringFormat='Permanently remove {0} from Home?' }"
                        TextWrapping="Wrap"
                        FontWeight="SemiBold"
                        Classes="body" />
-            <TextBlock Text="Its game files will remain on disk and can be removed manually if you no longer need them."
+            <TextBlock Text="This deletes the pack from your library and removes its managed game files (mods, worlds, configs, and other instance data under MinePortal). This cannot be undone."
                        Classes="secondary body"
                        TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal"
@@ -30,7 +30,8 @@
                         Content="Cancel" />
                 <Button Classes="danger"
                         Click="Delete_OnClick"
-                        Content="Delete" />
+                        Content="Delete pack and files"
+                        FontWeight="SemiBold" />
             </StackPanel>
         </StackPanel>
     </Border>

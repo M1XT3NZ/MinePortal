@@ -43,7 +43,8 @@
                 <Grid ColumnDefinitions="140,*,180,Auto"
                       ColumnSpacing="10">
                     <ComboBox ItemsSource="{Binding Providers}"
-                              SelectedItem="{Binding SelectedProvider}" />
+                              SelectedItem="{Binding SelectedProvider}"
+                              ToolTip.Tip="Source: CurseForge or Modrinth" />
                     <TextBox Grid.Column="1"
                              x:Name="SearchQueryBox"
                              Text="{Binding SearchQuery}"
@@ -51,7 +52,8 @@
                              KeyDown="OnSearchQueryKeyDown" />
                     <ComboBox Grid.Column="2"
                               ItemsSource="{Binding Categories}"
-                              SelectedItem="{Binding SelectedCategory}" />
+                              SelectedItem="{Binding SelectedCategory}"
+                              ToolTip.Tip="Category filter" />
                     <Button Grid.Column="3"
                             Command="{Binding SearchCommand}"
                             Classes="primary"
@@ -307,6 +309,12 @@
                                         HorizontalAlignment="Stretch"
                                         MinHeight="40"
                                         ToolTip.Tip="Download and add this pack to Home" />
+                                <Button Command="{Binding ShowOverviewCommand}"
+                                        Classes="secondary"
+                                        Content="Read overview"
+                                        HorizontalAlignment="Stretch"
+                                        MinHeight="36"
+                                        ToolTip.Tip="Open the full website description in a popup" />
                                 <Button Command="{Binding CancelInstallCommand}"
                                         Content="Cancel installation"
                                         HorizontalAlignment="Stretch"
@@ -316,6 +324,9 @@
                                         Content="{Binding ViewOnProviderLabel}"
                                         HorizontalAlignment="Left"
                                         Padding="0" />
+                                <ProgressBar Height="2"
+                                             IsIndeterminate="True"
+                                             IsVisible="{Binding IsLoadingOverview}" />
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>

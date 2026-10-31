@@ -5,291 +5,230 @@
                                 xmlns:vm="using:MinePortal.ViewModels"
                                 x:Class="MinePortal.Views.HomeView"
                                 x:DataType="vm:HomeViewModel">
-    <Grid ColumnDefinitions="300,*">
-        <!-- Pack index -->
-        <Border BorderBrush="{DynamicResource HairlineBrush}"
-                BorderThickness="0,0,1,0"
-                Background="{DynamicResource PanelBackgroundBrush}">
-            <Grid RowDefinitions="Auto,Auto,*" Margin="16,20,12,16">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="Packs"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   LetterSpacing="0.6" />
-                        <TextBlock Text="{Binding InstanceCountLabel}"
-                                   Classes="muted"
-                                   FontSize="11"
-                                   IsVisible="{Binding HasInstances}" />
+    <Grid RowDefinitions="Auto,Auto,*" Margin="28,24" RowSpacing="16">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel Spacing="4" VerticalAlignment="Center">
+                <TextBlock Text="Library"
+                           FontSize="22"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="{Binding InstanceCountLabel}"
+                           Classes="muted"
+                           FontSize="12"
+                           IsVisible="{Binding HasInstances}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                <Button Command="{Binding GoToDiscoverCommand}"
+                        Classes="secondary"
+                        Content="Browse packs"
+                        ToolTip.Tip="Search CurseForge or Modrinth and install a modpack" />
+                <Button Command="{Binding CreateInstanceCommand}"
+                        Classes="ghost"
+                        Content="New Vanilla"
+                        ToolTip.Tip="Create a blank Vanilla or custom instance" />
+                <Button Command="{Binding CheckAllUpdatesCommand}"
+                        Classes="ghost"
+                        Content="Check updates"
+                        ToolTip.Tip="Look for newer files on every CurseForge/Modrinth pack" />
+                <Button Classes="ghost"
+                        Content="Import / export"
+                        ToolTip.Tip="Import archives or Prism folders, or export the selected pack">
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuItem Header="Import archive…" Command="{Binding ImportCommand}" />
+                            <MenuItem Header="Import Prism / MultiMC instance…" Command="{Binding ImportPrismFolderCommand}" />
+                            <MenuItem Header="Import Prism / MultiMC instances folder…" Command="{Binding ImportPrismInstancesRootCommand}" />
+                            <Separator />
+                            <MenuItem Header="{Binding ExportButtonLabel}"
+                                      Command="{Binding ExportCommand}"
+                                      ToolTip.Tip="{Binding ExportButtonTooltip}" />
+                            <MenuItem Header="Export game files…" Command="{Binding ExportPlainGameFilesCommand}" />
+                            <MenuItem Header="Export Prism / MultiMC…" Command="{Binding ExportPrismFolderCommand}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="1" Spacing="8">
+            <controls:ErrorBanner />
+            <controls:CrashPanel Title="{Binding CrashTitle}"
+                                 Message="{Binding CrashMessage}"
+                                 LogPath="{Binding CrashLogPath}"
+                                 DismissCommand="{Binding DismissCrashReportCommand}"
+                                 IsVisibleOverride="{Binding HasCrashReport}">
+                <controls:CrashPanel.Actions>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Command="{Binding OpenLatestLogCommand}"
+                                Content="Open log"
+                                ToolTip.Tip="Open the latest Minecraft log file" />
+                        <Button Command="{Binding CopyLikelyErrorCommand}"
+                                Content="Copy error"
+                                ToolTip.Tip="Copy the likely crash line to the clipboard" />
+                        <Button Command="{Binding InstallCompatibleJavaCommand}"
+                                Content="Install matching Java"
+                                IsVisible="{Binding CanInstallCompatibleJava}"
+                                ToolTip.Tip="Download a Java runtime that matches this Minecraft version" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                Spacing="4"
-                                VerticalAlignment="Center">
+                </controls:CrashPanel.Actions>
+            </controls:CrashPanel>
+            <ProgressBar IsIndeterminate="True"
+                         Height="2"
+                         IsVisible="{Binding IsLoading}" />
+            <TextBlock Text="{Binding StatusMessage}"
+                       Classes="muted caption"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding ShowStatusMessage}" />
+            <Button Command="{Binding CancelMaintenanceCommand}"
+                    Classes="ghost"
+                    Content="Cancel"
+                    IsVisible="{Binding CanCancelMaintenance}"
+                    HorizontalAlignment="Left"
+                    ToolTip.Tip="Stop the current update, repair, or import" />
+        </StackPanel>
+
+        <Panel Grid.Row="2">
+            <controls:EmptyState Title="No packs yet"
+                                 Message="Browse CurseForge or Modrinth, or create a Vanilla instance."
+                                 IsVisible="{Binding ShowEmptyInstances}">
+                <controls:EmptyState.Actions>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Command="{Binding GoToDiscoverCommand}"
-                                Classes="ghost"
-                                Content="Browse"
-                                Padding="8,6"
-                                MinHeight="30"
-                                ToolTip.Tip="Find modpacks" />
+                                Classes="primary"
+                                Content="Browse packs" />
                         <Button Command="{Binding CreateInstanceCommand}"
-                                Classes="ghost"
-                                Content="New"
-                                Padding="8,6"
-                                MinHeight="30"
-                                ToolTip.Tip="Create Vanilla or custom" />
-                        <Button Command="{Binding CheckAllUpdatesCommand}"
-                                Classes="ghost"
-                                Content="Updates"
-                                Padding="8,6"
-                                MinHeight="30"
-                                ToolTip.Tip="Check all managed packs for updates" />
-                        <Button Classes="ghost"
-                                Content="⋯"
-                                Padding="8,6"
-                                MinHeight="30"
-                                MinWidth="30"
-                                ToolTip.Tip="Import or export">
-                            <Button.Flyout>
-                                <MenuFlyout>
-                                    <MenuItem Header="Check for updates" Command="{Binding CheckAllUpdatesCommand}" />
-                                    <Separator />
-                                    <MenuItem Header="Import archive" Command="{Binding ImportCommand}" />
-                                    <MenuItem Header="Import Prism / MultiMC instance" Command="{Binding ImportPrismFolderCommand}" />
-                                    <MenuItem Header="Import Prism / MultiMC instances folder" Command="{Binding ImportPrismInstancesRootCommand}" />
-                                    <Separator />
-                                    <MenuItem Header="{Binding ExportButtonLabel}" Command="{Binding ExportCommand}" />
-                                    <MenuItem Header="Export game files" Command="{Binding ExportPlainGameFilesCommand}" />
-                                    <MenuItem Header="Export Prism / MultiMC" Command="{Binding ExportPrismFolderCommand}" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
+                                Classes="secondary"
+                                Content="New Vanilla" />
                     </StackPanel>
-                </Grid>
+                </controls:EmptyState.Actions>
+            </controls:EmptyState>
 
-                <StackPanel Grid.Row="1" Spacing="8" Margin="0,12,0,8">
-                    <controls:ErrorBanner />
-                    <ProgressBar IsIndeterminate="True"
-                                 Height="2"
-                                 IsVisible="{Binding IsLoading}" />
-                    <TextBlock Text="{Binding StatusMessage}"
-                               Classes="muted caption"
-                               TextWrapping="Wrap"
-                               IsVisible="{Binding ShowStatusMessage}" />
-                    <Button Command="{Binding CancelMaintenanceCommand}"
-                            Classes="ghost"
-                            Content="Cancel"
-                            IsVisible="{Binding CanCancelMaintenance}"
-                            HorizontalAlignment="Left" />
-                </StackPanel>
-
-                <Panel Grid.Row="2">
-                    <controls:EmptyState Title="No packs"
-                                         Message="Browse for a modpack or create Vanilla."
-                                         IsVisible="{Binding ShowEmptyInstances}">
-                        <controls:EmptyState.Actions>
-                            <Button Command="{Binding GoToDiscoverCommand}"
-                                    Classes="primary"
-                                    Content="Browse" />
-                        </controls:EmptyState.Actions>
-                    </controls:EmptyState>
-
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                                  IsVisible="{Binding HasInstances}">
-                        <ItemsControl ItemsSource="{Binding InstanceTiles}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Spacing="2" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PackTileViewModel">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding HasInstances}">
+                <ItemsControl ItemsSource="{Binding InstanceTiles}"
+                              Margin="0,4,0,12">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PackTileViewModel">
+                            <Border Width="232"
+                                    Margin="0,0,14,14"
+                                    Padding="12"
+                                    CornerRadius="{StaticResource RadiusCard}"
+                                    Background="{DynamicResource PanelBackgroundBrush}"
+                                    BorderBrush="{DynamicResource HairlineBrush}"
+                                    BorderThickness="1"
+                                    Classes.selected="{Binding IsSelected}">
+                                <Border.Styles>
+                                    <Style Selector="Border.selected">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="BorderThickness" Value="1.5" />
+                                    </Style>
+                                </Border.Styles>
+                                <StackPanel Spacing="10">
                                     <Button Command="{Binding SelectCommand}"
                                             Classes="ghost"
+                                            Padding="0"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
-                                            BorderThickness="0"
-                                            Padding="0"
-                                            MinHeight="0">
-                                        <Border Padding="10,8"
-                                                Background="{Binding IsSelected, Converter={StaticResource NavSelectionBrushConverter}}"
-                                                CornerRadius="{StaticResource RadiusControl}">
-                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                                <Panel Width="28" Height="28">
+                                            ToolTip.Tip="Select this pack (used for Import / export)">
+                                        <StackPanel Spacing="10">
+                                            <Border Width="208"
+                                                    Height="128"
+                                                    CornerRadius="{StaticResource RadiusControl}"
+                                                    ClipToBounds="True"
+                                                    Background="{DynamicResource StripBackgroundBrush}">
+                                                <Panel>
                                                     <TextBlock Text="{Binding Initials}"
-                                                               FontSize="10"
-                                                               FontWeight="SemiBold"
+                                                               FontSize="28"
+                                                               FontWeight="Bold"
                                                                Classes="muted"
+                                                               Opacity="0.4"
                                                                HorizontalAlignment="Center"
                                                                VerticalAlignment="Center"
                                                                IsVisible="{Binding !HasArtwork}" />
                                                     <Image Source="{Binding Artwork}"
                                                            Stretch="Uniform"
-                                                           MaxWidth="28"
-                                                           MaxHeight="28"
+                                                           MaxWidth="200"
+                                                           MaxHeight="120"
                                                            HorizontalAlignment="Center"
                                                            VerticalAlignment="Center"
                                                            IsVisible="{Binding HasArtwork}" />
                                                 </Panel>
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding Name}"
-                                                           FontSize="13"
+                                            </Border>
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="{Binding Name}"
+                                                           FontSize="14"
                                                            FontWeight="SemiBold"
-                                                           VerticalAlignment="Center"
+                                                           TextWrapping="Wrap"
+                                                           MaxHeight="40"
                                                            TextTrimming="CharacterEllipsis" />
-                                                <Ellipse Grid.Column="2"
-                                                         Width="6"
-                                                         Height="6"
-                                                         Fill="{DynamicResource PrimaryTextBrush}"
-                                                         VerticalAlignment="Center"
-                                                         Opacity="0.55"
-                                                         IsVisible="{Binding HasUpdate}"
-                                                         ToolTip.Tip="Update available" />
-                                            </Grid>
-                                        </Border>
+                                                <TextBlock Text="{Binding LoaderLabel}"
+                                                           Classes="muted"
+                                                           FontSize="11"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="Ready"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               IsVisible="{Binding IsReady}" />
+                                                    <TextBlock Text="Update available"
+                                                               FontSize="11"
+                                                               FontWeight="SemiBold"
+                                                               IsVisible="{Binding HasUpdate}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
                                     </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </Panel>
-            </Grid>
-        </Border>
 
-        <!-- Selected pack stage -->
-        <Panel Grid.Column="1">
-            <StackPanel Spacing="12"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        MaxWidth="420"
-                        IsVisible="{Binding !HasInstances}">
-                <TextBlock Text="Nothing installed yet"
-                           FontSize="20"
-                           FontWeight="SemiBold"
-                           HorizontalAlignment="Center" />
-                <TextBlock Text="Browse CurseForge or Modrinth, or create a Vanilla instance."
-                           Classes="secondary"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap" />
-            </StackPanel>
-
-            <Grid Margin="40,32"
-                  IsVisible="{Binding HasInstances}"
-                  RowDefinitions="Auto,*,Auto">
-                <controls:CrashPanel Title="{Binding CrashTitle}"
-                                     Message="{Binding CrashMessage}"
-                                     LogPath="{Binding CrashLogPath}"
-                                     DismissCommand="{Binding DismissCrashReportCommand}"
-                                     IsVisibleOverride="{Binding HasCrashReport}">
-                    <controls:CrashPanel.Actions>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Command="{Binding OpenLatestLogCommand}" Content="Open log" />
-                            <Button Command="{Binding CopyLikelyErrorCommand}" Content="Copy error" />
-                            <Button Command="{Binding InstallCompatibleJavaCommand}"
-                                    Content="Fix Java"
-                                    IsVisible="{Binding CanInstallCompatibleJava}" />
-                        </StackPanel>
-                    </controls:CrashPanel.Actions>
-                </controls:CrashPanel>
-
-                <StackPanel Grid.Row="1"
-                            Spacing="20"
-                            VerticalAlignment="Center"
-                            MaxWidth="520"
-                            HorizontalAlignment="Left">
-                    <Border Width="112"
-                            Height="112"
-                            ClipToBounds="True"
-                            Background="{DynamicResource PanelBackgroundBrush}">
-                        <Panel>
-                            <TextBlock Text="{Binding SelectedTile.Initials}"
-                                       FontSize="28"
-                                       FontWeight="Bold"
-                                       Classes="muted"
-                                       Opacity="0.35"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       IsVisible="{Binding !SelectedTile.HasArtwork}" />
-                            <Image Source="{Binding SelectedTile.Artwork}"
-                                   Stretch="Uniform"
-                                   MaxWidth="100"
-                                   MaxHeight="100"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   IsVisible="{Binding SelectedTile.HasArtwork}" />
-                        </Panel>
-                    </Border>
-
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="{Binding SelectedTile.Name}"
-                                   FontSize="28"
-                                   FontWeight="SemiBold"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding SelectedTile.LoaderLabel}"
-                                   Classes="secondary"
-                                   FontSize="13" />
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <TextBlock Text="Ready"
-                                       Classes="muted"
-                                       FontSize="12"
-                                       IsVisible="{Binding SelectedTile.IsReady}" />
-                            <TextBlock Text="Update available"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       IsVisible="{Binding SelectedTile.HasUpdate}" />
-                            <TextBlock Text="{Binding SelectedTile.LastPlayedLabel}"
-                                       Classes="muted"
-                                       FontSize="12"
-                                       IsVisible="{Binding SelectedTile.HasLastPlayed}" />
-                        </StackPanel>
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding SelectedTile.PlayCommand}"
-                                Classes="primary"
-                                Content="Play"
-                                MinWidth="140"
-                                MinHeight="44"
-                                FontSize="15"
-                                FontWeight="SemiBold"
-                                ToolTip.Tip="Start Minecraft with this pack" />
-                        <Button Command="{Binding OpenSelectedDetailsCommand}"
-                                Classes="secondary"
-                                Content="Details"
-                                MinHeight="44"
-                                ToolTip.Tip="Mods, overview, screenshots, servers" />
-                        <Button Command="{Binding SelectedTile.OpenSettingsCommand}"
-                                Classes="ghost"
-                                Content="Edit"
-                                MinHeight="44"
-                                ToolTip.Tip="Name, Java, mods, version" />
-                        <Button Classes="ghost"
-                                Content="More"
-                                MinHeight="44"
-                                ToolTip.Tip="Folder, updates, repair, delete">
-                            <Button.Flyout>
-                                <MenuFlyout>
-                                    <MenuItem Header="Open folder"
-                                              Command="{Binding SelectedTile.OpenFolderCommand}" />
-                                    <MenuItem Header="Check for updates"
-                                              Command="{Binding SelectedTile.CheckUpdatesCommand}"
-                                              IsVisible="{Binding SelectedTile.CanCheckUpdates}" />
-                                    <MenuItem Header="Install update"
-                                              Command="{Binding SelectedTile.InstallUpdateCommand}"
-                                              IsVisible="{Binding SelectedTile.CanInstallUpdate}" />
-                                    <MenuItem Header="Repair"
-                                              Command="{Binding SelectedTile.RepairCommand}"
-                                              IsVisible="{Binding SelectedTile.CanRepair}" />
-                                    <Separator IsVisible="{Binding SelectedTile.CanDelete}" />
-                                    <MenuItem Header="Delete"
-                                              Command="{Binding SelectedTile.DeleteCommand}"
-                                              IsVisible="{Binding SelectedTile.CanDelete}" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
-            </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Command="{Binding PlayCommand}"
+                                                Classes="primary"
+                                                Content="Play"
+                                                MinWidth="72"
+                                                ToolTip.Tip="Launch Minecraft with this pack" />
+                                        <Button Command="{Binding OpenDetailsCommand}"
+                                                Classes="secondary"
+                                                Content="Details"
+                                                ToolTip.Tip="Mods, website overview, screenshots, and servers" />
+                                        <Button Classes="ghost"
+                                                Content="More"
+                                                ToolTip.Tip="Edit settings, open folder, update, repair, or delete">
+                                            <Button.Flyout>
+                                                <MenuFlyout>
+                                                    <MenuItem Header="Edit settings"
+                                                              Command="{Binding OpenSettingsCommand}" />
+                                                    <MenuItem Header="Open folder"
+                                                              Command="{Binding OpenFolderCommand}" />
+                                                    <MenuItem Header="Check for updates"
+                                                              Command="{Binding CheckUpdatesCommand}"
+                                                              IsVisible="{Binding CanCheckUpdates}" />
+                                                    <MenuItem Header="Install update"
+                                                              Command="{Binding InstallUpdateCommand}"
+                                                              IsVisible="{Binding CanInstallUpdate}" />
+                                                    <MenuItem Header="Repair pack files"
+                                                              Command="{Binding RepairCommand}"
+                                                              IsVisible="{Binding CanRepair}" />
+                                                    <Separator IsVisible="{Binding CanDelete}" />
+                                                    <MenuItem Header="Delete pack and files…"
+                                                              Command="{Binding DeleteCommand}"
+                                                              IsVisible="{Binding CanDelete}"
+                                                              ToolTip.Tip="Remove this pack from Home and delete its managed files" />
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
         </Panel>
     </Grid>
 </views:InitializableUserControl>

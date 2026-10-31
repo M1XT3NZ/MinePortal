@@ -57,13 +57,27 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
 
     public bool HasMinecraftHead => MinecraftHead is not null;
 
-    public string AccountStateLabel => HasAccount ? "Microsoft connected" : "Signed out";
+    public bool NeedsReauthentication => CurrentAccount?.NeedsReauthentication == true
+                                         || (CurrentAccount is not null
+                                             && string.IsNullOrWhiteSpace(CurrentAccount.MinecraftAccessToken));
 
-    public string AccountSummary => HasAccount
-        ? "MinePortal will launch with your authenticated Java Edition profile."
-        : "Sign in to use your Minecraft profile, skins, and authenticated launch session.";
+    public string AccountStateLabel => !HasAccount
+        ? "Signed out"
+        : NeedsReauthentication
+            ? "Sign in again"
+            : "Microsoft connected";
 
-    public string ProfileKindLabel => HasAccount ? "Java Edition profile" : "Offline fallback available";
+    public string AccountSummary => !HasAccount
+        ? "Sign in to use your Minecraft profile, skins, and authenticated launch session."
+        : NeedsReauthentication
+            ? "Your saved account was found, but the Microsoft session could not be restored. Sign in again before launching online."
+            : "MinePortal will launch with your authenticated Java Edition profile.";
+
+    public string ProfileKindLabel => !HasAccount
+        ? "Offline fallback available"
+        : NeedsReauthentication
+            ? "Saved preview — session expired"
+            : "Java Edition profile";
 
     public string AccountIdentifierLabel => HasAccount
         ? CurrentAccount!.Id
@@ -79,7 +93,11 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
             ? $"Valid until {CurrentAccount.MinecraftAccessTokenExpiresAt.LocalDateTime:g}"
             : "Expired; sign in again before launching";
 
-    public string PrimaryActionLabel => HasAccount ? "Refresh login" : "Microsoft Login";
+    public string PrimaryActionLabel => !HasAccount
+        ? "Microsoft Login"
+        : NeedsReauthentication
+            ? "Sign in again"
+            : "Refresh login";
 
     [RelayCommand]
     private async Task InitializeAsync()
@@ -93,7 +111,9 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
             await RefreshAccountsAsync();
             StatusMessage = CurrentAccount is null
                 ? "No Microsoft account is connected."
-                : $"Signed in as {CurrentAccount.Username}.";
+                : NeedsReauthentication
+                    ? $"Saved account {CurrentAccount.Username} needs sign-in again."
+                    : $"Signed in as {CurrentAccount.Username}.";
         }
         catch (Exception exception)
         {
@@ -258,6 +278,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         OnPropertyChanged(nameof(Email));
         OnPropertyChanged(nameof(AvatarInitials));
         OnPropertyChanged(nameof(HasAccount));
+        OnPropertyChanged(nameof(NeedsReauthentication));
         OnPropertyChanged(nameof(AccountStateLabel));
         OnPropertyChanged(nameof(AccountSummary));
         OnPropertyChanged(nameof(ProfileKindLabel));

@@ -87,7 +87,7 @@ public sealed class SecureTokenStore(IAppDataPaths appDataPaths) : ISecureTokenS
 
     private static byte[] Protect(byte[] data)
     {
-        if (OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows() && !ForcePortableProtection())
         {
             return ProtectedData.Protect(data, optionalEntropy: null, scope: DataProtectionScope.CurrentUser);
         }
@@ -97,13 +97,19 @@ public sealed class SecureTokenStore(IAppDataPaths appDataPaths) : ISecureTokenS
 
     private static byte[] Unprotect(byte[] data)
     {
-        if (OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows() && !ForcePortableProtection())
         {
             return ProtectedData.Unprotect(data, optionalEntropy: null, scope: DataProtectionScope.CurrentUser);
         }
 
         return UnprotectPortable(data);
     }
+
+    private static bool ForcePortableProtection() =>
+        string.Equals(
+            Environment.GetEnvironmentVariable("MINEPORTAL_FORCE_PORTABLE_TOKEN_STORE"),
+            "1",
+            StringComparison.Ordinal);
 
     private static byte[] ProtectPortable(byte[] data)
     {

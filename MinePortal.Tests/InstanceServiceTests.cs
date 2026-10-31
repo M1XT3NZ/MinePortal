@@ -156,6 +156,38 @@ public sealed class InstanceServiceTests : IDisposable
         Assert.Equal(iconPath, reloaded.IconPath);
     }
 
+    [Fact]
+    public async Task DeleteInstanceAsync_RemovesRegistryAndManagedFiles()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var service = new InstanceService(new JsonFileStore(), paths);
+        var created = await service.CreateVanillaInstanceAsync(
+            new MinecraftInstanceConfiguration
+            {
+                Name = "Delete me",
+                MinecraftVersion = "1.21.1"
+            });
+
+        Directory.CreateDirectory(created.GameDirectory);
+        var marker = Path.Combine(created.GameDirectory, "marker.txt");
+        await File.WriteAllTextAsync(marker, "gone");
+
+        var iconPath = Path.Combine(paths.IconsDirectory, $"{created.Id}.png");
+        Directory.CreateDirectory(paths.IconsDirectory);
+        await File.WriteAllBytesAsync(iconPath, [1, 2, 3]);
+        await service.SetInstanceIconAsync(created.Id, null, iconPath);
+
+        Assert.True(Directory.Exists(created.GameDirectory));
+        Assert.True(File.Exists(iconPath));
+
+        await service.DeleteInstanceAsync(created.Id);
+
+        var remaining = await service.GetInstancesAsync();
+        Assert.DoesNotContain(remaining, instance => instance.Id == created.Id);
+        Assert.False(Directory.Exists(created.GameDirectory));
+        Assert.False(File.Exists(iconPath));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDirectory))

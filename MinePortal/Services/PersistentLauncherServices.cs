@@ -349,16 +349,89 @@ public sealed class InstanceService(
 
     public async Task DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken = default)
     {
+        string? gameDirectory = null;
+        string? iconPath = null;
+
         await _gate.WaitAsync(cancellationToken);
         try
         {
             var store = await LoadStoreAsync(cancellationToken);
+            var existing = store.Instances.FirstOrDefault(instance => instance.Id == instanceId);
+            if (existing is null)
+            {
+                return;
+            }
+
+            gameDirectory = existing.GameDirectory;
+            iconPath = existing.IconPath;
             store.Instances.RemoveAll(instance => instance.Id == instanceId);
             await SaveStoreAsync(store, cancellationToken);
         }
         finally
         {
             _gate.Release();
+        }
+
+        TryDeleteManagedDirectory(gameDirectory, appDataPaths.InstancesDirectory);
+        TryDeleteManagedFile(iconPath, appDataPaths.IconsDirectory);
+    }
+
+    private static void TryDeleteManagedDirectory(string? path, string managedRoot)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !IsPathInsideRoot(path, managedRoot))
+        {
+            return;
+        }
+
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch
+        {
+            // Registry removal already succeeded; leftover files can be removed manually.
+        }
+    }
+
+    private static void TryDeleteManagedFile(string? path, string managedRoot)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !IsPathInsideRoot(path, managedRoot))
+        {
+            return;
+        }
+
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Best-effort icon cleanup.
+        }
+    }
+
+    private static bool IsPathInsideRoot(string path, string root)
+    {
+        try
+        {
+            var fullPath = Path.GetFullPath(path)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var fullRoot = Path.GetFullPath(root)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return fullPath.Equals(fullRoot, StringComparison.OrdinalIgnoreCase)
+                   || fullPath.StartsWith(
+                       fullRoot + Path.DirectorySeparatorChar,
+                       StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
         }
     }
 
