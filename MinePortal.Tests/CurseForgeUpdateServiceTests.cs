@@ -223,7 +223,8 @@ public sealed class CurseForgeUpdateServiceTests : IDisposable
             paths,
             instanceService,
             new InstanceIconCacheService(httpClient, paths),
-            new NoopDownloadReporter());
+            new NoopDownloadReporter(),
+            new TestSettingsService());
     }
 
     private static HttpResponseMessage CfListResponse(object[] files)
@@ -331,6 +332,15 @@ public sealed class CurseForgeUpdateServiceTests : IDisposable
         public void CancelOperation(string operationId, string logMessage)
         {
         }
+    }
+
+    private sealed class TestSettingsService : ISettingsService
+    {
+        public Task<LauncherSettings> LoadAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new LauncherSettings());
+
+        public Task SaveAsync(LauncherSettings settings, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 
     private sealed class TestAppDataPaths(string rootDirectory) : IAppDataPaths

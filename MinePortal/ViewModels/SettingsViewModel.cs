@@ -58,6 +58,9 @@ public sealed partial class SettingsViewModel(
 
     public ObservableCollection<string> Themes { get; } = ["Dark", "Light", "System"];
 
+    public ObservableCollection<PackUpdateChannel> PackUpdateChannels { get; } =
+        [PackUpdateChannel.Release, PackUpdateChannel.Beta, PackUpdateChannel.Alpha];
+
     // Localization is not implemented yet — keep Settings honest.
     public ObservableCollection<string> Languages { get; } = ["English"];
 
@@ -439,6 +442,23 @@ public sealed partial class SettingsViewModel(
     {
         return IsInstallingJavaRuntime
                && _runtimeInstallCancellationSource is { IsCancellationRequested: false };
+    }
+
+    [RelayCommand]
+    private void OpenSupport()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Constants.SupportUrl)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open Support: {exception.Message}";
+            ReportError(StatusMessage);
+        }
     }
 
     [RelayCommand]

@@ -43,7 +43,7 @@ dotnet test MinePortal.sln -warnaserror
 
 ### Application shell and Home
 
-- Sidebar with MinePortal mark: Home, Discover, Downloads, Accounts, Settings (Home remains highlighted on detail/editor).
+- Shell nav: Home, Browse, Downloads, Settings (Home remains highlighted on detail/editor). Account opens from the header avatar/username.
 - Design tokens in `Styles/Tokens.axaml` (type, spacing, radii); control styles use them.
 - Home toolbar: Create + Browse packs primary; Import/Export menus (archive, Prism, plain game zip); shared `EmptyState` / `CrashPanel`.
 - Instance detail: `SegmentedNav` tabs (Overview / Content / Screenshots / Servers); list-row chrome; overview WebView.
@@ -72,8 +72,8 @@ dotnet test MinePortal.sln -warnaserror
 
 ### Screenshots, servers, self-update, plugins
 
-Instance screenshots and `servers.dat`; launcher self-update MVP (default manifest is still the placeholder `https://mineportal.local/updates/latest.json` — set `UpdateManifestUrl` in Settings to a real `latest.json` feed before shipping); plugin host under `plugins/`.
-Home can bulk-check managed CurseForge/Modrinth packs for updates; install remains per-pack with the patch-notes dialog.
+Instance screenshots (thumbnail gallery on Detail) and `servers.dat`; launcher self-update reads GitHub-hosted [`updates/latest.json`](updates/latest.json) by default (`Constants.DefaultUpdateManifestUrl`); Support opens GitHub Discussions; plugin host under `plugins/`.
+Home supports pin / sort, bulk pack update check/install; instance editor content updates for managed mods; Discover debounce + live CF/MR categories; pack update channel (Release/Beta/Alpha).
 
 ### Cancellation / navigation
 
@@ -90,7 +90,7 @@ Close running MinePortal.exe if outputs are locked.
 
 ## Next priorities
 
-See [MINEPORTAL_BACKLOG.md](MINEPORTAL_BACKLOG.md) for the full deferred inventory. Near-term picks usually start there (real update feed hosting, per-mod updates, bulk install, accessibility, plugins depth).
+See [MINEPORTAL_BACKLOG.md](MINEPORTAL_BACKLOG.md) for deferred inventory (i18n, Prism polish, packaging/signing, deeper tests, OS plugin sandbox).
 
 ## Deferred work
 

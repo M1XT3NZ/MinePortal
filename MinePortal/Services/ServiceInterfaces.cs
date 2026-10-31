@@ -13,6 +13,8 @@ public interface IMinecraftService
 
 public interface ICurseForgeService
 {
+    Task<IReadOnlyList<string>> GetModpackCategoriesAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Modpack>> SearchModpacksAsync(
         string query,
         string? category,
@@ -85,6 +87,15 @@ public interface ICurseForgeService
         CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> RepairInstanceAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ContentUpdateInfo>> CheckContentUpdatesAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default);
+
+    Task InstallContentUpdatesAsync(
+        MinecraftInstance instance,
+        IReadOnlyList<string> selectedIds,
+        CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<MinecraftModLoaderIndex>> GetMinecraftModLoadersAsync(
         string minecraftVersion,
@@ -379,6 +390,8 @@ public interface IInstanceService
 
     Task<MinecraftInstance> SetInstanceUpdateStateAsync(string instanceId, bool hasUpdate, CancellationToken cancellationToken = default);
 
+    Task<MinecraftInstance> SetInstanceSizeAsync(string instanceId, long sizeBytes, CancellationToken cancellationToken = default);
+
     Task<MinecraftInstance> UpdateCurseForgeMetadataAsync(
         string instanceId,
         int curseForgeFileId,
@@ -426,6 +439,8 @@ public interface IInstanceIconCacheService
 
 public interface IModrinthService
 {
+    Task<IReadOnlyList<string>> GetModpackCategoriesAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Modpack>> SearchModpacksAsync(
         string query,
         string? category = null,
@@ -492,6 +507,15 @@ public interface IModrinthService
         CancellationToken cancellationToken = default);
 
     Task<MinecraftInstance> RepairInstanceAsync(MinecraftInstance instance, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ContentUpdateInfo>> CheckContentUpdatesAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default);
+
+    Task InstallContentUpdatesAsync(
+        MinecraftInstance instance,
+        IReadOnlyList<string> selectedIds,
+        CancellationToken cancellationToken = default);
 }
 
 public interface ISettingsService
@@ -520,6 +544,10 @@ public interface IInstanceScreenshotService
 {
     Task<IReadOnlyList<InstanceScreenshot>> GetScreenshotsAsync(
         MinecraftInstance instance,
+        CancellationToken cancellationToken = default);
+
+    Task<Avalonia.Media.Imaging.Bitmap?> GetThumbnailAsync(
+        InstanceScreenshot screenshot,
         CancellationToken cancellationToken = default);
 
     Task RevealAsync(InstanceScreenshot screenshot, CancellationToken cancellationToken = default);

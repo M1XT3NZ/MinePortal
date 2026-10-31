@@ -1,4 +1,5 @@
 using System.Linq;
+using Avalonia.Controls;
 using Avalonia.Input;
 using MinePortal.ViewModels;
 
@@ -9,21 +10,51 @@ public partial class InstanceEditorView : InitializableUserControl
     public InstanceEditorView()
     {
         InitializeComponent();
-        ContentFilesCard.AddHandler(DragDrop.DragOverEvent, OnContentDragOver);
-        ContentFilesCard.AddHandler(DragDrop.DropEvent, OnContentDrop);
+        AttachContentDropHandlers(ContentSectionRoot);
+        AttachContentDropHandlers(ContentFilesCard);
+    }
+
+    private void AttachContentDropHandlers(Control? target)
+    {
+        if (target is null)
+        {
+            return;
+        }
+
+        DragDrop.SetAllowDrop(target, true);
+        target.AddHandler(DragDrop.DragOverEvent, OnContentDragOver);
+        target.AddHandler(DragDrop.DragLeaveEvent, OnContentDragLeave);
+        target.AddHandler(DragDrop.DropEvent, OnContentDrop);
     }
 
     private void OnContentDragOver(object? sender, DragEventArgs eventArgs)
     {
-        eventArgs.DragEffects = eventArgs.DataTransfer.Contains(DataFormat.File)
-            ? DragDropEffects.Copy
-            : DragDropEffects.None;
+        var canDrop = eventArgs.DataTransfer.Contains(DataFormat.File);
+        eventArgs.DragEffects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
+        if (DataContext is InstanceEditorViewModel viewModel)
+        {
+            viewModel.IsContentDropHintVisible = canDrop && viewModel.IsContentSection;
+        }
+
         eventArgs.Handled = true;
+    }
+
+    private void OnContentDragLeave(object? sender, DragEventArgs eventArgs)
+    {
+        if (DataContext is InstanceEditorViewModel viewModel)
+        {
+            viewModel.IsContentDropHintVisible = false;
+        }
     }
 
     private void OnContentDrop(object? sender, DragEventArgs eventArgs)
     {
-        if (DataContext is not InstanceEditorViewModel viewModel
+        if (DataContext is InstanceEditorViewModel viewModel)
+        {
+            viewModel.IsContentDropHintVisible = false;
+        }
+
+        if (DataContext is not InstanceEditorViewModel editor
             || eventArgs.DataTransfer.TryGetFiles() is not { } files)
         {
             return;
@@ -39,9 +70,9 @@ public partial class InstanceEditorView : InitializableUserControl
             return;
         }
 
-        if (viewModel.ImportContentFilesCommand.CanExecute(paths))
+        if (editor.ImportContentFilesCommand.CanExecute(paths))
         {
-            viewModel.ImportContentFilesCommand.Execute(paths);
+            editor.ImportContentFilesCommand.Execute(paths);
         }
 
         eventArgs.Handled = true;

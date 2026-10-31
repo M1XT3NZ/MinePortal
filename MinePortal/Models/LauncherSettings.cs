@@ -37,4 +37,15 @@ public sealed class LauncherSettings
     public string DiscoverMinecraftVersion { get; set; } = "Any";
 
     public string DiscoverModLoader { get; set; } = "Any";
+
+    /// <summary>Preferred channel when checking pack and managed content updates.</summary>
+    public PackUpdateChannel PackUpdateChannel { get; set; } = PackUpdateChannel.Release;
+
+    public List<string> PinnedInstanceIds { get; set; } = [];
+
+    /// <summary>Optional custom Home order (instance ids). Empty means last-played default.</summary>
+    public List<string> InstanceSortOrder { get; set; } = [];
+
+    /// <summary>Home sort mode: LastPlayed, Name, or PinnedFirst.</summary>
+    public string HomeSortMode { get; set; } = "LastPlayed";
 }

@@ -12,7 +12,8 @@ public sealed class CurseForgeService(
     IAppDataPaths appDataPaths,
     IInstanceService instanceService,
     IInstanceIconCacheService iconCacheService,
-    ILauncherDownloadReporter downloadReporter) : ICurseForgeService
+    ILauncherDownloadReporter downloadReporter,
+    ISettingsService settingsService) : ICurseForgeService
 {
     private const string BaseUrl = "https://api.curseforge.com";
     private const int MinecraftGameId = 432;
@@ -26,6 +27,7 @@ public sealed class CurseForgeService(
     private const string DeveloperApiKeyEnvironmentVariable = "MINEPORTAL_CURSEFORGE_API_KEY";
     private const string ManifestSnapshotFileName = "mineportal-curseforge-manifest.json";
     private const string ManagedFilesSnapshotFileName = "mineportal-curseforge-files.json";
+    private const string ModpackCategoriesCacheFileName = "curseforge-modpack-categories.json";
 
     // App/developer configuration. CurseForge API keys must not be exposed in
     // user-facing settings. For local/CI override, set MINEPORTAL_CURSEFORGE_API_KEY.
@@ -35,6 +37,18 @@ public sealed class CurseForgeService(
     {
         Converters = { new JsonStringEnumConverter() }
     };
+
+    private static readonly string[] FallbackModpackCategories =
+        ["Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
+
+    private IReadOnlyDictionary<string, int>? _modpackCategoryIdsByName;
+    private IReadOnlyList<string>? _modpackCategoryNames;
+
+    public async Task<IReadOnlyList<string>> GetModpackCategoriesAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsureModpackCategoriesLoadedAsync(cancellationToken);
+        return _modpackCategoryNames ?? FallbackModpackCategories;
+    }
 
     public async Task<IReadOnlyList<Modpack>> SearchModpacksAsync(
         string query,
@@ -46,7 +60,11 @@ public sealed class CurseForgeService(
         CancellationToken cancellationToken = default)
     {
         var apiKey = GetApiKey();
-        var searchFilter = NormalizeSearchFilter(query, category);
+        await EnsureModpackCategoriesLoadedAsync(cancellationToken);
+        var categoryId = ResolveModpackCategoryId(category);
+        var searchFilter = categoryId is null
+            ? NormalizeSearchFilter(query, category)
+            : (query ?? string.Empty).Trim();
         var safePageSize = Math.Clamp(pageSize, 1, 50);
         var safeOffset = Math.Max(0, offset);
         var parameters = new Dictionary<string, string?>
@@ -59,6 +77,11 @@ public sealed class CurseForgeService(
             ["pageSize"] = safePageSize.ToString(),
             ["index"] = safeOffset.ToString()
         };
+
+        if (categoryId is > 0)
+        {
+            parameters["categoryId"] = categoryId.Value.ToString();
+        }
 
         if (!string.IsNullOrWhiteSpace(minecraftVersion)
             && !minecraftVersion.Equals("Any", StringComparison.OrdinalIgnoreCase))
@@ -226,7 +249,7 @@ public sealed class CurseForgeService(
         {
             var managedFiles = await DownloadInstallPlanAsync(installPlan, apiKey, operationId, cancellationToken);
 
-            if (instance.Type == InstanceType.CurseForge && managedFiles.Count > 0)
+            if (managedFiles.Count > 0)
             {
                 await MergeManagedFilesSnapshotAsync(gameDirectory, managedFiles, cancellationToken);
             }
@@ -801,6 +824,172 @@ public sealed class CurseForgeService(
         }
     }
 
+    public async Task<IReadOnlyList<ContentUpdateInfo>> CheckContentUpdatesAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            return [];
+        }
+
+        var managed = await ReadManagedFilesSnapshotAsync(instance.GameDirectory, cancellationToken);
+        if (managed is null || managed.Count == 0)
+        {
+            return [];
+        }
+
+        var apiKey = GetApiKey();
+        var updates = new List<ContentUpdateInfo>();
+        var seenProjects = new HashSet<int>();
+
+        foreach (var entry in managed)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.ProjectId <= 0 || !seenProjects.Add(entry.ProjectId))
+            {
+                continue;
+            }
+
+            var latest = await GetLatestCompatibleFileAsync(
+                entry.ProjectId,
+                instance.MinecraftVersion,
+                instance.ModLoaderVersion,
+                apiKey,
+                cancellationToken);
+            if (latest is null || latest.Id <= 0)
+            {
+                continue;
+            }
+
+            var hasUpdate = latest.Id != entry.FileId;
+            string name;
+            try
+            {
+                using var request = CreateRequest(
+                    HttpMethod.Get,
+                    new Uri($"{BaseUrl}/v1/mods/{entry.ProjectId}"),
+                    apiKey);
+                using var response = await httpClient.SendAsync(request, cancellationToken);
+                var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeMod>>(response, cancellationToken);
+                name = string.IsNullOrWhiteSpace(payload.Data?.Name) ? entry.FileName : payload.Data!.Name;
+            }
+            catch
+            {
+                name = string.IsNullOrWhiteSpace(entry.FileName) ? $"Project {entry.ProjectId}" : entry.FileName;
+            }
+
+            updates.Add(new ContentUpdateInfo
+            {
+                Id = $"cf:{entry.ProjectId}",
+                Provider = "CurseForge",
+                ProjectId = entry.ProjectId.ToString(),
+                Name = name,
+                FileName = entry.FileName,
+                CurrentFileId = entry.FileId.ToString(),
+                LatestFileId = latest.Id.ToString(),
+                LatestDisplayName = latest.DisplayName,
+                HasUpdate = hasUpdate,
+                Category = GuessContentCategory(entry.FileName)
+            });
+        }
+
+        return updates
+            .OrderByDescending(item => item.HasUpdate)
+            .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task InstallContentUpdatesAsync(
+        MinecraftInstance instance,
+        IReadOnlyList<string> selectedIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (selectedIds.Count == 0 || string.IsNullOrWhiteSpace(instance.GameDirectory))
+        {
+            return;
+        }
+
+        var updates = await CheckContentUpdatesAsync(instance, cancellationToken);
+        var selected = updates
+            .Where(item => item.HasUpdate && selectedIds.Contains(item.Id, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        if (selected.Count == 0)
+        {
+            return;
+        }
+
+        var apiKey = GetApiKey();
+        foreach (var item in selected)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!int.TryParse(item.ProjectId, out var projectId)
+                || !int.TryParse(item.LatestFileId, out var fileId)
+                || projectId <= 0
+                || fileId <= 0)
+            {
+                continue;
+            }
+
+            // Remove previous managed jar when the file name changes.
+            if (!string.IsNullOrWhiteSpace(item.FileName))
+            {
+                var category = item.Category;
+                var folder = category switch
+                {
+                    InstanceContentCategory.ResourcePacks => "resourcepacks",
+                    InstanceContentCategory.ShaderPacks => "shaderpacks",
+                    _ => "mods"
+                };
+                var previousPath = Path.Combine(instance.GameDirectory, folder, item.FileName);
+                try
+                {
+                    if (File.Exists(previousPath))
+                    {
+                        File.Delete(previousPath);
+                    }
+                }
+                catch
+                {
+                    // Best-effort prune of the old file.
+                }
+            }
+
+            var mod = new ContentMod(
+                item.ProjectId,
+                item.Name,
+                "CurseForge",
+                string.Empty,
+                "CurseForge",
+                0,
+                null)
+            {
+                CurseForgeProjectId = projectId
+            };
+            var file = new ContentModFile(
+                fileId.ToString(),
+                item.LatestDisplayName,
+                item.LatestDisplayName,
+                string.Empty,
+                DateTimeOffset.UtcNow,
+                instance.MinecraftVersion);
+            await InstallModAsync(instance, mod, file, item.Category, cancellationToken);
+            _ = apiKey;
+        }
+    }
+
+    private static InstanceContentCategory GuessContentCategory(string fileName)
+    {
+        var name = fileName ?? string.Empty;
+        if (name.Contains("resourcepack", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            // Packs can be mods or RP; default managed CF snapshot entries are mods/.
+        }
+
+        return InstanceContentCategory.Mods;
+    }
+
     public async Task<IReadOnlyList<MinecraftModLoaderIndex>> GetMinecraftModLoadersAsync(
         string minecraftVersion,
         bool includeAll,
@@ -894,6 +1083,7 @@ public sealed class CurseForgeService(
     {
         var files = await GetProjectFilesAsync(projectId, apiKey, cancellationToken);
         var loaderGameVersion = GetLoaderGameVersion(modLoaderVersion);
+        var channel = await ResolvePackUpdateChannelAsync(cancellationToken);
 
         // Prefer client/main pack files. Server packs share game versions and would
         // "update" an instance into the wrong archive (missing/wrong mods).
@@ -902,21 +1092,42 @@ public sealed class CurseForgeService(
             .Where(file => IsCompatibleFile(file, minecraftVersion, loaderGameVersion))
             .ToList();
 
-        var release = compatible
-            .Where(file => file.ReleaseType == CurseForgeFileReleaseTypeRelease)
-            .OrderByDescending(file => file.FileDate)
-            .ThenByDescending(file => file.Id)
-            .FirstOrDefault();
-        if (release is not null)
+        return SelectByUpdateChannel(compatible, channel);
+    }
+
+    private async Task<PackUpdateChannel> ResolvePackUpdateChannelAsync(CancellationToken cancellationToken)
+    {
+        try
         {
-            return release;
+            var settings = await settingsService.LoadAsync(cancellationToken);
+            return settings.PackUpdateChannel;
+        }
+        catch
+        {
+            return PackUpdateChannel.Release;
+        }
+    }
+
+    private static CurseForgeFile? SelectByUpdateChannel(
+        IReadOnlyList<CurseForgeFile> compatible,
+        PackUpdateChannel channel)
+    {
+        static CurseForgeFile? Newest(IEnumerable<CurseForgeFile> files) =>
+            files
+                .OrderByDescending(file => file.FileDate)
+                .ThenByDescending(file => file.Id)
+                .FirstOrDefault();
+
+        if (channel == PackUpdateChannel.Release)
+        {
+            var release = Newest(compatible.Where(file => file.ReleaseType == CurseForgeFileReleaseTypeRelease));
+            // Fall back to any compatible non-server file if no Release-tagged pack exists.
+            return release ?? Newest(compatible);
         }
 
-        // Fall back to any compatible non-server file if no Release-tagged pack exists.
-        return compatible
-            .OrderByDescending(file => file.FileDate)
-            .ThenByDescending(file => file.Id)
-            .FirstOrDefault();
+        var maxReleaseType = channel == PackUpdateChannel.Alpha ? 3 : 2;
+        return Newest(compatible.Where(file => file.ReleaseType > 0 && file.ReleaseType <= maxReleaseType))
+               ?? Newest(compatible);
     }
 
     private static bool IsServerPackFile(CurseForgeFile file)
@@ -1796,6 +2007,130 @@ public sealed class CurseForgeService(
         return string.IsNullOrWhiteSpace(category) || category.Equals("All", StringComparison.OrdinalIgnoreCase)
             ? string.Empty
             : category.Trim();
+    }
+
+    private int? ResolveModpackCategoryId(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category)
+            || category.Equals("All", StringComparison.OrdinalIgnoreCase)
+            || _modpackCategoryIdsByName is null)
+        {
+            return null;
+        }
+
+        return _modpackCategoryIdsByName.TryGetValue(category.Trim(), out var id) ? id : null;
+    }
+
+    private async Task EnsureModpackCategoriesLoadedAsync(CancellationToken cancellationToken)
+    {
+        if (_modpackCategoryNames is { Count: > 0 })
+        {
+            return;
+        }
+
+        var cachePath = Path.Combine(appDataPaths.ConfigDirectory, ModpackCategoriesCacheFileName);
+        try
+        {
+            if (File.Exists(cachePath))
+            {
+                await using var cacheStream = File.OpenRead(cachePath);
+                var cached = await JsonSerializer.DeserializeAsync<List<CurseForgeCategoryCacheEntry>>(
+                    cacheStream,
+                    JsonOptions,
+                    cancellationToken);
+                if (cached is { Count: > 0 })
+                {
+                    ApplyModpackCategoryCache(cached);
+                    return;
+                }
+            }
+        }
+        catch
+        {
+            // Fall through to network fetch.
+        }
+
+        try
+        {
+            var apiKey = GetApiKey();
+            var uri = BuildUri("/v1/categories", new Dictionary<string, string?>
+            {
+                ["gameId"] = MinecraftGameId.ToString(),
+                ["classId"] = MinecraftModpacksClassId.ToString()
+            });
+            using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeCategoryDto>>(
+                response,
+                cancellationToken);
+            var entries = payload.Data
+                .Where(category => category.Id > 0 && !string.IsNullOrWhiteSpace(category.Name))
+                .Where(category => category.IsClass != true)
+                .Select(category => new CurseForgeCategoryCacheEntry
+                {
+                    Id = category.Id,
+                    Name = category.Name.Trim()
+                })
+                .GroupBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (entries.Count == 0)
+            {
+                ApplyFallbackModpackCategories();
+                return;
+            }
+
+            ApplyModpackCategoryCache(entries);
+            try
+            {
+                Directory.CreateDirectory(appDataPaths.ConfigDirectory);
+                await using var writeStream = File.Create(cachePath);
+                await JsonSerializer.SerializeAsync(writeStream, entries, JsonOptions, cancellationToken);
+            }
+            catch
+            {
+                // Disk cache is best-effort.
+            }
+        }
+        catch
+        {
+            ApplyFallbackModpackCategories();
+        }
+    }
+
+    private void ApplyModpackCategoryCache(IReadOnlyList<CurseForgeCategoryCacheEntry> entries)
+    {
+        _modpackCategoryIdsByName = entries.ToDictionary(
+            entry => entry.Name,
+            entry => entry.Id,
+            StringComparer.OrdinalIgnoreCase);
+        _modpackCategoryNames = entries
+            .Select(entry => entry.Name)
+            .ToList();
+    }
+
+    private void ApplyFallbackModpackCategories()
+    {
+        _modpackCategoryIdsByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        _modpackCategoryNames = FallbackModpackCategories;
+    }
+
+    private sealed class CurseForgeCategoryCacheEntry
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+    }
+
+    private sealed class CurseForgeCategoryDto
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+
+        public bool? IsClass { get; set; }
     }
 
     private async Task<MinecraftInstance> PersistCachedIconAsync(

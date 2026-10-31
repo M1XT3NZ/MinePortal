@@ -20,6 +20,28 @@ public enum InstanceDetailTab
     Servers
 }
 
+public sealed partial class ScreenshotItemViewModel : ObservableObject
+{
+    public ScreenshotItemViewModel(InstanceScreenshot screenshot)
+    {
+        Screenshot = screenshot;
+    }
+
+    public InstanceScreenshot Screenshot { get; }
+
+    public string FileName => Screenshot.FileName;
+
+    public string TakenAtLabel => Screenshot.TakenAtLabel;
+
+    public string SizeLabel => Screenshot.SizeLabel;
+
+    public bool HasThumbnail => Thumbnail is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasThumbnail))]
+    private IImage? _thumbnail;
+}
+
 public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitializableViewModel, IDisposable
 {
     private static readonly Regex CurseForgeFolderIdRegex = new(
@@ -185,7 +207,7 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
 
     public ObservableCollection<InstanceContentItem> FilteredContentItems { get; } = [];
 
-    public ObservableCollection<InstanceScreenshot> Screenshots { get; } = [];
+    public ObservableCollection<ScreenshotItemViewModel> Screenshots { get; } = [];
 
     public ObservableCollection<InstanceServerEntry> Servers { get; } = [];
 
@@ -210,7 +232,15 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
 
     public bool CanOpenPackWebsite => !string.IsNullOrWhiteSpace(PackWebsiteUrl);
 
+    public bool CanOpenOverviewInBrowser => CanOpenPackWebsite;
+
     public bool CanShowDiagnosticsActions => Instance is not null && HasCrashReport;
+
+    [ObservableProperty]
+    private bool _showOverviewPlainFallback;
+
+    [ObservableProperty]
+    private string _overviewPlainText = string.Empty;
 
     public bool IsModsCategory => SelectedContentCategory == InstanceContentCategory.Mods;
 
@@ -424,6 +454,9 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
 
         OpenPath(PackWebsiteUrl);
     }
+
+    [RelayCommand(CanExecute = nameof(CanOpenOverviewInBrowser))]
+    private void OpenOverviewInBrowser() => OpenPackWebsite();
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task PlayAsync()
@@ -776,6 +809,20 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         CompatibleJavaVersionId = null;
     }
 
+    [RelayCommand]
+    private void OpenSupport()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(Constants.SupportUrl) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open Support: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanCancelMaintenance))]
     private void CancelMaintenance()
     {
@@ -807,8 +854,10 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
 
     partial void OnPackWebsiteUrlChanged(string? value)
     {
-        OnPropertyChanged(nameof(CanOpenPackWebsite));
         OpenPackWebsiteCommand.NotifyCanExecuteChanged();
+        OpenOverviewInBrowserCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanOpenPackWebsite));
+        OnPropertyChanged(nameof(CanOpenOverviewInBrowser));
     }
 
     partial void OnSelectedTabChanged(InstanceDetailTab value)
@@ -974,6 +1023,8 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
     {
         OverviewDocumentPath = await WriteOverviewDocumentAsync(bodyHtml, title);
         OverviewHtml = OverviewHtmlDocument.Wrap(bodyHtml, title);
+        OverviewPlainText = OverviewHtmlDocument.ToPlainText(bodyHtml);
+        ShowOverviewPlainFallback = false;
     }
 
     private async Task RefreshAfterMaintenanceAsync()
@@ -1075,16 +1126,16 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
     }
 
     [RelayCommand]
-    private async Task RevealScreenshotAsync(InstanceScreenshot? screenshot)
+    private async Task RevealScreenshotAsync(ScreenshotItemViewModel? item)
     {
-        if (screenshot is null)
+        if (item is null)
         {
             return;
         }
 
         try
         {
-            await _instanceScreenshotService.RevealAsync(screenshot);
+            await _instanceScreenshotService.RevealAsync(item.Screenshot);
         }
         catch (Exception exception)
         {
@@ -1169,7 +1220,9 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             Screenshots.Clear();
             foreach (var item in items)
             {
-                Screenshots.Add(item);
+                var tile = new ScreenshotItemViewModel(item);
+                Screenshots.Add(tile);
+                _ = LoadScreenshotThumbnailAsync(tile, cancellationToken);
             }
 
             _screenshotsLoaded = true;
@@ -1190,6 +1243,29 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         {
             IsScreenshotsBusy = false;
             OnPropertyChanged(nameof(ShowEmptyScreenshots));
+        }
+    }
+
+    private async Task LoadScreenshotThumbnailAsync(
+        ScreenshotItemViewModel tile,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var bitmap = await _instanceScreenshotService.GetThumbnailAsync(tile.Screenshot, cancellationToken);
+            if (bitmap is null)
+            {
+                return;
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(() => tile.Thumbnail = bitmap);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch
+        {
+            // Thumbnails are optional.
         }
     }
 

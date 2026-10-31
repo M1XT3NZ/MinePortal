@@ -79,6 +79,9 @@
                         </Grid>
                         <CheckBox IsChecked="{Binding Settings.EnableAutomaticUpdates}" Content="Enable automatic updates" />
                         <CheckBox IsChecked="{Binding Settings.AutoApplyUpdates}" Content="Auto-apply after download (restart and replace)" />
+                        <TextBlock Text="Pack / content update channel" Classes="muted" />
+                        <ComboBox ItemsSource="{Binding PackUpdateChannels}"
+                                  SelectedItem="{Binding Settings.PackUpdateChannel}" />
                         <TextBlock Text="Update feed URL" Classes="muted" />
                         <TextBox Text="{Binding Settings.UpdateManifestUrl}" />
                         <TextBlock Text="{Binding CurrentVersionLabel}" Classes="muted" FontSize="12" />
@@ -103,6 +106,13 @@
                                     IsVisible="{Binding CanApplyUpdate}" />
                         </StackPanel>
                         <CheckBox IsChecked="{Binding Settings.CloseLauncherAfterGameStarts}" Content="Close launcher after game starts" />
+                        <TextBlock Text="About and support" Classes="muted" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding CurrentVersionLabel}" Classes="secondary" FontSize="12" />
+                        <Button Command="{Binding OpenSupportCommand}"
+                                Classes="ghost"
+                                Content="Open Support"
+                                HorizontalAlignment="Left"
+                                ToolTip.Tip="GitHub Discussions for questions and bug reports" />
                     </StackPanel>
                 </Border>
 

@@ -34,65 +34,118 @@
         </Grid>
 
         <Border Grid.Row="1"
-                Padding="0,0,0,14"
-                Background="{DynamicResource AppBackgroundBrush}"
+                Padding="0,0,0,16"
                 BorderBrush="{DynamicResource HairlineBrush}"
-                BorderThickness="0,0,0,1"
-                ZIndex="1">
-            <Grid RowDefinitions="Auto,Auto" RowSpacing="10">
-                <Grid ColumnDefinitions="140,*,180,Auto"
-                      ColumnSpacing="10">
-                    <ComboBox ItemsSource="{Binding Providers}"
-                              SelectedItem="{Binding SelectedProvider}"
-                              ToolTip.Tip="Source: CurseForge or Modrinth" />
-                    <TextBox Grid.Column="1"
-                             x:Name="SearchQueryBox"
-                             Text="{Binding SearchQuery}"
-                             PlaceholderText="Search modpacks"
-                             KeyDown="OnSearchQueryKeyDown" />
-                    <ComboBox Grid.Column="2"
-                              ItemsSource="{Binding Categories}"
-                              SelectedItem="{Binding SelectedCategory}"
-                              ToolTip.Tip="Category filter" />
-                    <Button Grid.Column="3"
+                BorderThickness="0,0,0,1">
+            <StackPanel Spacing="14">
+                <!-- Primary: where + what to search -->
+                <Grid ColumnDefinitions="160,*,Auto"
+                      ColumnSpacing="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Source"
+                                   Classes="muted"
+                                   FontSize="{StaticResource FontSizeLabel}" />
+                        <ComboBox ItemsSource="{Binding Providers}"
+                                  SelectedItem="{Binding SelectedProvider}"
+                                  MinHeight="36"
+                                  HorizontalAlignment="Stretch"
+                                  ToolTip.Tip="Choose CurseForge or Modrinth as the pack catalog"
+                                  AutomationProperties.Name="Browse provider"
+                                  AutomationProperties.HelpText="Catalog to search" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="Search"
+                                   Classes="muted"
+                                   FontSize="{StaticResource FontSizeLabel}" />
+                        <TextBox x:Name="SearchQueryBox"
+                                 Text="{Binding SearchQuery}"
+                                 PlaceholderText="Pack name or keyword"
+                                 MinHeight="36"
+                                 KeyDown="OnSearchQueryKeyDown"
+                                 AutomationProperties.Name="Search modpacks"
+                                 AutomationProperties.HelpText="Type to search. Press Enter to search immediately." />
+                    </StackPanel>
+
+                    <Button Grid.Column="2"
                             Command="{Binding SearchCommand}"
                             Classes="primary"
                             MinHeight="36"
-                            Content="Search" />
+                            MinWidth="96"
+                            VerticalAlignment="Bottom"
+                            Content="Search"
+                            AutomationProperties.Name="Search"
+                            AutomationProperties.AccessKey="S" />
                 </Grid>
-                <Grid Grid.Row="1"
-                      ColumnDefinitions="140,140,*"
-                      ColumnSpacing="10">
-                    <ComboBox ItemsSource="{Binding MinecraftVersions}"
-                              SelectedItem="{Binding SelectedMinecraftVersion}"
-                              MinHeight="36"
-                              ToolTip.Tip="Minecraft version" />
-                    <ComboBox Grid.Column="1"
-                              ItemsSource="{Binding ModLoaders}"
-                              SelectedItem="{Binding SelectedModLoader}"
-                              MinHeight="36"
-                              ToolTip.Tip="Mod loader" />
-                    <TextBlock Grid.Column="2"
-                               Text="Filters apply to search results."
-                               Classes="muted caption"
-                               VerticalAlignment="Center" />
-                </Grid>
-            </Grid>
+
+                <!-- Secondary: narrow the results -->
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Narrow results"
+                               Classes="muted"
+                               FontSize="{StaticResource FontSizeLabel}" />
+                    <Grid ColumnDefinitions="*,*,*"
+                          ColumnSpacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Category"
+                                       Classes="secondary"
+                                       FontSize="11" />
+                            <ComboBox ItemsSource="{Binding Categories}"
+                                      SelectedItem="{Binding SelectedCategory}"
+                                      MinHeight="36"
+                                      HorizontalAlignment="Stretch"
+                                      ToolTip.Tip="Only show packs in this style or theme (Adventure, Tech, …)"
+                                      AutomationProperties.Name="Category filter"
+                                      AutomationProperties.HelpText="Pack style or theme" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Minecraft version"
+                                       Classes="secondary"
+                                       FontSize="11" />
+                            <ComboBox ItemsSource="{Binding MinecraftVersions}"
+                                      SelectedItem="{Binding SelectedMinecraftVersion}"
+                                      MinHeight="36"
+                                      HorizontalAlignment="Stretch"
+                                      ToolTip.Tip="Only show packs built for this Minecraft version. Any = all versions."
+                                      AutomationProperties.Name="Minecraft version filter"
+                                      AutomationProperties.HelpText="Required Minecraft version" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Spacing="4">
+                            <TextBlock Text="Mod loader"
+                                       Classes="secondary"
+                                       FontSize="11" />
+                            <ComboBox ItemsSource="{Binding ModLoaders}"
+                                      SelectedItem="{Binding SelectedModLoader}"
+                                      MinHeight="36"
+                                      HorizontalAlignment="Stretch"
+                                      ToolTip.Tip="Only show packs for Fabric, Forge, NeoForge, or Quilt. Any = all loaders."
+                                      AutomationProperties.Name="Mod loader filter"
+                                      AutomationProperties.HelpText="Required mod loader" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
         </Border>
 
         <controls:ErrorBanner Grid.Row="2" />
 
         <Grid Grid.Row="3"
-              ColumnDefinitions="*,360"
-              ColumnSpacing="24">
+              ColumnDefinitions="*,320"
+              ColumnSpacing="28">
             <Grid RowDefinitions="Auto,*,Auto">
                 <Border Padding="0,0,0,12"
                         BorderBrush="{DynamicResource HairlineBrush}"
                         BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Search results"
-                                   FontSize="{StaticResource FontSizeHeading}"
-                                   FontWeight="SemiBold" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Results"
+                                       FontSize="{StaticResource FontSizeHeading}"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ActiveFiltersSummary}"
+                                       Classes="muted caption"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
                         <TextBlock Grid.Column="1"
                                    Text="{Binding ResultCountLabel}"
                                    Classes="muted caption"
@@ -109,7 +162,8 @@
                              Padding="0,8"
                              Background="Transparent"
                              BorderThickness="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="Modpack results">
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -119,11 +173,11 @@
                         </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:ModpackCardViewModel">
-                                <Grid ColumnDefinitions="80,*"
-                                      ColumnSpacing="14"
-                                      Margin="8,6">
-                                    <Border Width="80"
-                                            Height="80"
+                                <Grid ColumnDefinitions="72,*"
+                                      ColumnSpacing="12"
+                                      Margin="6,5">
+                                    <Border Width="72"
+                                            Height="72"
                                             CornerRadius="{StaticResource RadiusControl}"
                                             ClipToBounds="True"
                                             Background="{DynamicResource PanelBackgroundBrush}"
@@ -131,7 +185,7 @@
                                             BorderThickness="1">
                                         <Panel>
                                             <TextBlock Text="{Binding Initials}"
-                                                       FontSize="22"
+                                                       FontSize="20"
                                                        FontWeight="Bold"
                                                        Classes="muted"
                                                        Opacity="0.55"
@@ -142,44 +196,27 @@
                                                    Stretch="Uniform"
                                                    HorizontalAlignment="Center"
                                                    VerticalAlignment="Center"
-                                                   MaxWidth="70"
-                                                   MaxHeight="70"
+                                                   MaxWidth="64"
+                                                   MaxHeight="64"
                                                    IsVisible="{Binding HasArtwork}" />
                                         </Panel>
                                     </Border>
 
                                     <StackPanel Grid.Column="1"
-                                                Spacing="4"
+                                                Spacing="3"
                                                 VerticalAlignment="Center">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <TextBlock Text="{Binding Name}"
-                                                       FontSize="15"
-                                                       FontWeight="SemiBold"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="{Binding DownloadCountLabel}"
-                                                       Classes="muted"
-                                                       FontSize="10"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding AuthorLabel}"
                                                    Classes="muted"
                                                    FontSize="11"
                                                    TextTrimming="CharacterEllipsis" />
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border Classes="badge">
-                                                <TextBlock Text="{Binding MinecraftVersion, StringFormat='Minecraft {0}'}"
-                                                           Classes="secondary"
-                                                           FontSize="10" />
-                                            </Border>
-                                            <Border Classes="badge">
-                                                <TextBlock Text="{Binding Category}"
-                                                           Classes="muted"
-                                                           FontSize="10"
-                                                           MaxWidth="120"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </Border>
-                                        </StackPanel>
+                                        <TextBlock Text="{Binding ResultMetaLabel}"
+                                                   Classes="muted"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
@@ -202,15 +239,15 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 IsVisible="{Binding ShowEmptyResults}">
-                        <TextBlock Text="No modpacks found"
+                        <TextBlock Text="No packs matched"
                                    FontSize="17"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
-                        <TextBlock Text="Try a different search term or choose another category."
+                        <TextBlock Text="Clear a filter or try another search term."
                                    Classes="secondary"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
-                                   MaxWidth="360" />
+                                   MaxWidth="320" />
                     </StackPanel>
                 </Panel>
 
@@ -226,7 +263,7 @@
                                      HorizontalAlignment="Center"
                                      IsVisible="{Binding IsLoadingMore}" />
                         <Button Command="{Binding LoadMoreCommand}"
-                                Content="Load more"
+                                Content="Load more packs"
                                 HorizontalAlignment="Stretch"
                                 Classes="ghost"
                                 IsVisible="{Binding !IsLoadingMore}" />
@@ -241,9 +278,13 @@
                 <Panel>
                     <ScrollViewer IsVisible="{Binding HasSelectedModpack}"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Spacing="18">
-                            <Border Width="120"
-                                    Height="120"
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="Selected pack"
+                                       Classes="muted"
+                                       FontSize="{StaticResource FontSizeLabel}" />
+
+                            <Border Width="96"
+                                    Height="96"
                                     HorizontalAlignment="Left"
                                     CornerRadius="{StaticResource RadiusCard}"
                                     ClipToBounds="True"
@@ -252,7 +293,7 @@
                                     BorderThickness="1">
                                 <Panel>
                                     <TextBlock Text="{Binding SelectedModpack.Initials}"
-                                               FontSize="28"
+                                               FontSize="24"
                                                FontWeight="Bold"
                                                Classes="muted"
                                                Opacity="0.45"
@@ -263,58 +304,54 @@
                                            Stretch="Uniform"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
-                                           MaxWidth="104"
-                                           MaxHeight="104"
+                                           MaxWidth="84"
+                                           MaxHeight="84"
                                            IsVisible="{Binding SelectedModpack.HasArtwork}" />
                                 </Panel>
                             </Border>
 
-                            <StackPanel Spacing="6">
+                            <StackPanel Spacing="4">
                                 <TextBlock Text="{Binding SelectedModpack.Name}"
-                                           FontSize="{StaticResource FontSizeTitle}"
-                                           FontWeight="Bold"
+                                           FontSize="18"
+                                           FontWeight="SemiBold"
                                            TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding SelectedModpack.AuthorLabel}"
                                            Classes="muted"
-                                           FontSize="{StaticResource FontSizeCaption}" />
+                                           FontSize="12" />
                             </StackPanel>
 
                             <TextBlock Text="{Binding SelectedModpack.Summary}"
                                        Classes="secondary"
-                                       FontSize="{StaticResource FontSizeBody}"
+                                       FontSize="13"
                                        TextWrapping="Wrap" />
 
-                            <WrapPanel>
-                                <Border Classes="badge" Margin="0,0,6,6">
-                                    <TextBlock Text="{Binding SelectedModpack.MinecraftVersion, StringFormat='Minecraft {0}'}"
-                                               Classes="secondary"
-                                               FontSize="11" />
-                                </Border>
-                                <Border Classes="badge" Margin="0,0,6,6">
-                                    <TextBlock Text="{Binding SelectedModpack.Category}"
-                                               Classes="secondary"
-                                               FontSize="11" />
-                                </Border>
-                                <Border Classes="badge" Margin="0,0,6,6">
-                                    <TextBlock Text="{Binding SelectedModpack.DownloadCountLabel}"
-                                               Classes="secondary"
-                                               FontSize="11" />
-                                </Border>
-                            </WrapPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding SelectedModpack.MinecraftVersionLabel}"
+                                           Classes="muted"
+                                           FontSize="11" />
+                                <TextBlock Text="{Binding SelectedModpack.Category}"
+                                           Classes="muted"
+                                           FontSize="11" />
+                                <TextBlock Text="{Binding SelectedModpack.DownloadCountLabel}"
+                                           Classes="muted"
+                                           FontSize="11" />
+                            </StackPanel>
 
                             <StackPanel Spacing="8">
                                 <Button Command="{Binding InstallCommand}"
                                         Classes="primary"
-                                        Content="Install this pack"
+                                        Content="Install to Home"
                                         HorizontalAlignment="Stretch"
                                         MinHeight="40"
-                                        ToolTip.Tip="Download and add this pack to Home" />
+                                        ToolTip.Tip="Download this pack and add it to your library"
+                                        AutomationProperties.Name="Install pack" />
                                 <Button Command="{Binding ShowOverviewCommand}"
-                                        Classes="secondary"
-                                        Content="Read overview"
+                                        Classes="ghost"
+                                        Content="Read full overview"
                                         HorizontalAlignment="Stretch"
                                         MinHeight="36"
-                                        ToolTip.Tip="Open the full website description in a popup" />
+                                        ToolTip.Tip="Open the pack description"
+                                        AutomationProperties.Name="Read overview" />
                                 <Button Command="{Binding CancelInstallCommand}"
                                         Content="Cancel installation"
                                         HorizontalAlignment="Stretch"
@@ -336,15 +373,15 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 IsVisible="{Binding !HasSelectedModpack}">
-                        <TextBlock Text="Select a modpack"
-                                   FontSize="17"
+                        <TextBlock Text="Pick a pack"
+                                   FontSize="16"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
-                        <TextBlock Text="Artwork and installation details will appear here."
+                        <TextBlock Text="Select a result on the left to install it."
                                    Classes="secondary"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
-                                   MaxWidth="280" />
+                                   MaxWidth="240" />
                     </StackPanel>
                 </Panel>
             </Border>

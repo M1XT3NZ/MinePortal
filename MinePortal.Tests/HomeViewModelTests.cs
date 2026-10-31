@@ -139,10 +139,17 @@ public sealed class HomeViewModelTests
             _ => throw new NotSupportedException(method.Name)
         });
 
+        var settingsService = CreateProxy<ISettingsService>((method, _) => method.Name switch
+        {
+            nameof(ISettingsService.LoadAsync) => Task.FromResult(new LauncherSettings()),
+            nameof(ISettingsService.SaveAsync) => Task.CompletedTask,
+            _ => throw new NotSupportedException(method.Name)
+        });
+
         return new HomeViewModel(
             instanceService,
             new Lazy<ILauncherService>(() => launcherService),
-            Unused<ISettingsService>(),
+            settingsService,
             authenticationService,
             Unused<INavigationService>(),
             Unused<ILaunchLogService>(),

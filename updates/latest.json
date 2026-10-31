@@ -1,0 +1,6 @@
+{
+  "version": "0.1.0",
+  "downloadUrl": "https://github.com/M1XT3NZ/MinePortal/releases/latest",
+  "releaseNotes": "Sample update feed for MinePortal. Replace downloadUrl with a zip package URL and bump version when publishing a release. Optional sha256 verifies the package before apply.",
+  "sha256": ""
+}

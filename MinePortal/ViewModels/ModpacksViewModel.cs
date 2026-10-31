@@ -17,12 +17,13 @@ public sealed partial class ModpacksViewModel(
     IMinecraftService minecraftService) : PageViewModelBase("Browse"), IInitializableViewModel, IDisposable
 {
     private const int PageSize = 25;
+    private const int SearchDebounceMilliseconds = 350;
     private const string AnyFilter = "Any";
 
-    private static readonly string[] CurseForgeCategories =
+    private static readonly string[] FallbackCurseForgeCategories =
         ["All", "Adventure", "Exploration", "Kitchen Sink", "Magic", "Quests", "RPG", "Tech", "Vanilla+"];
 
-    private static readonly string[] ModrinthCategories =
+    private static readonly string[] FallbackModrinthCategories =
     [
         "All", "Adventure", "Challenging", "Combat", "Economy", "Kitchen Sink", "Lightweight", "Magic",
         "Multiplayer", "Optimization", "Quests", "Technology"
@@ -38,10 +39,13 @@ public sealed partial class ModpacksViewModel(
         [AnyFilter, "Fabric", "Forge", "NeoForge", "Quilt"];
 
     private CancellationTokenSource? _installCancellationSource;
+    private CancellationTokenSource? _searchDebounceCancellationSource;
+    private CancellationTokenSource? _searchCancellationSource;
     private bool _disposed;
     private int _resultOffset;
     private bool _suppressCategorySearch;
     private bool _suppressFilterSearch;
+    private bool _suppressSearchDebounce;
 
     [ObservableProperty]
     private string _searchQuery = string.Empty;
@@ -81,7 +85,7 @@ public sealed partial class ModpacksViewModel(
 
     public ObservableCollection<string> Providers { get; } = ["CurseForge", "Modrinth"];
 
-    public ObservableCollection<string> Categories { get; } = new(CurseForgeCategories);
+    public ObservableCollection<string> Categories { get; } = new(FallbackCurseForgeCategories);
 
     public ObservableCollection<string> MinecraftVersions { get; } = new(FallbackMinecraftVersions);
 
@@ -104,7 +108,34 @@ public sealed partial class ModpacksViewModel(
         : $"{Modpacks.Count} modpacks";
 
     public string ProviderSubtitle =>
-        "Find a modpack, then install it into your Home library.";
+        "Search CurseForge or Modrinth, then install a pack into Home.";
+
+    public string ActiveFiltersSummary
+    {
+        get
+        {
+            var parts = new List<string> { SelectedProvider };
+            if (!string.IsNullOrWhiteSpace(SelectedCategory)
+                && !SelectedCategory.Equals("All", StringComparison.OrdinalIgnoreCase))
+            {
+                parts.Add(SelectedCategory);
+            }
+
+            if (!string.IsNullOrWhiteSpace(SelectedMinecraftVersion)
+                && !SelectedMinecraftVersion.Equals(AnyFilter, StringComparison.OrdinalIgnoreCase))
+            {
+                parts.Add($"MC {SelectedMinecraftVersion}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(SelectedModLoader)
+                && !SelectedModLoader.Equals(AnyFilter, StringComparison.OrdinalIgnoreCase))
+            {
+                parts.Add(SelectedModLoader);
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
 
     public string LoadingResultsLabel => $"Searching {SelectedProvider}…";
 
@@ -115,7 +146,8 @@ public sealed partial class ModpacksViewModel(
     {
         await RestoreDiscoverStateAsync();
         await PopulateMinecraftVersionsAsync();
-        await SearchAsync();
+        await RefreshCategoriesForProviderAsync();
+        await SearchNowAsync();
     }
 
     private async Task RestoreDiscoverStateAsync()
@@ -125,6 +157,7 @@ public sealed partial class ModpacksViewModel(
             var settings = await settingsService.LoadAsync();
             _suppressCategorySearch = true;
             _suppressFilterSearch = true;
+            _suppressSearchDebounce = true;
             try
             {
                 if (!string.IsNullOrWhiteSpace(settings.DiscoverProvider)
@@ -133,10 +166,8 @@ public sealed partial class ModpacksViewModel(
                     SelectedProvider = settings.DiscoverProvider;
                 }
 
-                RefreshCategoriesForProvider();
                 SearchQuery = settings.DiscoverSearchQuery ?? string.Empty;
-                if (!string.IsNullOrWhiteSpace(settings.DiscoverCategory)
-                    && Categories.Contains(settings.DiscoverCategory))
+                if (!string.IsNullOrWhiteSpace(settings.DiscoverCategory))
                 {
                     SelectedCategory = settings.DiscoverCategory;
                 }
@@ -156,6 +187,7 @@ public sealed partial class ModpacksViewModel(
             {
                 _suppressCategorySearch = false;
                 _suppressFilterSearch = false;
+                _suppressSearchDebounce = false;
             }
         }
         catch
@@ -185,13 +217,58 @@ public sealed partial class ModpacksViewModel(
     [RelayCommand(CanExecute = nameof(CanSearch))]
     private async Task SearchAsync()
     {
-        await RunSearchAsync(reset: true);
+        await SearchNowAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanLoadMoreResults))]
     private async Task LoadMoreAsync()
     {
         await RunSearchAsync(reset: false);
+    }
+
+    private async Task SearchNowAsync()
+    {
+        CancelSearchDebounce();
+        await RunSearchAsync(reset: true);
+    }
+
+    private void ScheduleDebouncedSearch()
+    {
+        if (_suppressSearchDebounce || _disposed)
+        {
+            return;
+        }
+
+        var debounceSource = new CancellationTokenSource();
+        _searchDebounceCancellationSource?.Cancel();
+        _searchDebounceCancellationSource?.Dispose();
+        _searchDebounceCancellationSource = debounceSource;
+        _ = DebounceSearchAsync(debounceSource);
+    }
+
+    private async Task DebounceSearchAsync(CancellationTokenSource debounceSource)
+    {
+        try
+        {
+            await Task.Delay(SearchDebounceMilliseconds, debounceSource.Token);
+            if (debounceSource.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            await RunSearchAsync(reset: true);
+        }
+        catch (OperationCanceledException)
+        {
+            // Newer debounce or dispose cancelled this timer.
+        }
+    }
+
+    private void CancelSearchDebounce()
+    {
+        _searchDebounceCancellationSource?.Cancel();
+        _searchDebounceCancellationSource?.Dispose();
+        _searchDebounceCancellationSource = null;
     }
 
     public void RequestLoadMoreIfNeeded()
@@ -212,6 +289,12 @@ public sealed partial class ModpacksViewModel(
     private async Task RunSearchAsync(bool reset)
     {
         ClearError();
+        var searchSource = new CancellationTokenSource();
+        _searchCancellationSource?.Cancel();
+        _searchCancellationSource?.Dispose();
+        _searchCancellationSource = searchSource;
+        var cancellationToken = searchSource.Token;
+
         if (reset)
         {
             IsSearching = true;
@@ -245,14 +328,18 @@ public sealed partial class ModpacksViewModel(
                     _resultOffset,
                     PageSize,
                     minecraftVersion,
-                    modLoader)
+                    modLoader,
+                    cancellationToken)
                 : await modrinthService.SearchModpacksAsync(
                     SearchQuery,
                     SelectedCategory,
                     _resultOffset,
                     PageSize,
                     minecraftVersion,
-                    modLoader);
+                    modLoader,
+                    cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             foreach (var modpack in results)
             {
@@ -276,6 +363,10 @@ public sealed partial class ModpacksViewModel(
                 : $"No {SelectedProvider} modpacks matched this search.";
             NotifyResultState();
         }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer search.
+        }
         catch (Exception exception)
         {
             StatusMessage = reset ? "Search failed." : "Load more failed.";
@@ -284,10 +375,19 @@ public sealed partial class ModpacksViewModel(
         }
         finally
         {
-            IsSearching = false;
-            IsBusy = false;
-            IsLoadingMore = false;
-            LoadMoreCommand.NotifyCanExecuteChanged();
+            if (ReferenceEquals(_searchCancellationSource, searchSource))
+            {
+                IsSearching = false;
+                IsBusy = false;
+                IsLoadingMore = false;
+                LoadMoreCommand.NotifyCanExecuteChanged();
+            }
+
+            searchSource.Dispose();
+            if (ReferenceEquals(_searchCancellationSource, searchSource))
+            {
+                _searchCancellationSource = null;
+            }
         }
     }
 
@@ -451,19 +551,42 @@ public sealed partial class ModpacksViewModel(
         }
     }
 
-    private void RefreshCategoriesForProvider()
+    private async Task RefreshCategoriesForProviderAsync()
     {
-        var source = IsCurseForgeProvider ? CurseForgeCategories : ModrinthCategories;
+        IReadOnlyList<string> liveCategories;
+        try
+        {
+            liveCategories = IsCurseForgeProvider
+                ? await curseForgeService.GetModpackCategoriesAsync()
+                : await modrinthService.GetModpackCategoriesAsync();
+        }
+        catch
+        {
+            liveCategories = IsCurseForgeProvider
+                ? FallbackCurseForgeCategories.Skip(1).ToArray()
+                : FallbackModrinthCategories.Skip(1).ToArray();
+        }
+
+        var previous = SelectedCategory;
         _suppressCategorySearch = true;
         try
         {
             Categories.Clear();
-            foreach (var category in source)
+            Categories.Add("All");
+            foreach (var category in liveCategories
+                         .Where(name => !string.IsNullOrWhiteSpace(name)
+                                        && !name.Equals("All", StringComparison.OrdinalIgnoreCase))
+                         .Distinct(StringComparer.OrdinalIgnoreCase)
+                         .OrderBy(name => name, StringComparer.OrdinalIgnoreCase))
             {
                 Categories.Add(category);
             }
 
-            if (!Categories.Contains(SelectedCategory))
+            if (Categories.Contains(previous))
+            {
+                SelectedCategory = previous;
+            }
+            else
             {
                 SelectedCategory = "All";
             }
@@ -549,43 +672,67 @@ public sealed partial class ModpacksViewModel(
         InstallCommand.NotifyCanExecuteChanged();
     }
 
+    partial void OnSearchQueryChanged(string value)
+    {
+        if (_suppressSearchDebounce)
+        {
+            return;
+        }
+
+        ScheduleDebouncedSearch();
+    }
+
     partial void OnSelectedProviderChanged(string value)
     {
         OnPropertyChanged(nameof(IsCurseForgeProvider));
         OnPropertyChanged(nameof(LoadingResultsLabel));
         OnPropertyChanged(nameof(ViewOnProviderLabel));
-        RefreshCategoriesForProvider();
-        _ = SearchAsync();
+        OnPropertyChanged(nameof(ActiveFiltersSummary));
+        if (_suppressSearchDebounce)
+        {
+            return;
+        }
+
+        _ = RefreshCategoriesThenSearchAsync();
+    }
+
+    private async Task RefreshCategoriesThenSearchAsync()
+    {
+        await RefreshCategoriesForProviderAsync();
+        await SearchNowAsync();
     }
 
     partial void OnSelectedCategoryChanged(string value)
     {
+        OnPropertyChanged(nameof(ActiveFiltersSummary));
         if (_suppressCategorySearch)
         {
             return;
         }
 
-        _ = SearchAsync();
+        ScheduleDebouncedSearch();
     }
 
     partial void OnSelectedMinecraftVersionChanged(string value)
     {
+        OnPropertyChanged(nameof(ActiveFiltersSummary));
         if (_suppressFilterSearch)
         {
             return;
         }
 
-        _ = SearchAsync();
+        ScheduleDebouncedSearch();
     }
 
     partial void OnSelectedModLoaderChanged(string value)
     {
+        OnPropertyChanged(nameof(ActiveFiltersSummary));
         if (_suppressFilterSearch)
         {
             return;
         }
 
-        _ = SearchAsync();
+        ScheduleDebouncedSearch();
     }
 
     partial void OnIsBusyChanged(bool value)
@@ -637,6 +784,10 @@ public sealed partial class ModpacksViewModel(
         }
 
         _disposed = true;
+        CancelSearchDebounce();
+        _searchCancellationSource?.Cancel();
+        _searchCancellationSource?.Dispose();
+        _searchCancellationSource = null;
         _installCancellationSource?.Cancel();
         _installCancellationSource?.Dispose();
         _installCancellationSource = null;

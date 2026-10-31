@@ -140,6 +140,9 @@
                     <Button Command="{Binding InstallCompatibleJavaCommand}"
                             Content="Install matching Java"
                             IsVisible="{Binding CanInstallCompatibleJava}" />
+                    <Button Command="{Binding OpenSupportCommand}"
+                            Classes="ghost"
+                            Content="Support" />
                 </StackPanel>
             </controls:CrashPanel.Actions>
         </controls:CrashPanel>
@@ -186,9 +189,29 @@
                     Padding="0"
                     MinHeight="360"
                     IsVisible="{Binding IsOverviewTab}">
-                <NativeWebView x:Name="OverviewWebView"
-                              HorizontalAlignment="Stretch"
-                              VerticalAlignment="Stretch" />
+                <Panel>
+                    <NativeWebView x:Name="OverviewWebView"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Stretch"
+                                  IsVisible="{Binding !ShowOverviewPlainFallback}" />
+                    <ScrollViewer IsVisible="{Binding ShowOverviewPlainFallback}"
+                                  Padding="16">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="WebView is unavailable. Showing a plain-text overview instead."
+                                       Classes="muted"
+                                       FontSize="12"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding OverviewPlainText}"
+                                       Classes="secondary"
+                                       TextWrapping="Wrap" />
+                            <Button Command="{Binding OpenOverviewInBrowserCommand}"
+                                    Classes="ghost"
+                                    Content="Open in browser"
+                                    HorizontalAlignment="Left"
+                                    IsVisible="{Binding CanOpenOverviewInBrowser}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
             </Border>
 
             <StackPanel Grid.Row="1"
@@ -338,30 +361,60 @@
                            VerticalAlignment="Center"
                            Margin="0,24"
                            IsVisible="{Binding ShowEmptyScreenshots}" />
-                <ListBox ItemsSource="{Binding Screenshots}"
-                         IsVisible="{Binding !ShowEmptyScreenshots}"
-                         Background="Transparent"
-                         BorderThickness="0">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:InstanceScreenshot">
-                            <Border Classes="list-row"
-                                    Margin="0,0,0,6">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding TakenAtLabel}" Classes="muted" FontSize="11" />
-                                        <TextBlock Text="{Binding SizeLabel}" Classes="muted" FontSize="11" />
+                <ScrollViewer IsVisible="{Binding !ShowEmptyScreenshots}"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Screenshots}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ScreenshotItemViewModel">
+                                <Border Width="168"
+                                        Margin="0,0,12,12"
+                                        Padding="8"
+                                        Classes="list-row">
+                                    <StackPanel Spacing="8">
+                                        <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealScreenshotCommand}"
+                                                CommandParameter="{Binding}"
+                                                Classes="ghost"
+                                                Padding="0"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
+                                                ToolTip.Tip="Open full screenshot">
+                                            <Border Height="100"
+                                                    CornerRadius="{StaticResource RadiusControl}"
+                                                    ClipToBounds="True"
+                                                    Background="{DynamicResource StripBackgroundBrush}">
+                                                <Panel>
+                                                    <TextBlock Text="{Binding FileName}"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               Margin="8"
+                                                               IsVisible="{Binding !HasThumbnail}" />
+                                                    <Image Source="{Binding Thumbnail}"
+                                                           Stretch="UniformToFill"
+                                                           IsVisible="{Binding HasThumbnail}" />
+                                                </Panel>
+                                            </Border>
+                                        </Button>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding TakenAtLabel}"
+                                                   Classes="muted"
+                                                   FontSize="10" />
                                     </StackPanel>
-                                    <Button Grid.Column="1"
-                                            Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealScreenshotCommand}"
-                                            CommandParameter="{Binding}"
-                                            Classes="ghost"
-                                            Content="Open" />
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
             </StackPanel>
 
             <StackPanel Grid.Row="1"

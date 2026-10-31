@@ -29,6 +29,9 @@ public partial class PackOverviewWindow : Window
         _html = htmlDocument;
         _websiteUrl = websiteUrl;
         CanOpenWebsite = !string.IsNullOrWhiteSpace(websiteUrl);
+        PlainTextOverview = string.IsNullOrWhiteSpace(Summary)
+            ? OverviewHtmlDocument.ToPlainText(htmlDocument)
+            : Summary + "\n\n" + OverviewHtmlDocument.ToPlainText(htmlDocument);
 
         InitializeComponent();
         DataContext = this;
@@ -45,6 +48,10 @@ public partial class PackOverviewWindow : Window
 
     public bool CanOpenWebsite { get; }
 
+    public string PlainTextOverview { get; }
+
+    public bool ShowPlainFallback { get; private set; }
+
     private void OnOpened(object? sender, EventArgs e) => NavigateOverview();
 
     private void NavigateOverview()
@@ -52,10 +59,18 @@ public partial class PackOverviewWindow : Window
         try
         {
             OverviewWebView.NavigateToString(_html);
+            if (ShowPlainFallback)
+            {
+                ShowPlainFallback = false;
+                DataContext = null;
+                DataContext = this;
+            }
         }
         catch
         {
-            // Native host may still be warming; AdapterCreated retries.
+            ShowPlainFallback = true;
+            DataContext = null;
+            DataContext = this;
         }
     }
 

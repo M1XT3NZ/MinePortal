@@ -35,18 +35,26 @@ Developers and CI can override the bundled key with `MINEPORTAL_CURSEFORGE_API_K
 
 ## Update feed
 
-Launcher self-update reads a JSON manifest (`UpdateManifestUrl` in Settings). Shape:
+Launcher self-update reads a JSON manifest (`UpdateManifestUrl` in Settings). The default points at the in-repo sample on GitHub:
+
+`https://raw.githubusercontent.com/M1XT3NZ/MinePortal/main/updates/latest.json`
+
+Edit [`updates/latest.json`](updates/latest.json) when publishing (bump `version`, set a zip `downloadUrl`, optional `sha256`). Shape:
 
 ```json
 {
   "version": "0.2.0",
-  "downloadUrl": "https://example.com/MinePortal-0.2.0.zip",
+  "downloadUrl": "https://github.com/M1XT3NZ/MinePortal/releases/download/v0.2.0/MinePortal-0.2.0.zip",
   "releaseNotes": "Optional notes shown in Settings.",
   "sha256": "OPTIONAL_HEX_SHA256_OF_THE_PACKAGE"
 }
 ```
 
-The default URL is a placeholder (`mineportal.local`). Point Settings at a real feed before shipping.
+Override the feed URL in Settings if you host elsewhere (GitHub Pages raw URL works the same way).
+
+## Support
+
+Bug reports and questions: [GitHub Discussions](https://github.com/M1XT3NZ/MinePortal/discussions).
 
 ## Plugins
 

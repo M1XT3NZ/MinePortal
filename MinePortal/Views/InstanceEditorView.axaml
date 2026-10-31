@@ -291,13 +291,26 @@
                     </StackPanel>
 
                     <!-- Content -->
-                    <StackPanel Spacing="16" IsVisible="{Binding IsContentSection}">
+                    <StackPanel x:Name="ContentSectionRoot"
+                                Spacing="16"
+                                IsVisible="{Binding IsContentSection}"
+                                DragDrop.AllowDrop="True">
+                        <Border Classes="card"
+                                BorderBrush="{DynamicResource AccentBrush}"
+                                BorderThickness="1"
+                                Padding="12"
+                                IsVisible="{Binding IsContentDropHintVisible}">
+                            <TextBlock Text="Drop mods, resource packs, shaders, or world zips here"
+                                       Classes="secondary"
+                                       HorizontalAlignment="Center"
+                                       TextWrapping="Wrap" />
+                        </Border>
                         <Border Classes="card">
                             <StackPanel Spacing="14">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="Mods &amp; content" FontSize="18" FontWeight="SemiBold" />
-                                        <TextBlock Text="Enable, disable, or remove files without leaving the launcher."
+                                        <TextBlock Text="Enable, disable, or remove files without leaving the launcher. Drag and drop onto this Content tab."
                                                    Classes="muted"
                                                    FontSize="12"
                                                    TextWrapping="Wrap" />
@@ -315,6 +328,9 @@
                                         <Button Command="{Binding ToggleModBrowserCommand}"
                                                 Content="{Binding BrowseCurseForgeButtonLabel}"
                                                 IsVisible="{Binding IsCurseForgeContentBrowserCategory}" />
+                                        <Button Command="{Binding CheckContentUpdatesCommand}"
+                                                Content="Check content updates"
+                                                IsVisible="{Binding IsContentAvailable}" />
                                         <Button Command="{Binding RefreshContentCommand}" Content="Refresh" />
                                         <Button Command="{Binding AddContentFilesCommand}"
                                                 Content="Add files"
@@ -322,6 +338,53 @@
                                         <Button Command="{Binding OpenContentFolderCommand}" Content="Open folder" />
                                     </StackPanel>
                                 </Grid>
+
+                                <Border Classes="card"
+                                        IsVisible="{Binding HasContentUpdateResults}">
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="Content updates" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding ContentUpdatesStatusMessage}"
+                                                           Classes="muted"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                <Button Command="{Binding InstallSelectedContentUpdatesCommand}"
+                                                        Content="Install selected"
+                                                        IsVisible="{Binding HasContentUpdates}" />
+                                                <Button Command="{Binding InstallAllContentUpdatesCommand}"
+                                                        Classes="primary"
+                                                        Content="Install all"
+                                                        IsVisible="{Binding HasContentUpdates}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding ContentUpdates}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ContentUpdateItemViewModel">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,6">
+                                                        <CheckBox IsChecked="{Binding IsSelected}"
+                                                                  IsEnabled="{Binding HasUpdate}"
+                                                                  VerticalAlignment="Center" />
+                                                        <StackPanel Grid.Column="1" Spacing="2">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding DetailLabel}"
+                                                                       Classes="muted"
+                                                                       FontSize="11"
+                                                                       TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                        <Border Grid.Column="2"
+                                                                Classes="badge"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding BadgeLabel}" FontSize="11" />
+                                                        </Border>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
 
                                 <Border Classes="card"
                                         IsVisible="{Binding IsModBrowserVisible}">

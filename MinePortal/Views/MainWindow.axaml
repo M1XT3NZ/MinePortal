@@ -74,7 +74,9 @@
                             <Button Command="{Binding NavigateCommand}"
                                     Classes="ghost"
                                     Padding="16,8"
-                                    ToolTip.Tip="{Binding Title}">
+                                    ToolTip.Tip="{Binding Title}"
+                                    AutomationProperties.Name="{Binding Title}"
+                                    AutomationProperties.HelpText="{Binding Title}">
                                 <TextBlock Text="{Binding Title}"
                                            FontSize="13"
                                            FontWeight="SemiBold"
@@ -95,22 +97,48 @@
                                  VerticalAlignment="Center" />
                     <Button Command="{Binding AddInstanceCommand}"
                             Classes="secondary"
-                            Content="New"
-                            ToolTip.Tip="Create a Vanilla or custom instance" />
+                            Content="_New"
+                            ToolTip.Tip="Create a Vanilla or custom instance"
+                            AutomationProperties.Name="New instance"
+                            AutomationProperties.AccessKey="N" />
                     <Button Command="{Binding ToggleThemeCommand}"
                             Classes="ghost"
-                            Content="{Binding ThemeButtonLabel}" />
-                    <Button Command="{Binding GoToAccountsCommand}" Classes="ghost">
+                            Content="{Binding ThemeButtonLabel}"
+                            AutomationProperties.Name="Toggle theme" />
+                    <Button Command="{Binding GoToAccountsCommand}"
+                            Classes="ghost"
+                            Padding="6,4"
+                            ToolTip.Tip="{Binding AccountButtonTooltip}"
+                            AutomationProperties.Name="Account"
+                            AutomationProperties.HelpText="Open account settings">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Ellipse Width="6"
-                                     Height="6"
-                                     Fill="{DynamicResource AccentBrush}"
-                                     IsVisible="{Binding IsAccountSignedIn}"
-                                     VerticalAlignment="Center" />
+                            <Border Width="22"
+                                    Height="22"
+                                    CornerRadius="3"
+                                    ClipToBounds="True"
+                                    Background="{DynamicResource PanelBackgroundBrush}"
+                                    BorderBrush="{DynamicResource HairlineBrush}"
+                                    BorderThickness="1"
+                                    VerticalAlignment="Center">
+                                <Panel>
+                                    <TextBlock Text="{Binding AccountInitials}"
+                                               FontSize="9"
+                                               FontWeight="SemiBold"
+                                               Classes="muted"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding !HasAccountHead}" />
+                                    <Image Source="{Binding AccountHead}"
+                                           Stretch="Uniform"
+                                           RenderOptions.BitmapInterpolationMode="None"
+                                           IsVisible="{Binding HasAccountHead}" />
+                                </Panel>
+                            </Border>
                             <TextBlock Text="{Binding AccountDisplayName}"
                                        FontSize="12"
-                                       MaxWidth="110"
-                                       TextTrimming="CharacterEllipsis" />
+                                       MaxWidth="120"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>

@@ -91,10 +91,22 @@ public partial class InstanceDetailView : InitializableUserControl
         {
             OverviewWebView.NavigateToString(html);
             _pendingNavigate = false;
+            if (_subscribedViewModel is not null)
+            {
+                _subscribedViewModel.ShowOverviewPlainFallback = false;
+            }
         }
         catch
         {
             _pendingNavigate = true;
+            if (_subscribedViewModel is not null)
+            {
+                _subscribedViewModel.ShowOverviewPlainFallback = true;
+                if (string.IsNullOrWhiteSpace(_subscribedViewModel.OverviewPlainText))
+                {
+                    _subscribedViewModel.OverviewPlainText = Helpers.OverviewHtmlDocument.ToPlainText(html);
+                }
+            }
         }
     }
 

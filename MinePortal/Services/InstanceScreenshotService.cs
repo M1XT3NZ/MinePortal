@@ -1,11 +1,17 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using Avalonia.Media.Imaging;
+using MinePortal.Helpers;
 using MinePortal.Models;
 
 namespace MinePortal.Services;
 
-public sealed class InstanceScreenshotService : IInstanceScreenshotService
+public sealed class InstanceScreenshotService(IAppDataPaths appDataPaths) : IInstanceScreenshotService
 {
+    private const int ThumbnailMaxEdge = 256;
+
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"
@@ -40,6 +46,50 @@ public sealed class InstanceScreenshotService : IInstanceScreenshotService
         }, cancellationToken);
     }
 
+    public async Task<Bitmap?> GetThumbnailAsync(
+        InstanceScreenshot screenshot,
+        CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(screenshot.Path))
+        {
+            return null;
+        }
+
+        var cacheDirectory = Path.Combine(appDataPaths.RootDirectory, "cache", "screenshots");
+        Directory.CreateDirectory(cacheDirectory);
+        var cacheKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(screenshot.Path))).ToLowerInvariant();
+        var cachePath = Path.Combine(cacheDirectory, $"{cacheKey}.jpg");
+
+        try
+        {
+            if (!File.Exists(cachePath)
+                || File.GetLastWriteTimeUtc(cachePath) < File.GetLastWriteTimeUtc(screenshot.Path))
+            {
+                await Task.Run(() => WriteThumbnail(screenshot.Path, cachePath), cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var stream = File.OpenRead(cachePath);
+            return new Bitmap(stream);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            try
+            {
+                await using var stream = File.OpenRead(screenshot.Path);
+                return Bitmap.DecodeToWidth(stream, ThumbnailMaxEdge);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+
     public Task RevealAsync(InstanceScreenshot screenshot, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -59,6 +109,32 @@ public sealed class InstanceScreenshotService : IInstanceScreenshotService
         Directory.CreateDirectory(directory);
         OpenPath(directory);
         return Task.CompletedTask;
+    }
+
+    private static void WriteThumbnail(string sourcePath, string destinationPath)
+    {
+        using var input = File.OpenRead(sourcePath);
+        using var bitmap = Bitmap.DecodeToWidth(input, ThumbnailMaxEdge);
+        var tempPath = destinationPath + $".part-{Guid.NewGuid():N}";
+        try
+        {
+            bitmap.Save(tempPath, new JpegBitmapEncoderOptions { Quality = 85 });
+            File.Move(tempPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                try
+                {
+                    File.Delete(tempPath);
+                }
+                catch
+                {
+                    // ignore
+                }
+            }
+        }
     }
 
     private static void OpenPath(string path)

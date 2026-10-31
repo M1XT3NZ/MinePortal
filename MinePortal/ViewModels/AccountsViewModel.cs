@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MinePortal.Helpers;
 using MinePortal.Models;
 using MinePortal.Services;
 
@@ -27,15 +29,14 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
 
     public bool HasAccounts => Accounts.Count > 0;
 
+    public bool ShowSavedAccountsList => Accounts.Count > 1;
+
     [ObservableProperty]
     private bool _isLoadingMinecraftHead;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMinecraftHead))]
     private IImage? _minecraftHead;
-
-    [ObservableProperty]
-    private string _minecraftHeadStatus = "Sign in to load your Minecraft head.";
 
     public AccountsViewModel(
         IAuthenticationService authenticationService,
@@ -47,9 +48,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         _authenticationService.AuthenticationStatusChanged += (_, message) => SetStatusMessage(message);
     }
 
-    public string Username => CurrentAccount?.Username ?? "No account connected";
-
-    public string Email => CurrentAccount?.Email ?? "Sign in with Microsoft";
+    public string Username => CurrentAccount?.Username ?? "Not signed in";
 
     public string AvatarInitials => CreateInitials(Username);
 
@@ -61,43 +60,30 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
                                          || (CurrentAccount is not null
                                              && string.IsNullOrWhiteSpace(CurrentAccount.MinecraftAccessToken));
 
-    public string AccountStateLabel => !HasAccount
-        ? "Signed out"
-        : NeedsReauthentication
-            ? "Sign in again"
-            : "Microsoft connected";
+    public string AccountStateLabel => NeedsReauthentication
+        ? "Session expired"
+        : "Ready for online launches";
 
-    public string AccountSummary => !HasAccount
-        ? "Sign in to use your Minecraft profile, skins, and authenticated launch session."
-        : NeedsReauthentication
-            ? "Your saved account was found, but the Microsoft session could not be restored. Sign in again before launching online."
-            : "MinePortal will launch with your authenticated Java Edition profile.";
+    public string AccountSummary =>
+        "Sign in again before launching online. Your saved profile is still here.";
 
-    public string ProfileKindLabel => !HasAccount
-        ? "Offline fallback available"
-        : NeedsReauthentication
-            ? "Saved preview — session expired"
-            : "Java Edition profile";
+    public string PrimaryActionLabel => NeedsReauthentication
+        ? "Sign in again"
+        : "Refresh login";
 
-    public string AccountIdentifierLabel => HasAccount
-        ? CurrentAccount!.Id
-        : "Not available";
-
-    public string XuidLabel => !string.IsNullOrWhiteSpace(CurrentAccount?.Xuid)
-        ? CurrentAccount!.Xuid
-        : "Not available";
-
-    public string SessionExpiryLabel => CurrentAccount is null
-        ? "No active Minecraft session"
-        : CurrentAccount.MinecraftAccessTokenExpiresAt > DateTimeOffset.UtcNow
-            ? $"Valid until {CurrentAccount.MinecraftAccessTokenExpiresAt.LocalDateTime:g}"
-            : "Expired; sign in again before launching";
-
-    public string PrimaryActionLabel => !HasAccount
-        ? "Microsoft Login"
-        : NeedsReauthentication
-            ? "Sign in again"
-            : "Refresh login";
+    [RelayCommand]
+    private void OpenSupport()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(Constants.SupportUrl) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open Support: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
 
     [RelayCommand]
     private async Task InitializeAsync()
@@ -260,6 +246,7 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         }
 
         OnPropertyChanged(nameof(HasAccounts));
+        OnPropertyChanged(nameof(ShowSavedAccountsList));
     }
 
     private bool CanStartLogin()
@@ -275,16 +262,11 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
     partial void OnCurrentAccountChanged(Account? value)
     {
         OnPropertyChanged(nameof(Username));
-        OnPropertyChanged(nameof(Email));
         OnPropertyChanged(nameof(AvatarInitials));
         OnPropertyChanged(nameof(HasAccount));
         OnPropertyChanged(nameof(NeedsReauthentication));
         OnPropertyChanged(nameof(AccountStateLabel));
         OnPropertyChanged(nameof(AccountSummary));
-        OnPropertyChanged(nameof(ProfileKindLabel));
-        OnPropertyChanged(nameof(AccountIdentifierLabel));
-        OnPropertyChanged(nameof(XuidLabel));
-        OnPropertyChanged(nameof(SessionExpiryLabel));
         OnPropertyChanged(nameof(PrimaryActionLabel));
         LoginCommand.NotifyCanExecuteChanged();
         LogoutCommand.NotifyCanExecuteChanged();
@@ -321,7 +303,6 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
 
         if (account is null)
         {
-            MinecraftHeadStatus = "Sign in to load your Minecraft head.";
             IsLoadingMinecraftHead = false;
             return;
         }
@@ -329,13 +310,11 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         var imageUrl = CreateMinecraftHeadImageUrl(account);
         if (imageUrl is null)
         {
-            MinecraftHeadStatus = "Minecraft head unavailable; showing initials.";
             IsLoadingMinecraftHead = false;
             return;
         }
 
         IsLoadingMinecraftHead = true;
-        MinecraftHeadStatus = "Loading Minecraft head...";
 
         try
         {
@@ -346,16 +325,10 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
             }
 
             MinecraftHead = image;
-            MinecraftHeadStatus = image is null
-                ? "Minecraft head unavailable; showing initials."
-                : "Minecraft head loaded from your Java profile.";
         }
         catch (Exception)
         {
-            if (loadVersion == _minecraftHeadLoadVersion)
-            {
-                MinecraftHeadStatus = "Minecraft head unavailable; showing initials.";
-            }
+            // Initials fallback is enough.
         }
         finally
         {

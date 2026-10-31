@@ -35,9 +35,24 @@
                 CornerRadius="{StaticResource RadiusControl}"
                 ClipToBounds="True"
                 Background="{DynamicResource PanelBackgroundBrush}">
-            <NativeWebView x:Name="OverviewWebView"
-                           HorizontalAlignment="Stretch"
-                           VerticalAlignment="Stretch" />
+            <Panel>
+                <NativeWebView x:Name="OverviewWebView"
+                               HorizontalAlignment="Stretch"
+                               VerticalAlignment="Stretch"
+                               IsVisible="{Binding !ShowPlainFallback}" />
+                <ScrollViewer IsVisible="{Binding ShowPlainFallback}"
+                              Padding="16">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="WebView is unavailable. Showing a plain-text overview instead."
+                                   Classes="muted"
+                                   FontSize="12"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding PlainTextOverview}"
+                                   Classes="secondary"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Panel>
         </Border>
 
         <StackPanel Grid.Row="3"

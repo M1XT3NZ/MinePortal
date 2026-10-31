@@ -20,6 +20,11 @@
                         Orientation="Horizontal"
                         Spacing="8"
                         VerticalAlignment="Center">
+                <ComboBox Width="140"
+                          ItemsSource="{Binding HomeSortModes}"
+                          SelectedItem="{Binding SelectedHomeSortMode}"
+                          ToolTip.Tip="Sort library cards"
+                          IsVisible="{Binding HasInstances}" />
                 <Button Command="{Binding GoToDiscoverCommand}"
                         Classes="secondary"
                         Content="Browse packs"
@@ -76,6 +81,10 @@
                                 Content="Install matching Java"
                                 IsVisible="{Binding CanInstallCompatibleJava}"
                                 ToolTip.Tip="Download a Java runtime that matches this Minecraft version" />
+                        <Button Command="{Binding OpenSupportCommand}"
+                                Classes="ghost"
+                                Content="Support"
+                                ToolTip.Tip="Open Support on GitHub Discussions" />
                     </StackPanel>
                 </controls:CrashPanel.Actions>
             </controls:CrashPanel>
@@ -178,6 +187,10 @@
                                                            FontSize="11"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="Pinned"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               IsVisible="{Binding IsPinned}" />
                                                     <TextBlock Text="Ready"
                                                                Classes="muted"
                                                                FontSize="11"
@@ -186,6 +199,10 @@
                                                                FontSize="11"
                                                                FontWeight="SemiBold"
                                                                IsVisible="{Binding HasUpdate}" />
+                                                    <TextBlock Text="{Binding SizeLabel}"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               IsVisible="{Binding HasSizeLabel}" />
                                                 </StackPanel>
                                             </StackPanel>
                                         </StackPanel>
@@ -194,18 +211,25 @@
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <Button Command="{Binding PlayCommand}"
                                                 Classes="primary"
-                                                Content="Play"
+                                                Content="_Play"
                                                 MinWidth="72"
-                                                ToolTip.Tip="Launch Minecraft with this pack" />
+                                                ToolTip.Tip="Launch Minecraft with this pack"
+                                                AutomationProperties.Name="Play"
+                                                AutomationProperties.AccessKey="P" />
                                         <Button Command="{Binding OpenDetailsCommand}"
                                                 Classes="secondary"
                                                 Content="Details"
-                                                ToolTip.Tip="Mods, website overview, screenshots, and servers" />
+                                                ToolTip.Tip="Mods, website overview, screenshots, and servers"
+                                                AutomationProperties.Name="Pack details" />
                                         <Button Classes="ghost"
                                                 Content="More"
-                                                ToolTip.Tip="Edit settings, open folder, update, repair, or delete">
+                                                ToolTip.Tip="Edit settings, open folder, update, repair, or delete"
+                                                AutomationProperties.Name="More pack actions">
                                             <Button.Flyout>
                                                 <MenuFlyout>
+                                                    <MenuItem Header="{Binding PinMenuLabel}"
+                                                              Command="{Binding TogglePinCommand}"
+                                                              IsVisible="{Binding CanTogglePin}" />
                                                     <MenuItem Header="Edit settings"
                                                               Command="{Binding OpenSettingsCommand}" />
                                                     <MenuItem Header="Open folder"

@@ -16,6 +16,7 @@ public sealed partial class PackTileViewModel : ObservableObject
     private readonly Func<PackTileViewModel, Task>? _installUpdateAsync;
     private readonly Func<PackTileViewModel, Task>? _repairAsync;
     private readonly Func<PackTileViewModel, Task>? _deleteAsync;
+    private readonly Func<PackTileViewModel, Task>? _togglePinAsync;
     private readonly Action<PackTileViewModel> _select;
     private readonly Action<PackTileViewModel>? _openDetails;
 
@@ -30,7 +31,9 @@ public sealed partial class PackTileViewModel : ObservableObject
         Func<PackTileViewModel, Task>? repairAsync = null,
         Func<PackTileViewModel, Task>? deleteAsync = null,
         Action<PackTileViewModel>? select = null,
-        Action<PackTileViewModel>? openDetails = null)
+        Action<PackTileViewModel>? openDetails = null,
+        Func<PackTileViewModel, Task>? togglePinAsync = null,
+        bool isPinned = false)
     {
         Instance = instance;
         _remoteImageService = remoteImageService;
@@ -41,8 +44,10 @@ public sealed partial class PackTileViewModel : ObservableObject
         _installUpdateAsync = installUpdateAsync;
         _repairAsync = repairAsync;
         _deleteAsync = deleteAsync;
+        _togglePinAsync = togglePinAsync;
         _select = select ?? (_ => { });
         _openDetails = openDetails;
+        IsPinned = isPinned;
     }
 
     public MinecraftInstance Instance { get; }
@@ -97,7 +102,17 @@ public sealed partial class PackTileViewModel : ObservableObject
 
     public bool CanDelete => _deleteAsync is not null;
 
+    public bool CanTogglePin => _togglePinAsync is not null;
+
     public bool HasArtwork => Artwork is not null;
+
+    public string SizeLabel => Instance.SizeBytes > 0
+        ? FormatSize(Instance.SizeBytes)
+        : string.Empty;
+
+    public bool HasSizeLabel => !string.IsNullOrWhiteSpace(SizeLabel);
+
+    public string PinMenuLabel => IsPinned ? "Unpin from top" : "Pin to top";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasArtwork))]
@@ -105,6 +120,21 @@ public sealed partial class PackTileViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isSelected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PinMenuLabel))]
+    private bool _isPinned;
+
+    private static string FormatSize(long bytes)
+    {
+        const double kb = 1024;
+        const double mb = kb * 1024;
+        const double gb = mb * 1024;
+        return bytes >= gb ? $"{bytes / gb:0.#} GB"
+            : bytes >= mb ? $"{bytes / mb:0.#} MB"
+            : bytes >= kb ? $"{bytes / kb:0.#} KB"
+            : $"{bytes} B";
+    }
 
     public async Task LoadArtworkAsync(CancellationToken cancellationToken = default)
     {
@@ -152,4 +182,7 @@ public sealed partial class PackTileViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanDelete))]
     private Task DeleteAsync() => _deleteAsync?.Invoke(this) ?? Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(CanTogglePin))]
+    private Task TogglePinAsync() => _togglePinAsync?.Invoke(this) ?? Task.CompletedTask;
 }

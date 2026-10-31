@@ -23,6 +23,34 @@ public sealed record JavaChoice(string Path, string Label, string Detail);
 
 public sealed record LoaderKindChoice(InstanceType Type, string Label);
 
+public sealed partial class ContentUpdateItemViewModel : ObservableObject
+{
+    public ContentUpdateItemViewModel(ContentUpdateInfo info)
+    {
+        Info = info;
+        IsSelected = info.HasUpdate;
+    }
+
+    public ContentUpdateInfo Info { get; }
+
+    public string Id => Info.Id;
+
+    public string Name => Info.Name;
+
+    public string Provider => Info.Provider;
+
+    public string DetailLabel => Info.HasUpdate
+        ? $"{Info.FileName} → {Info.LatestDisplayName}"
+        : "Up to date";
+
+    public bool HasUpdate => Info.HasUpdate;
+
+    public string BadgeLabel => Info.HasUpdate ? "Update" : "Current";
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
 public sealed partial class InstanceEditorViewModel(
     IInstanceService instanceService,
     IMinecraftService minecraftService,
@@ -174,7 +202,16 @@ public sealed partial class InstanceEditorViewModel(
     private bool _isContentBusy;
 
     [ObservableProperty]
+    private bool _isCheckingContentUpdates;
+
+    [ObservableProperty]
+    private bool _isContentDropHintVisible;
+
+    [ObservableProperty]
     private string _contentStatusMessage = "Open Content to scan installed mods and worlds.";
+
+    [ObservableProperty]
+    private string _contentUpdatesStatusMessage = string.Empty;
 
     [ObservableProperty]
     private int _enabledModCount;
@@ -244,6 +281,12 @@ public sealed partial class InstanceEditorViewModel(
     public ObservableCollection<ContentMod> ModSearchResults { get; } = [];
 
     public ObservableCollection<ContentModFile> ModFiles { get; } = [];
+
+    public ObservableCollection<ContentUpdateItemViewModel> ContentUpdates { get; } = [];
+
+    public bool HasContentUpdates => ContentUpdates.Any(item => item.HasUpdate);
+
+    public bool HasContentUpdateResults => ContentUpdates.Count > 0;
 
     [ObservableProperty]
     private bool _isModBrowserVisible;
@@ -328,9 +371,15 @@ public sealed partial class InstanceEditorViewModel(
 
     public string ShaderPackSummaryLabel => ShaderPackCount == 1 ? "1 pack" : $"{ShaderPackCount} packs";
 
-    public string InstanceSizeLabel => InstanceSizeBytes > 0
-        ? InstanceContentItem.FormatSize(InstanceSizeBytes)
-        : "—";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InstanceSizeLabel))]
+    private bool _isCalculatingInstanceSize;
+
+    public string InstanceSizeLabel => IsCalculatingInstanceSize
+        ? "Calculating…"
+        : InstanceSizeBytes > 0
+            ? InstanceContentItem.FormatSize(InstanceSizeBytes)
+            : "—";
 
     public bool IsOverviewSection => SelectedSection == InstanceEditorSection.Overview;
 
@@ -752,6 +801,121 @@ public sealed partial class InstanceEditorViewModel(
     {
         await LoadSnapshotAsync(includeSizes: true);
     }
+
+    [RelayCommand(CanExecute = nameof(CanCheckContentUpdates))]
+    private async Task CheckContentUpdatesAsync()
+    {
+        var instance = SelectedEditableInstance;
+        if (instance is null)
+        {
+            return;
+        }
+
+        IsCheckingContentUpdates = true;
+        IsContentBusy = true;
+        ClearError();
+        ContentUpdatesStatusMessage = "Checking managed content for updates…";
+        try
+        {
+            var cfTask = curseForgeService.CheckContentUpdatesAsync(instance);
+            var mrTask = modrinthService.CheckContentUpdatesAsync(instance);
+            await Task.WhenAll(cfTask, mrTask);
+            var combined = cfTask.Result.Concat(mrTask.Result)
+                .GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .ToList();
+
+            ContentUpdates.Clear();
+            foreach (var item in combined)
+            {
+                ContentUpdates.Add(new ContentUpdateItemViewModel(item));
+            }
+
+            var updateCount = ContentUpdates.Count(item => item.HasUpdate);
+            ContentUpdatesStatusMessage = updateCount == 0
+                ? (ContentUpdates.Count == 0
+                    ? "No managed CurseForge/Modrinth content with project ids was found."
+                    : "Managed content is up to date.")
+                : $"{updateCount} content update{(updateCount == 1 ? "" : "s")} available.";
+            OnPropertyChanged(nameof(HasContentUpdates));
+            OnPropertyChanged(nameof(HasContentUpdateResults));
+            InstallSelectedContentUpdatesCommand.NotifyCanExecuteChanged();
+            InstallAllContentUpdatesCommand.NotifyCanExecuteChanged();
+        }
+        catch (Exception exception)
+        {
+            ContentUpdatesStatusMessage = $"Content update check failed: {exception.Message}";
+            ReportError(ContentUpdatesStatusMessage);
+        }
+        finally
+        {
+            IsCheckingContentUpdates = false;
+            IsContentBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallSelectedContentUpdates))]
+    private async Task InstallSelectedContentUpdatesAsync()
+    {
+        var selected = ContentUpdates.Where(item => item.IsSelected && item.HasUpdate).Select(item => item.Id).ToList();
+        await InstallContentUpdatesCoreAsync(selected);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallAllContentUpdates))]
+    private async Task InstallAllContentUpdatesAsync()
+    {
+        var selected = ContentUpdates.Where(item => item.HasUpdate).Select(item => item.Id).ToList();
+        await InstallContentUpdatesCoreAsync(selected);
+    }
+
+    private async Task InstallContentUpdatesCoreAsync(IReadOnlyList<string> selectedIds)
+    {
+        var instance = SelectedEditableInstance;
+        if (instance is null || selectedIds.Count == 0)
+        {
+            return;
+        }
+
+        IsContentBusy = true;
+        ClearError();
+        ContentUpdatesStatusMessage = $"Installing {selectedIds.Count} content update(s)…";
+        try
+        {
+            var cfIds = selectedIds.Where(id => id.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)).ToList();
+            var mrIds = selectedIds.Where(id => id.StartsWith("mr:", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (cfIds.Count > 0)
+            {
+                await curseForgeService.InstallContentUpdatesAsync(instance, cfIds);
+            }
+
+            if (mrIds.Count > 0)
+            {
+                await modrinthService.InstallContentUpdatesAsync(instance, mrIds);
+            }
+
+            ContentUpdatesStatusMessage = "Content updates installed.";
+            await CheckContentUpdatesAsync();
+            await LoadSnapshotAsync(includeSizes: false);
+        }
+        catch (Exception exception)
+        {
+            ContentUpdatesStatusMessage = $"Content update install failed: {exception.Message}";
+            ReportError(ContentUpdatesStatusMessage);
+        }
+        finally
+        {
+            IsContentBusy = false;
+        }
+    }
+
+    private bool CanCheckContentUpdates() =>
+        SelectedEditableInstance is not null && !IsContentBusy && !IsBusy && IsEditorReady;
+
+    private bool CanInstallSelectedContentUpdates() =>
+        CanCheckContentUpdates() && ContentUpdates.Any(item => item.IsSelected && item.HasUpdate);
+
+    private bool CanInstallAllContentUpdates() =>
+        CanCheckContentUpdates() && ContentUpdates.Any(item => item.HasUpdate);
 
     [RelayCommand(CanExecute = nameof(CanManageContent))]
     private void ShowContentCategory(string? categoryName)
@@ -1834,6 +1998,14 @@ public sealed partial class InstanceEditorViewModel(
                 ContentStatusMessage = $"{summary.EnabledModCount} mods enabled · {summary.DisabledModCount} disabled · {summary.WorldCount} worlds";
             }
 
+            if (InstanceSizeBytes <= 0 && instance.SizeBytes > 0)
+            {
+                InstanceSizeBytes = instance.SizeBytes;
+                OnPropertyChanged(nameof(InstanceSizeLabel));
+            }
+
+            IsCalculatingInstanceSize = true;
+            OnPropertyChanged(nameof(InstanceSizeLabel));
             _ = LoadInstanceSizeAsync(instance, loadVersion, cancellationToken);
         }
         catch (OperationCanceledException)
@@ -1868,14 +2040,35 @@ public sealed partial class InstanceEditorViewModel(
             }
 
             InstanceSizeBytes = sized.InstanceSizeBytes;
+            IsCalculatingInstanceSize = false;
             OnPropertyChanged(nameof(InstanceSizeLabel));
+            if (sized.InstanceSizeBytes > 0)
+            {
+                try
+                {
+                    await instanceService.SetInstanceSizeAsync(instance.Id, sized.InstanceSizeBytes, cancellationToken);
+                }
+                catch
+                {
+                    // Persisting size is best-effort for Home cards.
+                }
+            }
         }
         catch (OperationCanceledException)
         {
+            if (summaryVersion == _summaryLoadVersion)
+            {
+                IsCalculatingInstanceSize = false;
+                OnPropertyChanged(nameof(InstanceSizeLabel));
+            }
         }
         catch
         {
-            // Size is optional; keep counts already shown.
+            if (summaryVersion == _summaryLoadVersion)
+            {
+                IsCalculatingInstanceSize = false;
+                OnPropertyChanged(nameof(InstanceSizeLabel));
+            }
         }
     }
 

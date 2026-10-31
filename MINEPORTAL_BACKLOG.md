@@ -1,21 +1,13 @@
 # MinePortal backlog
 
-Items still open after the launcher-update / auth / Java / plugins slice. See also [MINEPORTAL_HANDOFF.md](MINEPORTAL_HANDOFF.md).
+Items still open after the product-features slices (update feed, Discover UX, update channels / per-mod updates, Home pin/size, screenshots/drag-drop, a11y). See also [MINEPORTAL_HANDOFF.md](MINEPORTAL_HANDOFF.md).
 
 ## Product features
 
-- Host a real public launcher update `latest.json` feed (and point Settings at it)
-- Per-mod / content updates inside an instance (not only pack-level)
-- CurseForge beta/alpha update channel choice (release-only today)
-- Live CurseForge/Modrinth category taxonomies instead of hardcoded lists
-- Discover debounce-as-you-type (Enter search already shipped)
-- Home pin / custom pack sort
 - Full i18n (Deutsch/Español/Français) — Settings currently English-only on purpose
-- Real Support URL wired into UI (still `mineportal.local` placeholder)
-- Accessibility: AutomationProperties, AccessKeys, WebView alternatives
-- Screenshot thumbnail gallery pipeline
-- Drag-drop outside the instance editor content card
-- Full instance size scan on large packs (editor currently defers)
+- Home card drag-reorder (v1 is Pin + sort dropdown)
+- Screenshot lightbox polish beyond open-file / reveal
+- Publish signed release zips and bump `updates/latest.json` for real self-update packages
 
 ## Prism / import-export
 
@@ -25,11 +17,10 @@ Items still open after the launcher-update / auth / Java / plugins slice. See al
 - Import format version migration beyond v1
 - More Prism edge cases: Java path from `instance.cfg`, duplicate names, partial shared-copy failure UX
 
-## Residual gaps from this slice
+## Residual gaps
 
 - True OS-level plugin security sandbox (current “sandbox” is ALC enable/disable/unload only)
 - Live MSAL / WebView end-to-end login tests (unit coverage uses fakes + redirect matcher)
-- Hosted production update feed beyond the Settings URL placeholder
 
 ## Tests still thin
 
@@ -51,7 +42,6 @@ Items still open after the launcher-update / auth / Java / plugins slice. See al
 
 - Security review of DPAPI token store + WebView external links
 - Production Microsoft client ID handling
-- Drop unused placeholder constants / dead preview code
 
 ## Performance
 

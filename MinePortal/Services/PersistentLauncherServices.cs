@@ -257,6 +257,35 @@ public sealed class InstanceService(
         }
     }
 
+    public async Task<MinecraftInstance> SetInstanceSizeAsync(
+        string instanceId,
+        long sizeBytes,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var index = store.Instances.FindIndex(instance => instance.Id == instanceId);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Instance '{instanceId}' was not found.");
+            }
+
+            var updated = store.Instances[index] with
+            {
+                SizeBytes = Math.Max(0, sizeBytes)
+            };
+            store.Instances[index] = updated;
+            await SaveStoreAsync(store, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<MinecraftInstance> UpdateCurseForgeMetadataAsync(
         string instanceId,
         int curseForgeFileId,

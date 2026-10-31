@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MinePortal.Helpers;
 using MinePortal.Models;
 using MinePortal.Services;
 
@@ -28,6 +29,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private readonly IInstanceIconCacheService _iconCacheService;
     private bool _isSubscribedToAccount;
     private bool _isSubscribedToLaunchEvents;
+    private bool _suppressHomeSortPersist;
     private bool _iconBackfillStarted;
     private bool _disposed;
     private CancellationTokenSource? _maintenanceCancellationSource;
@@ -65,6 +67,9 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     [ObservableProperty]
     private string? _compatibleJavaVersionId;
+
+    [ObservableProperty]
+    private string _selectedHomeSortMode = "LastPlayed";
 
     public HomeViewModel(
         IInstanceService instanceService,
@@ -104,6 +109,8 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     public string? PendingSelectedInstanceId { get; set; }
 
     public ObservableCollection<PackTileViewModel> InstanceTiles { get; } = [];
+
+    public ObservableCollection<string> HomeSortModes { get; } = ["LastPlayed", "Name", "PinnedFirst"];
 
     public bool HasInstances => InstanceTiles.Count > 0;
 
@@ -522,6 +529,20 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         CompatibleJavaVersionId = null;
     }
 
+    [RelayCommand]
+    private void OpenSupport()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(Constants.SupportUrl) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not open Support: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanCancelMaintenance))]
     private void CancelMaintenance()
     {
@@ -603,25 +624,28 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private async Task RefreshInstancesAsync(string? selectedInstanceId = null)
     {
         var instances = await _instanceService.GetInstancesAsync();
+        var settings = await _settingsService.LoadAsync();
+        _suppressHomeSortPersist = true;
+        try
+        {
+            SelectedHomeSortMode = NormalizeHomeSortMode(settings.HomeSortMode);
+        }
+        finally
+        {
+            _suppressHomeSortPersist = false;
+        }
+
+        var pinned = new HashSet<string>(
+            settings.PinnedInstanceIds ?? [],
+            StringComparer.OrdinalIgnoreCase);
         var previousSelectedId = selectedInstanceId ?? SelectedTile?.Instance.Id;
 
         InstanceTiles.Clear();
         const int immediateArtworkBudget = 8;
         var index = 0;
-        foreach (var instance in instances.OrderByDescending(candidate => candidate.LastPlayed ?? DateTimeOffset.MinValue))
+        foreach (var instance in SortInstances(instances, settings, pinned))
         {
-            var tile = new PackTileViewModel(
-                instance,
-                _remoteImageService,
-                LaunchInstanceAsync,
-                OpenInstanceFolderAsync,
-                OpenInstanceSettingsAsync,
-                CheckUpdatesAsync,
-                InstallUpdateAsync,
-                RepairInstanceAsync,
-                DeleteInstanceAsync,
-                SelectTile,
-                OpenDetailsForTile);
+            var tile = CreateTile(instance, pinned.Contains(instance.Id));
             InstanceTiles.Add(tile);
             if (index < immediateArtworkBudget
                 || string.Equals(instance.Id, previousSelectedId, StringComparison.OrdinalIgnoreCase))
@@ -642,6 +666,103 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         }
 
         NotifyHomeState();
+    }
+
+    private PackTileViewModel CreateTile(MinecraftInstance instance, bool isPinned) =>
+        new(
+            instance,
+            _remoteImageService,
+            LaunchInstanceAsync,
+            OpenInstanceFolderAsync,
+            OpenInstanceSettingsAsync,
+            CheckUpdatesAsync,
+            InstallUpdateAsync,
+            RepairInstanceAsync,
+            DeleteInstanceAsync,
+            SelectTile,
+            OpenDetailsForTile,
+            TogglePinAsync,
+            isPinned);
+
+    private static string NormalizeHomeSortMode(string? mode) =>
+        mode switch
+        {
+            "Name" => "Name",
+            "PinnedFirst" => "PinnedFirst",
+            _ => "LastPlayed"
+        };
+
+    private static IEnumerable<MinecraftInstance> SortInstances(
+        IReadOnlyList<MinecraftInstance> instances,
+        LauncherSettings settings,
+        IReadOnlySet<string> pinned)
+    {
+        var mode = NormalizeHomeSortMode(settings.HomeSortMode);
+        return mode switch
+        {
+            "Name" => instances
+                .OrderByDescending(instance => pinned.Contains(instance.Id))
+                .ThenBy(instance => instance.Name, StringComparer.OrdinalIgnoreCase),
+            "PinnedFirst" => instances
+                .OrderByDescending(instance => pinned.Contains(instance.Id))
+                .ThenByDescending(instance => instance.LastPlayed ?? DateTimeOffset.MinValue)
+                .ThenBy(instance => instance.Name, StringComparer.OrdinalIgnoreCase),
+            _ => instances
+                .OrderByDescending(instance => pinned.Contains(instance.Id))
+                .ThenByDescending(instance => instance.LastPlayed ?? DateTimeOffset.MinValue)
+                .ThenBy(instance => instance.Name, StringComparer.OrdinalIgnoreCase)
+        };
+    }
+
+    private async Task TogglePinAsync(PackTileViewModel tile)
+    {
+        try
+        {
+            var settings = await _settingsService.LoadAsync();
+            settings.PinnedInstanceIds ??= [];
+            if (settings.PinnedInstanceIds.Contains(tile.Instance.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                settings.PinnedInstanceIds.RemoveAll(id =>
+                    string.Equals(id, tile.Instance.Id, StringComparison.OrdinalIgnoreCase));
+            }
+            else
+            {
+                settings.PinnedInstanceIds.Add(tile.Instance.Id);
+            }
+
+            await _settingsService.SaveAsync(settings);
+            await RefreshInstancesAsync(tile.Instance.Id);
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not update pin: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+    }
+
+    partial void OnSelectedHomeSortModeChanged(string value)
+    {
+        if (_suppressHomeSortPersist)
+        {
+            return;
+        }
+
+        _ = PersistHomeSortModeAsync(value);
+    }
+
+    private async Task PersistHomeSortModeAsync(string mode)
+    {
+        try
+        {
+            var settings = await _settingsService.LoadAsync();
+            settings.HomeSortMode = NormalizeHomeSortMode(mode);
+            await _settingsService.SaveAsync(settings);
+            await RefreshInstancesAsync(SelectedTile?.Instance.Id);
+        }
+        catch
+        {
+            // Sort persistence is best-effort.
+        }
     }
 
     private void SelectTile(PackTileViewModel tile)
@@ -1248,18 +1369,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 }
 
                 var wasSelected = ReferenceEquals(SelectedTile, tile);
-                var refreshed = new PackTileViewModel(
-                    updated,
-                    _remoteImageService,
-                    LaunchInstanceAsync,
-                    OpenInstanceFolderAsync,
-                    OpenInstanceSettingsAsync,
-                    CheckUpdatesAsync,
-                    InstallUpdateAsync,
-                    RepairInstanceAsync,
-                    DeleteInstanceAsync,
-                    SelectTile,
-                    OpenDetailsForTile);
+                var refreshed = CreateTile(updated, tile.IsPinned);
                 InstanceTiles[index] = refreshed;
                 if (wasSelected)
                 {

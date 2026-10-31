@@ -197,7 +197,8 @@ public sealed class ModrinthUpdateServiceTests : IDisposable
             instanceService,
             new InstanceIconCacheService(httpClient, paths),
             new NoopDownloadReporter(),
-            paths);
+            paths,
+            new TestSettingsService());
     }
 
     private static HttpResponseMessage JsonResponse(object payload)
@@ -299,6 +300,15 @@ public sealed class ModrinthUpdateServiceTests : IDisposable
         public void CancelOperation(string operationId, string logMessage)
         {
         }
+    }
+
+    private sealed class TestSettingsService : ISettingsService
+    {
+        public Task<LauncherSettings> LoadAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new LauncherSettings());
+
+        public Task SaveAsync(LauncherSettings settings, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 
     private sealed class TestAppDataPaths(string rootDirectory) : IAppDataPaths

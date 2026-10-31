@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia;
+using Avalonia.Media;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,7 +15,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly IAuthenticationService _authenticationService;
     private readonly ISettingsService _settingsService;
     private readonly ILauncherUpdateService _launcherUpdateService;
+    private readonly IRemoteImageService _remoteImageService;
     private bool _startupCompleted;
+    private int _accountHeadLoadVersion;
 
     [ObservableProperty]
     private ViewModelBase? _currentViewModel;
@@ -41,23 +44,28 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasLauncherUpdateBanner))]
     private string _launcherUpdateBanner = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAccountHead))]
+    private IImage? _accountHead;
+
     public MainWindowViewModel(
         INavigationService navigationService,
         IAuthenticationService authenticationService,
         ISettingsService settingsService,
-        ILauncherUpdateService launcherUpdateService)
+        ILauncherUpdateService launcherUpdateService,
+        IRemoteImageService remoteImageService)
     {
         _navigationService = navigationService;
         _authenticationService = authenticationService;
         _settingsService = settingsService;
         _launcherUpdateService = launcherUpdateService;
+        _remoteImageService = remoteImageService;
 
         NavigationItems =
         [
             new("Home", "Home", typeof(HomeViewModel), Navigate),
             new("Browse", "Browse", typeof(ModpacksViewModel), Navigate),
             new("Downloads", "Down", typeof(DownloadsViewModel), Navigate),
-            new("Account", "Acct", typeof(AccountsViewModel), Navigate),
             new("Settings", "Set", typeof(SettingsViewModel), Navigate)
         ];
 
@@ -76,10 +84,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public ObservableCollection<NavigationItemViewModel> NavigationItems { get; }
 
     public string AccountDisplayName => CurrentAccount is null
-        ? "Not signed in"
+        ? "Sign in"
         : CurrentAccount.NeedsReauthentication
-            ? $"{CurrentAccount.Username} (sign in)"
+            ? $"{CurrentAccount.Username} · renew"
             : CurrentAccount.Username;
+
+    public string AccountInitials => CreateInitials(CurrentAccount?.Username ?? "?");
+
+    public string AccountButtonTooltip => CurrentAccount is null
+        ? "Sign in with Microsoft"
+        : "Open account";
 
     public string PageDescription => CurrentViewModel switch
     {
@@ -92,6 +106,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         InstanceEditorViewModel => "Name, version, mods, Java, and advanced options.",
         _ => "Install packs, play Minecraft, and manage your library."
     };
+
+    public bool HasAccountHead => AccountHead is not null;
 
     public bool IsAccountSignedIn => CurrentAccount is not null && !CurrentAccount.NeedsReauthentication;
 
@@ -141,7 +157,75 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     partial void OnCurrentAccountChanged(Account? value)
     {
         OnPropertyChanged(nameof(AccountDisplayName));
+        OnPropertyChanged(nameof(AccountInitials));
+        OnPropertyChanged(nameof(AccountButtonTooltip));
         OnPropertyChanged(nameof(IsAccountSignedIn));
+        _ = LoadAccountHeadAsync(value);
+    }
+
+    private async Task LoadAccountHeadAsync(Account? account)
+    {
+        var loadVersion = ++_accountHeadLoadVersion;
+        AccountHead = null;
+        if (account is null)
+        {
+            return;
+        }
+
+        var imageUrl = CreateMinecraftHeadImageUrl(account);
+        if (imageUrl is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var image = await _remoteImageService.LoadAsync(imageUrl);
+            if (loadVersion != _accountHeadLoadVersion)
+            {
+                return;
+            }
+
+            AccountHead = image;
+        }
+        catch
+        {
+            // Initials fallback is enough in the shell.
+        }
+    }
+
+    private static string? CreateMinecraftHeadImageUrl(Account account)
+    {
+        if (!string.IsNullOrWhiteSpace(account.SkinImagePath)
+            && Uri.TryCreate(account.SkinImagePath, UriKind.Absolute, out var skinImageUri)
+            && skinImageUri.Scheme is "http" or "https")
+        {
+            return skinImageUri.AbsoluteUri;
+        }
+
+        var compact = account.Id?.Trim().Replace("-", string.Empty, StringComparison.Ordinal);
+        if (compact is null || compact.Length != 32 || !compact.All(Uri.IsHexDigit))
+        {
+            return null;
+        }
+
+        return $"https://avatars.oc.tc/renders/head/{compact.ToLowerInvariant()}.png?scale=8&overlay";
+    }
+
+    private static string CreateInitials(string value)
+    {
+        var parts = value.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0)
+        {
+            return "?";
+        }
+
+        if (parts.Length == 1)
+        {
+            return parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+        }
+
+        return string.Concat(parts[0].AsSpan(0, 1), parts[1].AsSpan(0, 1)).ToUpperInvariant();
     }
 
     partial void OnCurrentViewModelChanged(ViewModelBase? value)
@@ -280,10 +364,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         else if (item.ViewModelType == typeof(DownloadsViewModel))
         {
             _navigationService.NavigateTo<DownloadsViewModel>();
-        }
-        else if (item.ViewModelType == typeof(AccountsViewModel))
-        {
-            _navigationService.NavigateTo<AccountsViewModel>();
         }
         else if (item.ViewModelType == typeof(SettingsViewModel))
         {

@@ -27,6 +27,10 @@ public sealed partial class ModpackCardViewModel(
 
     public string DownloadCountLabel => FormatDownloadCount(Modpack.DownloadCount);
 
+    public string ResultMetaLabel => $"{Category} · MC {MinecraftVersion} · {DownloadCountLabel}";
+
+    public string MinecraftVersionLabel => $"Minecraft {MinecraftVersion}";
+
     public bool HasArtwork => Artwork is not null;
 
     public string Initials

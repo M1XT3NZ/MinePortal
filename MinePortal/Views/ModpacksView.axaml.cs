@@ -25,6 +25,7 @@ public partial class ModpacksView : InitializableUserControl
             return;
         }
 
+        // Enter runs immediately (cancels debounce) via SearchCommand → SearchNowAsync.
         if (viewModel.SearchCommand.CanExecute(null))
         {
             viewModel.SearchCommand.Execute(null);

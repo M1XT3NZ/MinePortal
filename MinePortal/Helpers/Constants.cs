@@ -9,9 +9,12 @@ public static class Constants
     public static string ApplicationVersion { get; } = ResolveApplicationVersion();
 
     public const string DefaultMinecraftDirectoryName = ".mineportal";
-    public const string SupportUrl = "https://mineportal.local";
-    // Placeholder until a real hosted feed exists. Override via Settings.UpdateManifestUrl.
-    public const string DefaultUpdateManifestUrl = "https://mineportal.local/updates/latest.json";
+
+    public const string SupportUrl = "https://github.com/M1XT3NZ/MinePortal/discussions";
+
+    // GitHub-hosted feed from updates/latest.json on main. Override via Settings.UpdateManifestUrl.
+    public const string DefaultUpdateManifestUrl =
+        "https://raw.githubusercontent.com/M1XT3NZ/MinePortal/main/updates/latest.json";
 
     private static string ResolveApplicationVersion()
     {
