@@ -32,6 +32,11 @@
                         Classes="ghost"
                         Content="Check updates"
                         ToolTip.Tip="Look for newer files on every CurseForge/Modrinth pack" />
+                <Button Command="{Binding InstallAllUpdatesCommand}"
+                        Classes="secondary"
+                        Content="{Binding InstallAllUpdatesLabel}"
+                        IsVisible="{Binding CanInstallAllUpdates}"
+                        ToolTip.Tip="Download and install every pack that currently has an update badge" />
                 <Button Classes="ghost"
                         Content="Import / export"
                         ToolTip.Tip="Import archives or Prism folders, or export the selected pack">

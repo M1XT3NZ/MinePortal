@@ -141,6 +141,18 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     public bool CanCheckAllUpdates =>
         !IsBusy && InstanceTiles.Any(tile => tile.CanCheckUpdates);
 
+    public bool CanInstallAllUpdates =>
+        !IsBusy && InstanceTiles.Any(tile => tile.CanInstallUpdate);
+
+    public string InstallAllUpdatesLabel
+    {
+        get
+        {
+            var count = InstanceTiles.Count(tile => tile.CanInstallUpdate);
+            return count <= 0 ? "Install updates" : $"Install updates ({count})";
+        }
+    }
+
     [RelayCommand]
     private async Task InitializeAsync()
     {
@@ -578,6 +590,14 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         CancelMaintenanceCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanCheckAllUpdates));
         CheckAllUpdatesCommand.NotifyCanExecuteChanged();
+        NotifyBulkUpdateCommands();
+    }
+
+    private void NotifyBulkUpdateCommands()
+    {
+        OnPropertyChanged(nameof(CanInstallAllUpdates));
+        OnPropertyChanged(nameof(InstallAllUpdatesLabel));
+        InstallAllUpdatesCommand.NotifyCanExecuteChanged();
     }
 
     private async Task RefreshInstancesAsync(string? selectedInstanceId = null)
@@ -798,6 +818,102 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             IsBusy = false;
             EndMaintenanceOperation();
             CheckAllUpdatesCommand.NotifyCanExecuteChanged();
+            NotifyBulkUpdateCommands();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallAllUpdates))]
+    private async Task InstallAllUpdatesAsync()
+    {
+        var targets = InstanceTiles
+            .Where(tile => tile.CanInstallUpdate)
+            .Select(tile => tile.Instance)
+            .ToList();
+        if (targets.Count == 0)
+        {
+            StatusMessage = "No packs are marked for update.";
+            return;
+        }
+
+        var names = string.Join(
+            Environment.NewLine,
+            targets.Select(instance => $"• {instance.Name}"));
+        try
+        {
+            var confirmed = await _confirmationDialogService.ConfirmActionAsync(
+                "Install pack updates",
+                $"Install updates for {targets.Count} pack{(targets.Count == 1 ? string.Empty : "s")}?",
+                $"Each pack will download and apply its latest compatible update. Progress shows on Downloads.{Environment.NewLine}{Environment.NewLine}{names}",
+                "Install all updates",
+                destructive: false);
+            if (!confirmed)
+            {
+                StatusMessage = "Bulk update cancelled.";
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not confirm bulk update: {exception.Message}";
+            ReportError(StatusMessage);
+            return;
+        }
+
+        ClearError();
+        var cancellationToken = BeginMaintenanceOperation();
+        IsBusy = true;
+        var installed = 0;
+        var failed = 0;
+        string? focusId = SelectedTile?.Instance.Id;
+        try
+        {
+            for (var index = 0; index < targets.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var instance = targets[index];
+                StatusMessage =
+                    $"Installing updates ({index + 1}/{targets.Count}): {instance.Name}. Progress is available on Downloads.";
+                try
+                {
+                    var updated = await InstallUpdateForInstanceAsync(instance, cancellationToken);
+                    installed++;
+                    focusId = updated.Id;
+                    await RefreshInstancesAsync(updated.Id);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    failed++;
+                    ReportError($"{instance.Name}: {exception.Message}");
+                    await RefreshInstancesAsync(instance.Id);
+                }
+            }
+
+            StatusMessage = failed == 0
+                ? $"Installed updates for {installed} pack{(installed == 1 ? string.Empty : "s")}."
+                : $"Installed {installed} update{(installed == 1 ? string.Empty : "s")}; {failed} failed.";
+            if (focusId is not null)
+            {
+                await RefreshInstancesAsync(focusId);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Bulk update cancelled.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Bulk update failed: {exception.Message}";
+            ReportError(StatusMessage);
+        }
+        finally
+        {
+            IsBusy = false;
+            EndMaintenanceOperation();
+            NotifyBulkUpdateCommands();
         }
     }
 
@@ -1073,6 +1189,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         ExportPlainGameFilesCommand.NotifyCanExecuteChanged();
         ExportPrismFolderCommand.NotifyCanExecuteChanged();
         CheckAllUpdatesCommand.NotifyCanExecuteChanged();
+        NotifyBulkUpdateCommands();
     }
 
     private async Task BackfillMissingIconsAsync()

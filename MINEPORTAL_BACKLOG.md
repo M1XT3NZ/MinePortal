@@ -5,9 +5,7 @@ Items still open after the launcher-update / auth / Java / plugins slice. See al
 ## Product features
 
 - Host a real public launcher update `latest.json` feed (and point Settings at it)
-- Install available pack updates for the user’s library (user action / optional bulk install with confirms)
 - Per-mod / content updates inside an instance (not only pack-level)
-- Bulk install for packs that already have update badges
 - CurseForge beta/alpha update channel choice (release-only today)
 - Live CurseForge/Modrinth category taxonomies instead of hardcoded lists
 - Discover debounce-as-you-type (Enter search already shipped)
@@ -44,7 +42,7 @@ Items still open after the launcher-update / auth / Java / plugins slice. See al
 
 ## Packaging / CI / docs polish
 
-- LICENSE and user-facing docs beyond README
+- User-facing docs beyond README
 - Publish/installer/signing/multi-RID pipeline
 - Coverlet coverage gates
 - Cross-platform validation (Linux/macOS WebView, pickers, MSAL, packaging beyond WinExe)

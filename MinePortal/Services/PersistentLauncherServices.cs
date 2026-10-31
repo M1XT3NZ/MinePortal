@@ -624,18 +624,7 @@ public sealed class InstanceService(
         return jsonFileStore.WriteAsync(appDataPaths.InstancesFilePath, store, cancellationToken);
     }
 
-    private static InstanceStoreDocument CreateDefaultStore()
-    {
-        return new InstanceStoreDocument
-        {
-            Instances =
-            [
-                new("vanilla-1218", "Survival 1.21", InstanceType.Vanilla, "1.21.8", null, null, DateTimeOffset.Now.AddHours(-9), 1_280_000_000, true, false),
-                new("atm10", "All the Mods 10", InstanceType.CurseForge, "1.21.1", "NeoForge 21.1.90", null, DateTimeOffset.Now.AddDays(-2), 8_900_000_000, true, true),
-                new("better-mc", "Better MC", InstanceType.CurseForge, "1.20.1", "Forge 47.3.0", null, DateTimeOffset.Now.AddDays(-6), 6_200_000_000, true, false)
-            ]
-        };
-    }
+    private static InstanceStoreDocument CreateDefaultStore() => new();
 
     private static MinecraftInstance ApplyLoaderConfiguration(
         MinecraftInstance instance,

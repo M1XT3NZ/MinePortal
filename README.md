@@ -2,6 +2,8 @@
 
 Cross-platform Minecraft launcher built with .NET 9 and Avalonia. Home-centric library, CurseForge/Modrinth Discover, downloads queue, Microsoft multi-account auth, pack update/repair, Prism import/export, and a plugin host.
 
+Licensed under the [MIT License](LICENSE).
+
 ## Build and run
 
 ```bash
