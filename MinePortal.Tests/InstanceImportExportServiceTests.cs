@@ -271,6 +271,121 @@ public sealed class InstanceImportExportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportFromPrismFolder_AcceptsDotMinecraftGameDirectory()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var folder = Path.Combine(_tempDirectory, "dot-mc");
+        Directory.CreateDirectory(Path.Combine(folder, ".minecraft", "mods"));
+        await File.WriteAllTextAsync(Path.Combine(folder, ".minecraft", "mods", "a.jar"), "mod");
+        await File.WriteAllTextAsync(Path.Combine(folder, "instance.cfg"), "name=Dot Minecraft");
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.20.1" },
+                { "uid": "net.neoforged", "version": "21.1.1" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal("Dot Minecraft", imported.Name);
+        Assert.Equal(InstanceType.NeoForge, imported.Type);
+        Assert.Equal("21.1.1", imported.ModLoaderVersion);
+        Assert.True(File.Exists(Path.Combine(imported.GameDirectory, "mods", "a.jar")));
+    }
+
+    [Fact]
+    public async Task ImportFromPrismFolder_MapsUnknownLoaderUidToVanilla()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var folder = Path.Combine(_tempDirectory, "unknown-loader");
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "instance.cfg"), "name=Unknown Loader");
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.21.1" },
+                { "uid": "com.example.unknown-loader", "version": "1.0.0" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal(InstanceType.Vanilla, imported.Type);
+        Assert.Null(imported.ModLoaderVersion);
+    }
+
+    [Fact]
+    public async Task ImportFromPrismFolder_MapsQuiltLoader()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var folder = Path.Combine(_tempDirectory, "quilt");
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "instance.cfg"), "name=Quilt Pack");
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.21.1" },
+                { "uid": "org.quiltmc.quilt-loader", "version": "0.26.0" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal(InstanceType.Quilt, imported.Type);
+        Assert.Equal("0.26.0", imported.ModLoaderVersion);
+    }
+
+    [Fact]
+    public async Task ImportAsync_PlainGameZip_WithoutInstanceJson()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var staging = Path.Combine(_tempDirectory, "plain-stage");
+        Directory.CreateDirectory(Path.Combine(staging, "mods"));
+        await File.WriteAllTextAsync(Path.Combine(staging, "mods", "plain.jar"), "plain-mod");
+        await File.WriteAllTextAsync(Path.Combine(staging, "options.txt"), "fov:70");
+        var archivePath = Path.Combine(_tempDirectory, "plain-game.zip");
+        System.IO.Compression.ZipFile.CreateFromDirectory(staging, archivePath);
+
+        var imported = await importExport.ImportAsync(archivePath);
+
+        Assert.Equal("plain-game", imported.Name);
+        Assert.Equal("unknown", imported.MinecraftVersion);
+        Assert.Equal(InstanceType.Vanilla, imported.Type);
+        Assert.True(File.Exists(Path.Combine(imported.GameDirectory, "mods", "plain.jar")));
+    }
+
+    [Fact]
+    public async Task ImportFromPrismInstancesRoot_AcceptsInstancesFolderDirectly()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var instancesRoot = Path.Combine(_tempDirectory, "instances-only");
+        await CreatePrismInstanceAsync(Path.Combine(instancesRoot, "One"), "One", "1.20.1");
+        await CreatePrismInstanceAsync(Path.Combine(instancesRoot, "Two"), "Two", "1.20.1");
+
+        var imported = await importExport.ImportFromPrismInstancesRootAsync(instancesRoot);
+
+        Assert.Equal(2, imported.Count);
+    }
+
+    [Fact]
     public async Task ImportAsync_RejectsMissingSchema()
     {
         var paths = new TestAppDataPaths(_tempDirectory);

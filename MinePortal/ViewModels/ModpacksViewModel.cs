@@ -109,8 +109,73 @@ public sealed partial class ModpacksViewModel(
     [RelayCommand]
     private async Task InitializeAsync()
     {
+        await RestoreDiscoverStateAsync();
         await PopulateMinecraftVersionsAsync();
         await SearchAsync();
+    }
+
+    private async Task RestoreDiscoverStateAsync()
+    {
+        try
+        {
+            var settings = await settingsService.LoadAsync();
+            _suppressCategorySearch = true;
+            _suppressFilterSearch = true;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(settings.DiscoverProvider)
+                    && Providers.Contains(settings.DiscoverProvider))
+                {
+                    SelectedProvider = settings.DiscoverProvider;
+                }
+
+                RefreshCategoriesForProvider();
+                SearchQuery = settings.DiscoverSearchQuery ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(settings.DiscoverCategory)
+                    && Categories.Contains(settings.DiscoverCategory))
+                {
+                    SelectedCategory = settings.DiscoverCategory;
+                }
+
+                if (!string.IsNullOrWhiteSpace(settings.DiscoverMinecraftVersion))
+                {
+                    SelectedMinecraftVersion = settings.DiscoverMinecraftVersion;
+                }
+
+                if (!string.IsNullOrWhiteSpace(settings.DiscoverModLoader)
+                    && ModLoaders.Contains(settings.DiscoverModLoader))
+                {
+                    SelectedModLoader = settings.DiscoverModLoader;
+                }
+            }
+            finally
+            {
+                _suppressCategorySearch = false;
+                _suppressFilterSearch = false;
+            }
+        }
+        catch
+        {
+            // Discover restore is best-effort.
+        }
+    }
+
+    private async Task PersistDiscoverStateAsync()
+    {
+        try
+        {
+            var settings = await settingsService.LoadAsync();
+            settings.DiscoverProvider = SelectedProvider;
+            settings.DiscoverSearchQuery = SearchQuery ?? string.Empty;
+            settings.DiscoverCategory = SelectedCategory;
+            settings.DiscoverMinecraftVersion = SelectedMinecraftVersion;
+            settings.DiscoverModLoader = SelectedModLoader;
+            await settingsService.SaveAsync(settings);
+        }
+        catch
+        {
+            // Discover persistence is best-effort.
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanSearch))]
@@ -150,6 +215,7 @@ public sealed partial class ModpacksViewModel(
             _resultOffset = 0;
             CanLoadMore = false;
             StatusMessage = $"Searching {SelectedProvider}...";
+            await PersistDiscoverStateAsync();
         }
         else
         {

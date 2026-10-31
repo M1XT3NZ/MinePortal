@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - name: Build
+        run: dotnet build MinePortal.sln -warnaserror -c Release
+      - name: Test
+        run: dotnet test MinePortal.sln -warnaserror -c Release --no-build
+        env:
+          MINEPORTAL_CURSEFORGE_API_KEY: ${{ secrets.MINEPORTAL_CURSEFORGE_API_KEY }}

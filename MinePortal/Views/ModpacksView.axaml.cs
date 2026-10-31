@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MinePortal.ViewModels;
@@ -15,6 +16,20 @@ public partial class ModpacksView : InitializableUserControl
         AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(AttachScrollListener, DispatcherPriority.Loaded);
         DetachedFromVisualTree += (_, _) => DetachScrollListener();
         ModpackResultsList.TemplateApplied += (_, _) => AttachScrollListener();
+    }
+
+    private void OnSearchQueryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || DataContext is not ModpacksViewModel viewModel)
+        {
+            return;
+        }
+
+        if (viewModel.SearchCommand.CanExecute(null))
+        {
+            viewModel.SearchCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private void AttachScrollListener()

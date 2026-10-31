@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Helpers;
@@ -49,7 +51,13 @@ public sealed partial class SettingsViewModel(
 
     public ObservableCollection<string> Themes { get; } = ["Dark", "Light", "System"];
 
-    public ObservableCollection<string> Languages { get; } = ["English", "Deutsch", "Español", "Français"];
+    // Localization is not implemented yet — keep Settings honest.
+    public ObservableCollection<string> Languages { get; } = ["English"];
+
+    public string LanguageAvailabilityNote => "English only for now. Additional languages will ship with localization.";
+
+    public bool HasUpdateReleaseNotes =>
+        !string.IsNullOrWhiteSpace(UpdateCheckResult?.ReleaseNotes);
 
     public ObservableCollection<JavaInstallation> JavaInstallations { get; } = [];
 
@@ -66,6 +74,8 @@ public sealed partial class SettingsViewModel(
     private async Task InitializeAsync()
     {
         Settings = await settingsService.LoadAsync();
+        Settings.Language = "English";
+        ApplyTheme(Settings.Theme);
         await RefreshJavaInstallationsAsync();
         await RefreshPluginsAsync();
         if (Settings.EnableAutomaticUpdates)
@@ -308,7 +318,9 @@ public sealed partial class SettingsViewModel(
             Settings.JavaExecutablePath = SelectedJavaInstallation.Path;
         }
 
+        Settings.Language = "English";
         await settingsService.SaveAsync(Settings);
+        ApplyTheme(Settings.Theme);
         StatusMessage = "Settings saved.";
     }
 
@@ -321,7 +333,22 @@ public sealed partial class SettingsViewModel(
     partial void OnUpdateCheckResultChanged(LauncherUpdateCheckResult? value)
     {
         OnPropertyChanged(nameof(CanOpenUpdateDownload));
+        OnPropertyChanged(nameof(HasUpdateReleaseNotes));
         OpenUpdateDownloadCommand.NotifyCanExecuteChanged();
         DownloadUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    private static void ApplyTheme(string theme)
+    {
+        if (Application.Current is null)
+        {
+            return;
+        }
+
+        Application.Current.RequestedThemeVariant = theme.Equals("System", StringComparison.OrdinalIgnoreCase)
+            ? ThemeVariant.Default
+            : theme.Equals("Light", StringComparison.OrdinalIgnoreCase)
+                ? ThemeVariant.Light
+                : ThemeVariant.Dark;
     }
 }

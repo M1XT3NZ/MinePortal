@@ -36,14 +36,56 @@ public sealed class HomeViewModelTests
         Assert.Empty(viewModel.InstanceTiles);
     }
 
-    private static HomeViewModel CreateViewModel(bool confirmDeletion, Action onDelete)
+    [Fact]
+    public async Task CheckAllUpdates_ReportsHowManyPacksHaveUpdates()
     {
-        var instances = new List<MinecraftInstance> { CreateInstance() };
+        var pack = CreateCurseForgeInstance();
+        var instances = new List<MinecraftInstance> { pack };
+        var viewModel = CreateViewModel(
+            confirmDeletion: true,
+            () => { },
+            instances,
+            curseForgeHandler: (method, args) => method.Name switch
+            {
+                nameof(ICurseForgeService.CheckForUpdatesAsync) =>
+                    Task.FromResult(MarkHasUpdate(instances, (MinecraftInstance)args![0]!)),
+                _ => throw new NotSupportedException(method.Name)
+            });
 
-        var instanceService = CreateProxy<IInstanceService>((method, _) => method.Name switch
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        Assert.True(viewModel.CanCheckAllUpdates);
+
+        await viewModel.CheckAllUpdatesCommand.ExecuteAsync(null);
+
+        Assert.Equal("1 of 1 packs have updates.", viewModel.StatusMessage);
+        Assert.True(instances[0].HasUpdate);
+    }
+
+    private static MinecraftInstance MarkHasUpdate(List<MinecraftInstance> instances, MinecraftInstance source)
+    {
+        var updated = source with { HasUpdate = true };
+        var index = instances.FindIndex(candidate => candidate.Id == source.Id);
+        if (index >= 0)
+        {
+            instances[index] = updated;
+        }
+
+        return updated;
+    }
+
+    private static HomeViewModel CreateViewModel(
+        bool confirmDeletion,
+        Action onDelete,
+        List<MinecraftInstance>? seedInstances = null,
+        Func<MethodInfo, object?[]?, object?>? curseForgeHandler = null)
+    {
+        var instances = seedInstances ?? [CreateInstance()];
+
+        var instanceService = CreateProxy<IInstanceService>((method, args) => method.Name switch
         {
             nameof(IInstanceService.DeleteInstanceAsync) => DeleteAsync(),
             nameof(IInstanceService.GetInstancesAsync) => Task.FromResult<IReadOnlyList<MinecraftInstance>>(instances.ToList()),
+            nameof(IInstanceService.SetInstanceUpdateStateAsync) => SetUpdate((string)args![0]!, (bool)args[1]!),
             _ => throw new NotSupportedException(method.Name)
         });
 
@@ -86,6 +128,16 @@ public sealed class HomeViewModelTests
             throw new NotSupportedException(method.Name);
         });
 
+        var curseForge = curseForgeHandler is null
+            ? Unused<ICurseForgeService>()
+            : CreateProxy<ICurseForgeService>(curseForgeHandler);
+
+        var iconCache = CreateProxy<IInstanceIconCacheService>((method, _) => method.Name switch
+        {
+            nameof(IInstanceIconCacheService.EnsureCachedAsync) => Task.FromResult<string?>(null),
+            _ => throw new NotSupportedException(method.Name)
+        });
+
         return new HomeViewModel(
             instanceService,
             new Lazy<ILauncherService>(() => launcherService),
@@ -96,18 +148,30 @@ public sealed class HomeViewModelTests
             new Lazy<IJavaRuntimeInstaller>(Unused<IJavaRuntimeInstaller>),
             new Lazy<IInstanceImportExportService>(Unused<IInstanceImportExportService>),
             Unused<IFilePickerService>(),
-            new Lazy<ICurseForgeService>(Unused<ICurseForgeService>),
+            new Lazy<ICurseForgeService>(() => curseForge),
             new Lazy<IModrinthService>(Unused<IModrinthService>),
             new Lazy<IModLoaderPreparationService>(Unused<IModLoaderPreparationService>),
             confirmationService,
             remoteImageService,
-            Unused<IInstanceIconCacheService>());
+            iconCache);
 
         Task DeleteAsync()
         {
             onDelete();
             instances.Clear();
             return Task.CompletedTask;
+        }
+
+        Task<MinecraftInstance> SetUpdate(string id, bool hasUpdate)
+        {
+            var index = instances.FindIndex(candidate => candidate.Id == id);
+            if (index < 0)
+            {
+                throw new InvalidOperationException(id);
+            }
+
+            instances[index] = instances[index] with { HasUpdate = hasUpdate };
+            return Task.FromResult(instances[index]);
         }
     }
 
@@ -122,6 +186,22 @@ public sealed class HomeViewModelTests
         0,
         true,
         false);
+
+    private static MinecraftInstance CreateCurseForgeInstance() => new(
+        "cf-test",
+        "CF Pack",
+        InstanceType.CurseForge,
+        "1.21.1",
+        "neoforge-21.1.1",
+        null,
+        null,
+        0,
+        true,
+        false)
+    {
+        CurseForgeProjectId = 1,
+        CurseForgeFileId = 10
+    };
 
     private static T Unused<T>() where T : class =>
         CreateProxy<T>((method, _) => throw new NotSupportedException(method.Name));

@@ -13,6 +13,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly INavigationService _navigationService;
     private readonly IAuthenticationService _authenticationService;
     private readonly ISettingsService _settingsService;
+    private readonly ILauncherUpdateService _launcherUpdateService;
     private bool _startupCompleted;
 
     [ObservableProperty]
@@ -36,14 +37,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private double _sidebarWidth = 240;
 
+    [ObservableProperty]
+    private string _launcherUpdateBanner = string.Empty;
+
     public MainWindowViewModel(
         INavigationService navigationService,
         IAuthenticationService authenticationService,
-        ISettingsService settingsService)
+        ISettingsService settingsService,
+        ILauncherUpdateService launcherUpdateService)
     {
         _navigationService = navigationService;
         _authenticationService = authenticationService;
         _settingsService = settingsService;
+        _launcherUpdateService = launcherUpdateService;
 
         NavigationItems =
         [
@@ -152,10 +158,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task InitializeAsync()
     {
+        LauncherSettings? settings = null;
         try
         {
-            var settings = await _settingsService.LoadAsync();
-            ThemeLabel = settings.Theme;
+            settings = await _settingsService.LoadAsync();
+            ThemeLabel = ResolveThemeLabel(settings.Theme);
             ApplyTheme(settings.Theme);
         }
         catch
@@ -165,7 +172,34 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         // Microsoft silent restore can take seconds — never block shell chrome on it.
         _ = RestoreAccountInBackgroundAsync();
+        if (settings?.EnableAutomaticUpdates == true)
+        {
+            _ = CheckLauncherUpdatesInBackgroundAsync();
+        }
     }
+
+    private async Task CheckLauncherUpdatesInBackgroundAsync()
+    {
+        try
+        {
+            var result = await _launcherUpdateService.CheckForUpdatesAsync();
+            if (result.UpdateAvailable)
+            {
+                LauncherUpdateBanner = result.Message;
+            }
+        }
+        catch
+        {
+            // Startup update check is best-effort.
+        }
+    }
+
+    private static string ResolveThemeLabel(string theme) =>
+        theme.Equals("System", StringComparison.OrdinalIgnoreCase)
+            ? "System"
+            : theme.Equals("Light", StringComparison.OrdinalIgnoreCase)
+                ? "Light"
+                : "Dark";
 
     private async Task RestoreAccountInBackgroundAsync()
     {
@@ -259,8 +293,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        Application.Current.RequestedThemeVariant = theme.Equals("Light", StringComparison.OrdinalIgnoreCase)
-            ? ThemeVariant.Light
-            : ThemeVariant.Dark;
+        Application.Current.RequestedThemeVariant = theme.Equals("System", StringComparison.OrdinalIgnoreCase)
+            ? ThemeVariant.Default
+            : theme.Equals("Light", StringComparison.OrdinalIgnoreCase)
+                ? ThemeVariant.Light
+                : ThemeVariant.Dark;
     }
 }

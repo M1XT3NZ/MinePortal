@@ -82,6 +82,10 @@
                         <TextBox Text="{Binding Settings.UpdateManifestUrl}" />
                         <TextBlock Text="{Binding CurrentVersionLabel}" Classes="muted" FontSize="12" />
                         <TextBlock Text="{Binding UpdateStatusMessage}" Classes="secondary" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding UpdateCheckResult.ReleaseNotes}"
+                                   Classes="muted"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{Binding HasUpdateReleaseNotes}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button Command="{Binding CheckForUpdatesCommand}" Content="Check for updates" />
                             <Button Command="{Binding OpenUpdateDownloadCommand}"
@@ -103,7 +107,8 @@
                         <TextBlock Text="Theme" Classes="muted" />
                         <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Settings.Theme}" />
                         <TextBlock Text="Language" Classes="muted" />
-                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Settings.Language}" />
+                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Settings.Language}" IsEnabled="False" />
+                        <TextBlock Text="{Binding LanguageAvailabilityNote}" Classes="muted caption" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </Grid>

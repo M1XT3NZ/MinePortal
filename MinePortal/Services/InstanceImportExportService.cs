@@ -163,7 +163,10 @@ public sealed class InstanceImportExportService(
             var documentPath = Path.Combine(extractRoot, "instance.json");
             if (!File.Exists(documentPath))
             {
-                throw new InvalidDataException("The archive is missing instance.json.");
+                return await ImportPlainGameDirectoryArchiveAsync(
+                    archivePath,
+                    extractRoot,
+                    cancellationToken);
             }
 
             await using var stream = File.OpenRead(documentPath);
@@ -226,6 +229,91 @@ public sealed class InstanceImportExportService(
                 // Best-effort cleanup of temporary extract directory.
             }
         }
+    }
+
+    private async Task<MinecraftInstance> ImportPlainGameDirectoryArchiveAsync(
+        string archivePath,
+        string extractRoot,
+        CancellationToken cancellationToken)
+    {
+        var sourceGameDirectory = ResolveImportedGameDirectory(extractRoot);
+        var importedId = Guid.NewGuid().ToString("N");
+        var destinationGameDirectory = Path.Combine(appDataPaths.InstancesDirectory, importedId);
+        Directory.CreateDirectory(appDataPaths.InstancesDirectory);
+
+        await Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            CopyDirectory(sourceGameDirectory, destinationGameDirectory, cancellationToken);
+        }, cancellationToken);
+
+        var instanceName = Path.GetFileNameWithoutExtension(archivePath);
+        if (instanceName.EndsWith(".mineportal", StringComparison.OrdinalIgnoreCase))
+        {
+            instanceName = Path.GetFileNameWithoutExtension(instanceName);
+        }
+
+        if (string.IsNullOrWhiteSpace(instanceName))
+        {
+            instanceName = "Imported Game";
+        }
+
+        var imported = new MinecraftInstance(
+            importedId,
+            instanceName,
+            InstanceType.Vanilla,
+            "unknown",
+            null,
+            null,
+            null,
+            0,
+            true,
+            false)
+        {
+            GameDirectory = destinationGameDirectory,
+            JavaExecutablePath = string.Empty
+        };
+
+        return await instanceService.RegisterImportedInstanceAsync(imported, cancellationToken);
+    }
+
+    private static string ResolveImportedGameDirectory(string extractRoot)
+    {
+        var nestedMinecraft = Path.Combine(extractRoot, "minecraft");
+        if (Directory.Exists(nestedMinecraft))
+        {
+            return nestedMinecraft;
+        }
+
+        var nestedDotMinecraft = Path.Combine(extractRoot, ".minecraft");
+        if (Directory.Exists(nestedDotMinecraft))
+        {
+            return nestedDotMinecraft;
+        }
+
+        if (Directory.Exists(Path.Combine(extractRoot, "mods"))
+            || Directory.Exists(Path.Combine(extractRoot, "saves"))
+            || File.Exists(Path.Combine(extractRoot, "options.txt")))
+        {
+            return extractRoot;
+        }
+
+        var singleChild = Directory.GetDirectories(extractRoot);
+        if (singleChild.Length == 1)
+        {
+            var child = singleChild[0];
+            if (Directory.Exists(Path.Combine(child, "mods"))
+                || Directory.Exists(Path.Combine(child, "saves"))
+                || File.Exists(Path.Combine(child, "options.txt"))
+                || string.Equals(Path.GetFileName(child), "minecraft", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetFileName(child), ".minecraft", StringComparison.OrdinalIgnoreCase))
+            {
+                return child;
+            }
+        }
+
+        throw new InvalidDataException(
+            "The archive is not a MinePortal instance (missing instance.json) and does not look like a Minecraft game folder.");
     }
 
     public Task<MinecraftInstance> ImportFromPrismFolderAsync(

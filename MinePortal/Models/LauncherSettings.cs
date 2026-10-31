@@ -23,4 +23,14 @@ public sealed class LauncherSettings
     public string UpdateManifestUrl { get; set; } = Helpers.Constants.DefaultUpdateManifestUrl;
 
     public bool CloseLauncherAfterGameStarts { get; set; }
+
+    public string DiscoverProvider { get; set; } = "CurseForge";
+
+    public string DiscoverSearchQuery { get; set; } = string.Empty;
+
+    public string DiscoverCategory { get; set; } = "All";
+
+    public string DiscoverMinecraftVersion { get; set; } = "Any";
+
+    public string DiscoverModLoader { get; set; } = "Any";
 }

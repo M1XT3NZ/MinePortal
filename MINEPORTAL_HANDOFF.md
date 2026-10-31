@@ -90,13 +90,11 @@ Close running MinePortal.exe if outputs are locked.
 
 ## Next priorities
 
-1. Host a real launcher update manifest and point Settings `UpdateManifestUrl` at it.
-2. Targeted tests for Prism meta/bulk import edge cases.
-3. Discover polish (sticky filters, remembered last provider/query).
+See [MINEPORTAL_BACKLOG.md](MINEPORTAL_BACKLOG.md) for the full deferred inventory. Near-term picks usually start there (real update feed hosting, per-mod updates, bulk install, accessibility, plugins depth).
 
 ## Deferred work
 
-Focused tests when touching the area:
+Focused tests when touching the area (also listed in the backlog):
 
 - Launch-log path generation edge cases.
 - Cancellation state transitions and partial-file cleanup.

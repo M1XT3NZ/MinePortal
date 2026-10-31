@@ -219,8 +219,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         try
         {
             var archivePath = await _filePickerService.PickOpenFileAsync(
-                "Import MinePortal instance",
-                [new FilePickerTypeFilter("MinePortal instance", ["*.mineportal.zip", "*.zip"])]);
+                "Import MinePortal or Minecraft game zip",
+                [
+                    new FilePickerTypeFilter("MinePortal instance", ["*.mineportal.zip"]),
+                    new FilePickerTypeFilter("Minecraft game zip", ["*.zip"])
+                ]);
             if (string.IsNullOrWhiteSpace(archivePath))
             {
                 return;
@@ -228,9 +231,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
             ClearError();
             IsBusy = true;
-            StatusMessage = "Importing instance archive...";
+            StatusMessage = "Importing archive...";
             var imported = await _importExportService.Value.ImportAsync(archivePath);
-            StatusMessage = $"Imported {imported.Name}.";
+            StatusMessage = imported.MinecraftVersion.Equals("unknown", StringComparison.OrdinalIgnoreCase)
+                ? $"Imported {imported.Name} as a plain game folder. Set the Minecraft version in settings before launching."
+                : $"Imported {imported.Name}.";
             await RefreshInstancesAsync(imported.Id);
         }
         catch (Exception exception)

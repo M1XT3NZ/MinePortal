@@ -80,7 +80,10 @@ public partial class App : Application
         services.AddSingleton<IJsonFileStore, JsonFileStore>();
         services.AddSingleton(_ =>
         {
-            var httpClient = new HttpClient();
+            var httpClient = new HttpClient
+            {
+                Timeout = TimeSpan.FromMinutes(2)
+            };
             httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"MinePortal/{Constants.ApplicationVersion}");
             return httpClient;
         });

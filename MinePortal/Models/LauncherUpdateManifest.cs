@@ -19,4 +19,5 @@ public sealed record LauncherUpdateCheckResult(
     string? AvailableVersion,
     string? DownloadUrl,
     string? ReleaseNotes,
-    string Message);
+    string Message,
+    string? Sha256 = null);

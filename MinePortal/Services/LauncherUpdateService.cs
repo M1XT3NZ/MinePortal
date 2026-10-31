@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using MinePortal.Helpers;
 using MinePortal.Models;
@@ -57,10 +58,11 @@ public sealed class LauncherUpdateService(
                 Constants.ApplicationVersion,
                 manifest.Version.Trim(),
                 string.IsNullOrWhiteSpace(manifest.DownloadUrl) ? null : manifest.DownloadUrl.Trim(),
-                manifest.ReleaseNotes,
+                string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? null : manifest.ReleaseNotes.Trim(),
                 available
                     ? $"MinePortal {manifest.Version} is available (you have {Constants.ApplicationVersion})."
-                    : $"MinePortal is up to date ({Constants.ApplicationVersion}).");
+                    : $"MinePortal is up to date ({Constants.ApplicationVersion}).",
+                string.IsNullOrWhiteSpace(manifest.Sha256) ? null : manifest.Sha256.Trim());
         }
         catch (Exception exception)
         {
@@ -107,6 +109,7 @@ public sealed class LauncherUpdateService(
             persistToHistory: true);
         var operationId = operation.Id;
         cancellationToken = operation.CancellationToken;
+        string? partialPath = null;
 
         try
         {
@@ -129,7 +132,7 @@ public sealed class LauncherUpdateService(
                 cancellationToken);
             response.EnsureSuccessStatusCode();
 
-            var partialPath = $"{destination}.part";
+            partialPath = $"{destination}.part";
             await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
             await using (var output = new FileStream(partialPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
             {
@@ -148,7 +151,18 @@ public sealed class LauncherUpdateService(
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(result.Sha256))
+            {
+                var actualHash = await ComputeSha256HexAsync(partialPath, cancellationToken);
+                if (!actualHash.Equals(result.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        "Downloaded update failed SHA-256 verification. The file was discarded.");
+                }
+            }
+
             File.Move(partialPath, destination, overwrite: true);
+            partialPath = null;
             WriteApplyInstructions(destination, result.AvailableVersion);
             downloadReporter.CompleteOperation(
                 operationId,
@@ -156,13 +170,39 @@ public sealed class LauncherUpdateService(
         }
         catch (OperationCanceledException)
         {
+            TryDeletePartial(partialPath);
             downloadReporter.CancelOperation(operationId, "Launcher update download cancelled.");
             throw;
         }
         catch (Exception exception)
         {
+            TryDeletePartial(partialPath);
             downloadReporter.FailOperation(operationId, exception.Message);
             throw;
+        }
+    }
+
+    private static async Task<string> ComputeSha256HexAsync(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true);
+        var hash = await SHA256.HashDataAsync(stream, cancellationToken);
+        return Convert.ToHexString(hash);
+    }
+
+    private static void TryDeletePartial(string? partialPath)
+    {
+        if (string.IsNullOrWhiteSpace(partialPath) || !File.Exists(partialPath))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(partialPath);
+        }
+        catch
+        {
+            // Best-effort cleanup of incomplete downloads.
         }
     }
 
