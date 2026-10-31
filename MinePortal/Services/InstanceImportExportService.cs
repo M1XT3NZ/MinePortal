@@ -362,6 +362,10 @@ public sealed class InstanceImportExportService(
         var minimumRamMb = TryReadMemoryMb(instanceSettings, "MinMem", "MinMemAlloc");
         var maximumRamMb = TryReadMemoryMb(instanceSettings, "MaxMem", "MaxMemAlloc");
         var jvmArguments = instanceSettings.TryGetValue("JvmArgs", out var jvmArgs) ? jvmArgs : string.Empty;
+        if (TryReadMinePortalInstanceType(instanceSettings, out var minePortalType))
+        {
+            instanceType = minePortalType;
+        }
 
         var sourceGameDirectory = ResolvePrismGameDirectory(folderPath);
         var importedId = Guid.NewGuid().ToString("N");
@@ -370,6 +374,7 @@ public sealed class InstanceImportExportService(
         managedMinecraftDirectory ??= await ResolveManagedMinecraftDirectoryAsync(cancellationToken);
         prismRoot ??= ResolvePrismLauncherRoot(folderPath);
 
+        string? importedIconPath = null;
         await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -383,6 +388,8 @@ public sealed class InstanceImportExportService(
                     syncManagedLayout,
                     cancellationToken);
             }
+
+            importedIconPath = TryImportPrismIcon(folderPath, importedId, cancellationToken);
         }, cancellationToken);
 
         var imported = new MinecraftInstance(
@@ -391,7 +398,7 @@ public sealed class InstanceImportExportService(
             instanceType,
             minecraftVersion,
             modLoaderVersion,
-            null,
+            importedIconPath,
             null,
             0,
             true,
@@ -411,6 +418,8 @@ public sealed class InstanceImportExportService(
         {
             imported = imported with { MaximumRamMb = maximumRamMb.Value };
         }
+
+        imported = ApplyMinePortalMetadata(imported, instanceSettings);
 
         return await instanceService.RegisterImportedInstanceAsync(imported, cancellationToken);
     }
@@ -492,6 +501,7 @@ public sealed class InstanceImportExportService(
         var instanceCfgPath = Path.Combine(destinationFolder, "instance.cfg");
         await File.WriteAllTextAsync(instanceCfgPath, BuildInstanceCfg(instance), cancellationToken);
 
+        var managedMinecraftDirectory = await ResolveManagedMinecraftDirectoryAsync(cancellationToken);
         var destinationGameDirectory = Path.Combine(destinationFolder, "minecraft");
         await Task.Run(() =>
         {
@@ -502,6 +512,17 @@ public sealed class InstanceImportExportService(
             }
 
             CopyDirectory(instance.GameDirectory, destinationGameDirectory, cancellationToken);
+
+            // Instance-local copies Prism expects when shared roots are absent.
+            ExportSharedIntoInstanceGameDirectory(
+                managedMinecraftDirectory,
+                destinationGameDirectory,
+                cancellationToken);
+
+            var prismRoot = ResolvePrismLauncherRoot(destinationFolder)
+                            ?? ResolveExportPrismRoot(destinationFolder);
+            ExportSharedPrismAssets(managedMinecraftDirectory, prismRoot, cancellationToken);
+            TryExportInstanceIcon(instance, destinationFolder, cancellationToken);
         }, cancellationToken);
     }
 
@@ -602,7 +623,8 @@ public sealed class InstanceImportExportService(
             "[General]",
             $"name={instance.Name}",
             $"MinMemAlloc={instance.MinimumRamMb}",
-            $"MaxMemAlloc={instance.MaximumRamMb}"
+            $"MaxMemAlloc={instance.MaximumRamMb}",
+            $"MinePortalInstanceType={instance.Type}"
         };
 
         if (!string.IsNullOrWhiteSpace(instance.JvmArguments))
@@ -610,7 +632,109 @@ public sealed class InstanceImportExportService(
             lines.Add($"JvmArgs={instance.JvmArguments}");
         }
 
+        if (instance.CurseForgeProjectId > 0)
+        {
+            lines.Add($"MinePortalCurseForgeProjectId={instance.CurseForgeProjectId}");
+        }
+
+        if (instance.CurseForgeFileId > 0)
+        {
+            lines.Add($"MinePortalCurseForgeFileId={instance.CurseForgeFileId}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(instance.CurseForgeSlug))
+        {
+            lines.Add($"MinePortalCurseForgeSlug={instance.CurseForgeSlug.Trim()}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(instance.ModrinthProjectId))
+        {
+            lines.Add($"MinePortalModrinthProjectId={instance.ModrinthProjectId.Trim()}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(instance.ModrinthVersionId))
+        {
+            lines.Add($"MinePortalModrinthVersionId={instance.ModrinthVersionId.Trim()}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(instance.ModrinthSlug))
+        {
+            lines.Add($"MinePortalModrinthSlug={instance.ModrinthSlug.Trim()}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(instance.IconUrl))
+        {
+            lines.Add($"MinePortalIconUrl={instance.IconUrl.Trim()}");
+        }
+
         return string.Join(Environment.NewLine, lines) + Environment.NewLine;
+    }
+
+    private static MinecraftInstance ApplyMinePortalMetadata(
+        MinecraftInstance instance,
+        IReadOnlyDictionary<string, string> instanceSettings)
+    {
+        var curseForgeProjectId = TryReadPositiveInt(instanceSettings, "MinePortalCurseForgeProjectId")
+                                  ?? instance.CurseForgeProjectId;
+        var curseForgeFileId = TryReadPositiveInt(instanceSettings, "MinePortalCurseForgeFileId")
+                               ?? instance.CurseForgeFileId;
+        var curseForgeSlug = TryReadString(instanceSettings, "MinePortalCurseForgeSlug")
+                             ?? instance.CurseForgeSlug;
+        var modrinthProjectId = TryReadString(instanceSettings, "MinePortalModrinthProjectId")
+                                ?? instance.ModrinthProjectId;
+        var modrinthVersionId = TryReadString(instanceSettings, "MinePortalModrinthVersionId")
+                                ?? instance.ModrinthVersionId;
+        var modrinthSlug = TryReadString(instanceSettings, "MinePortalModrinthSlug")
+                           ?? instance.ModrinthSlug;
+        var iconUrl = TryReadString(instanceSettings, "MinePortalIconUrl") ?? instance.IconUrl;
+
+        return instance with
+        {
+            CurseForgeProjectId = curseForgeProjectId,
+            CurseForgeFileId = curseForgeFileId,
+            CurseForgeSlug = curseForgeSlug,
+            ModrinthProjectId = modrinthProjectId,
+            ModrinthVersionId = modrinthVersionId,
+            ModrinthSlug = modrinthSlug,
+            IconUrl = iconUrl
+        };
+    }
+
+    private static bool TryReadMinePortalInstanceType(
+        IReadOnlyDictionary<string, string> instanceSettings,
+        out InstanceType instanceType)
+    {
+        instanceType = InstanceType.Vanilla;
+        if (!instanceSettings.TryGetValue("MinePortalInstanceType", out var raw)
+            || string.IsNullOrWhiteSpace(raw)
+            || !Enum.TryParse(raw.Trim(), ignoreCase: true, out instanceType))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static int? TryReadPositiveInt(IReadOnlyDictionary<string, string> instanceSettings, string key)
+    {
+        if (!instanceSettings.TryGetValue(key, out var raw) || string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        return int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0
+            ? value
+            : null;
+    }
+
+    private static string? TryReadString(IReadOnlyDictionary<string, string> instanceSettings, string key)
+    {
+        if (!instanceSettings.TryGetValue(key, out var raw) || string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        return raw.Trim();
     }
 
     private static string ResolveMinecraftVersion(MmcPackDocument mmcPack)
@@ -779,6 +903,113 @@ public sealed class InstanceImportExportService(
         }
 
         return null;
+    }
+
+    private static string ResolveExportPrismRoot(string destinationFolder)
+    {
+        var destination = new DirectoryInfo(Path.GetFullPath(destinationFolder));
+        if (destination.Parent is not null
+            && string.Equals(destination.Parent.Name, "instances", StringComparison.OrdinalIgnoreCase)
+            && destination.Parent.Parent is not null)
+        {
+            return destination.Parent.Parent.FullName;
+        }
+
+        return destination.Parent?.FullName ?? destination.FullName;
+    }
+
+    private static void ExportSharedPrismAssets(
+        string managedMinecraftDirectory,
+        string prismRoot,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(prismRoot);
+        foreach (var relativeFolder in new[] { "libraries", "versions", "meta" })
+        {
+            var source = Path.Combine(managedMinecraftDirectory, relativeFolder);
+            if (!Directory.Exists(source))
+            {
+                continue;
+            }
+
+            MergeCopyDirectory(source, Path.Combine(prismRoot, relativeFolder), cancellationToken);
+        }
+    }
+
+    private static void ExportSharedIntoInstanceGameDirectory(
+        string managedMinecraftDirectory,
+        string instanceGameDirectory,
+        CancellationToken cancellationToken)
+    {
+        foreach (var relativeFolder in new[] { "libraries", "versions" })
+        {
+            var source = Path.Combine(managedMinecraftDirectory, relativeFolder);
+            if (!Directory.Exists(source))
+            {
+                continue;
+            }
+
+            MergeCopyDirectory(source, Path.Combine(instanceGameDirectory, relativeFolder), cancellationToken);
+        }
+    }
+
+    private static void TryExportInstanceIcon(
+        MinecraftInstance instance,
+        string destinationFolder,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(instance.IconPath) || !File.Exists(instance.IconPath))
+        {
+            return;
+        }
+
+        var extension = Path.GetExtension(instance.IconPath);
+        if (string.IsNullOrWhiteSpace(extension))
+        {
+            extension = ".png";
+        }
+
+        var destinationIcon = Path.Combine(
+            destinationFolder,
+            string.Equals(extension, ".png", StringComparison.OrdinalIgnoreCase)
+                ? "icon.png"
+                : $"icon{extension.ToLowerInvariant()}");
+        File.Copy(instance.IconPath, destinationIcon, overwrite: true);
+    }
+
+    private string? TryImportPrismIcon(
+        string folderPath,
+        string instanceId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        string? sourceIcon = null;
+        foreach (var candidate in new[] { "icon.png", "icon.jpg", "icon.jpeg", "icon.webp" })
+        {
+            var path = Path.Combine(folderPath, candidate);
+            if (File.Exists(path))
+            {
+                sourceIcon = path;
+                break;
+            }
+        }
+
+        if (sourceIcon is null)
+        {
+            return null;
+        }
+
+        Directory.CreateDirectory(appDataPaths.IconsDirectory);
+        var extension = Path.GetExtension(sourceIcon);
+        if (string.IsNullOrWhiteSpace(extension))
+        {
+            extension = ".png";
+        }
+
+        var destination = Path.Combine(appDataPaths.IconsDirectory, $"{instanceId}{extension.ToLowerInvariant()}");
+        File.Copy(sourceIcon, destination, overwrite: true);
+        return destination;
     }
 
     private static void ImportSharedPrismAssets(

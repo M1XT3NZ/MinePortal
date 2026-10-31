@@ -250,12 +250,119 @@ public sealed class InstanceImportExportServiceTests : IDisposable
         Assert.Contains("MinMemAlloc=512", cfg, StringComparison.Ordinal);
         Assert.Contains("MaxMemAlloc=4096", cfg, StringComparison.Ordinal);
         Assert.Contains("JvmArgs=-XX:+UseG1GC", cfg, StringComparison.Ordinal);
+        Assert.Contains("MinePortalInstanceType=Forge", cfg, StringComparison.Ordinal);
 
         var mmcPack = await File.ReadAllTextAsync(Path.Combine(destinationFolder, "mmc-pack.json"));
         Assert.Contains("\"uid\": \"net.minecraft\"", mmcPack, StringComparison.Ordinal);
         Assert.Contains("\"version\": \"1.20.1\"", mmcPack, StringComparison.Ordinal);
         Assert.Contains("\"uid\": \"net.minecraftforge\"", mmcPack, StringComparison.Ordinal);
         Assert.Contains("\"version\": \"47.3.0\"", mmcPack, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExportToPrismFolder_WritesSharedMetaLibrariesVersionsAndIcon()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        Directory.CreateDirectory(Path.Combine(paths.MinecraftDirectory, "libraries", "com", "shared"));
+        Directory.CreateDirectory(Path.Combine(paths.MinecraftDirectory, "versions", "1.20.1"));
+        Directory.CreateDirectory(Path.Combine(paths.MinecraftDirectory, "meta", "net.minecraft"));
+        await File.WriteAllTextAsync(Path.Combine(paths.MinecraftDirectory, "libraries", "com", "shared", "core.jar"), "shared-lib");
+        await File.WriteAllTextAsync(Path.Combine(paths.MinecraftDirectory, "versions", "1.20.1", "1.20.1.json"), "{}");
+        await File.WriteAllTextAsync(Path.Combine(paths.MinecraftDirectory, "meta", "net.minecraft", "1.20.1.json"), "{\"uid\":\"net.minecraft\"}");
+
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        var importExport = CreateImportExport(instanceService, paths);
+
+        var gameDirectory = Path.Combine(_tempDirectory, "shared-export-game");
+        Directory.CreateDirectory(Path.Combine(gameDirectory, "mods"));
+        await File.WriteAllTextAsync(Path.Combine(gameDirectory, "mods", "example.jar"), "mod-bytes");
+
+        Directory.CreateDirectory(paths.IconsDirectory);
+        var iconPath = Path.Combine(paths.IconsDirectory, "export-icon.png");
+        await File.WriteAllBytesAsync(iconPath, [0x89, 0x50, 0x4E, 0x47]);
+
+        var source = await instanceService.RegisterImportedInstanceAsync(
+            new MinecraftInstance(
+                "shared-export-id",
+                "Shared Export",
+                InstanceType.CurseForge,
+                "1.20.1",
+                "fabric-loader-0.16.9",
+                iconPath,
+                null,
+                0,
+                true,
+                false)
+            {
+                GameDirectory = gameDirectory,
+                CurseForgeProjectId = 12345,
+                CurseForgeFileId = 67890,
+                CurseForgeSlug = "shared-pack",
+                IconUrl = "https://example.com/icon.png"
+            });
+
+        var prismRoot = Path.Combine(_tempDirectory, "prism-shared-export");
+        var destinationFolder = Path.Combine(prismRoot, "instances", "Shared Export");
+        await importExport.ExportToPrismFolderAsync(source, destinationFolder);
+
+        Assert.Equal("shared-lib", await File.ReadAllTextAsync(Path.Combine(prismRoot, "libraries", "com", "shared", "core.jar")));
+        Assert.Equal("{}", await File.ReadAllTextAsync(Path.Combine(prismRoot, "versions", "1.20.1", "1.20.1.json")));
+        Assert.Contains("net.minecraft", await File.ReadAllTextAsync(Path.Combine(prismRoot, "meta", "net.minecraft", "1.20.1.json")), StringComparison.Ordinal);
+        Assert.Equal("shared-lib", await File.ReadAllTextAsync(Path.Combine(destinationFolder, "minecraft", "libraries", "com", "shared", "core.jar")));
+        Assert.True(File.Exists(Path.Combine(destinationFolder, "icon.png")));
+
+        var cfg = await File.ReadAllTextAsync(Path.Combine(destinationFolder, "instance.cfg"));
+        Assert.Contains("MinePortalInstanceType=CurseForge", cfg, StringComparison.Ordinal);
+        Assert.Contains("MinePortalCurseForgeProjectId=12345", cfg, StringComparison.Ordinal);
+        Assert.Contains("MinePortalCurseForgeFileId=67890", cfg, StringComparison.Ordinal);
+        Assert.Contains("MinePortalCurseForgeSlug=shared-pack", cfg, StringComparison.Ordinal);
+        Assert.Contains("MinePortalIconUrl=https://example.com/icon.png", cfg, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImportFromPrismFolder_RestoresMinePortalMetadataAndIcon()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        var importExport = CreateImportExport(instanceService, paths);
+
+        var prismFolder = Path.Combine(_tempDirectory, "prism-meta-import");
+        Directory.CreateDirectory(Path.Combine(prismFolder, "minecraft", "mods"));
+        await File.WriteAllTextAsync(Path.Combine(prismFolder, "minecraft", "mods", "dummy.jar"), "mod-bytes");
+        await File.WriteAllBytesAsync(Path.Combine(prismFolder, "icon.png"), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]);
+        await File.WriteAllTextAsync(
+            Path.Combine(prismFolder, "instance.cfg"),
+            """
+            [General]
+            name=Meta Pack
+            MinePortalInstanceType=Modrinth
+            MinePortalModrinthProjectId=AaBbCcDd
+            MinePortalModrinthVersionId=VvWwXxYy
+            MinePortalModrinthSlug=meta-pack
+            MinePortalIconUrl=https://cdn.example.com/meta.png
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(prismFolder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.21.1" },
+                { "uid": "net.fabricmc.fabric-loader", "version": "0.16.9" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(prismFolder);
+
+        Assert.Equal(InstanceType.Modrinth, imported.Type);
+        Assert.Equal("AaBbCcDd", imported.ModrinthProjectId);
+        Assert.Equal("VvWwXxYy", imported.ModrinthVersionId);
+        Assert.Equal("meta-pack", imported.ModrinthSlug);
+        Assert.Equal("https://cdn.example.com/meta.png", imported.IconUrl);
+        Assert.False(string.IsNullOrWhiteSpace(imported.IconPath));
+        Assert.True(File.Exists(imported.IconPath!));
+        Assert.Equal([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A], await File.ReadAllBytesAsync(imported.IconPath!));
     }
 
     [Fact]

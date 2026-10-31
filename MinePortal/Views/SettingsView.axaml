@@ -6,175 +6,273 @@
                                 xmlns:vm="using:MinePortal.ViewModels"
                                 x:Class="MinePortal.Views.SettingsView"
                                 x:DataType="vm:SettingsViewModel">
-    <ScrollViewer>
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="18">
-            <Border Classes="card">
-                <Grid ColumnDefinitions="*,Auto">
-                    <controls:PageHeader ShowTitle="False"
-                                           Subtitle="{Binding StatusMessage}" />
-                    <Button Grid.Column="1"
-                            Command="{Binding SaveCommand}"
-                            Classes="primary"
-                            Content="Save settings"
-                            VerticalAlignment="Center" />
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="{StaticResource SectionSpacing}"
+                    Margin="{StaticResource PagePadding}"
+                    MaxWidth="920"
+                    HorizontalAlignment="Left">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Settings"
+                               Classes="brand"
+                               FontSize="{StaticResource FontSizeTitle}" />
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Classes="secondary"
+                               FontSize="13"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Command="{Binding SaveCommand}"
+                        Classes="primary"
+                        Content="Save"
+                        MinHeight="36"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Save settings" />
+            </Grid>
+
+            <controls:ErrorBanner />
+
+            <!-- Memory -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Memory"
+                           FontSize="{StaticResource FontSizeHeading}"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="Default RAM for new instances. Packs can still override this."
+                           Classes="muted"
+                           FontSize="12"
+                           TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Minimum (MB)" Classes="secondary" FontSize="11" />
+                        <NumericUpDown Value="{Binding Settings.MinimumRamMb}"
+                                       Minimum="512"
+                                       Maximum="65536"
+                                       Increment="512" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="Maximum (MB)" Classes="secondary" FontSize="11" />
+                        <NumericUpDown Value="{Binding Settings.MaximumRamMb}"
+                                       Minimum="1024"
+                                       Maximum="65536"
+                                       Increment="512" />
+                    </StackPanel>
                 </Grid>
-            </Border>
+            </StackPanel>
 
-            <controls:ErrorBanner Grid.Row="1" />
+            <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
 
-            <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="18">
-                <Border Classes="card">
-                    <StackPanel Spacing="14">
-                        <TextBlock Text="Performance" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="Minimum RAM (MB)" Classes="muted" />
-                        <NumericUpDown Value="{Binding Settings.MinimumRamMb}" Minimum="512" Maximum="65536" Increment="512" />
-                        <TextBlock Text="Maximum RAM (MB)" Classes="muted" />
-                        <NumericUpDown Value="{Binding Settings.MaximumRamMb}" Minimum="1024" Maximum="65536" Increment="512" />
-                    </StackPanel>
-                </Border>
+            <!-- Java -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Java"
+                           FontSize="{StaticResource FontSizeHeading}"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="{Binding JavaDetectionSummary}"
+                           Classes="muted"
+                           FontSize="12"
+                           TextWrapping="Wrap" />
+                <ComboBox ItemsSource="{Binding JavaInstallations}"
+                          SelectedItem="{Binding SelectedJavaInstallation}"
+                          HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="Java installation">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:JavaInstallation">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Path}" Classes="muted" FontSize="11" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Text="{Binding Settings.JavaExecutablePath}"
+                             PlaceholderText="Or paste a java executable path" />
+                    <Button Grid.Column="1" Command="{Binding BrowseJavaExecutableCommand}" Content="Browse" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Command="{Binding InstallJavaRuntimeCommand}"
+                            Classes="secondary"
+                            Content="Install runtime" />
+                    <Button Command="{Binding RefreshJavaCommand}"
+                            Classes="ghost"
+                            Content="Rescan" />
+                    <Button Command="{Binding CancelJavaRuntimeInstallCommand}"
+                            Classes="ghost"
+                            Content="Cancel"
+                            IsVisible="{Binding IsInstallingJavaRuntime}" />
+                </StackPanel>
+            </StackPanel>
 
-                <Border Grid.Column="1" Classes="card">
-                    <StackPanel Spacing="14">
-                        <TextBlock Text="Java" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding JavaDetectionSummary}"
-                                   Classes="secondary"
-                                   TextWrapping="Wrap" />
-                        <ComboBox ItemsSource="{Binding JavaInstallations}"
-                                  SelectedItem="{Binding SelectedJavaInstallation}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="models:JavaInstallation">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding Path}" Classes="muted" FontSize="11" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox Text="{Binding Settings.JavaExecutablePath}" PlaceholderText="Java executable path" />
-                            <Button Grid.Column="1" Command="{Binding BrowseJavaExecutableCommand}" Content="Browse" />
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Button Command="{Binding InstallJavaRuntimeCommand}"
-                                    Classes="primary"
-                                    Content="Install runtime" />
-                            <Button Command="{Binding RefreshJavaCommand}"
-                                    Content="Rescan" />
-                            <Button Command="{Binding CancelJavaRuntimeInstallCommand}"
-                                    Content="Cancel"
-                                    IsVisible="{Binding IsInstallingJavaRuntime}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-            </Grid>
+            <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
 
-            <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="18">
-                <Border Classes="card">
-                    <StackPanel Spacing="14">
-                        <TextBlock Text="Directories and updates" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="Minecraft directory" Classes="muted" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox Text="{Binding Settings.MinecraftDirectory}" />
-                            <Button Grid.Column="1" Command="{Binding BrowseMinecraftDirectoryCommand}" Content="Browse" />
-                        </Grid>
-                        <CheckBox IsChecked="{Binding Settings.EnableAutomaticUpdates}" Content="Enable automatic updates" />
-                        <CheckBox IsChecked="{Binding Settings.AutoApplyUpdates}" Content="Auto-apply after download (restart and replace)" />
-                        <TextBlock Text="Pack / content update channel" Classes="muted" />
-                        <ComboBox ItemsSource="{Binding PackUpdateChannels}"
-                                  SelectedItem="{Binding Settings.PackUpdateChannel}" />
-                        <TextBlock Text="Update feed URL" Classes="muted" />
-                        <TextBox Text="{Binding Settings.UpdateManifestUrl}" />
-                        <TextBlock Text="{Binding CurrentVersionLabel}" Classes="muted" FontSize="12" />
-                        <TextBlock Text="{Binding UpdateStatusMessage}" Classes="secondary" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding UpdateCheckResult.ReleaseNotes}"
-                                   Classes="muted"
-                                   TextWrapping="Wrap"
-                                   IsVisible="{Binding HasUpdateReleaseNotes}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Command="{Binding CheckForUpdatesCommand}" Content="Check for updates" />
-                            <Button Command="{Binding OpenUpdateDownloadCommand}"
-                                    Classes="secondary"
-                                    Content="Open download"
-                                    IsVisible="{Binding CanOpenUpdateDownload}" />
-                            <Button Command="{Binding DownloadUpdateCommand}"
-                                    Classes="secondary"
-                                    Content="Download"
-                                    IsVisible="{Binding CanOpenUpdateDownload}" />
-                            <Button Command="{Binding DownloadAndApplyUpdateCommand}"
-                                    Classes="primary"
-                                    Content="Download and apply"
-                                    IsVisible="{Binding CanApplyUpdate}" />
-                        </StackPanel>
-                        <CheckBox IsChecked="{Binding Settings.CloseLauncherAfterGameStarts}" Content="Close launcher after game starts" />
-                        <TextBlock Text="About and support" Classes="muted" Margin="0,8,0,0" />
-                        <TextBlock Text="{Binding CurrentVersionLabel}" Classes="secondary" FontSize="12" />
-                        <Button Command="{Binding OpenSupportCommand}"
-                                Classes="ghost"
-                                Content="Open Support"
-                                HorizontalAlignment="Left"
-                                ToolTip.Tip="GitHub Discussions for questions and bug reports" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="1" Classes="card">
-                    <StackPanel Spacing="14">
-                        <TextBlock Text="Appearance and language" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="Theme" Classes="muted" />
-                        <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Settings.Theme}" />
-                        <TextBlock Text="Language" Classes="muted" />
-                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Settings.Language}" IsEnabled="False" />
-                        <TextBlock Text="{Binding LanguageAvailabilityNote}" Classes="muted caption" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <Border Grid.Row="4" Classes="card" Margin="0,18,0,0">
-                <StackPanel Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="Plugins" FontSize="18" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding PluginsDirectoryLabel}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Grid.Column="1"
-                                Command="{Binding RefreshPluginsCommand}"
-                                Classes="ghost"
-                                Content="Reload"
-                                VerticalAlignment="Top" />
+            <!-- Folders & launch -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Folders and launch"
+                           FontSize="{StaticResource FontSizeHeading}"
+                           FontWeight="SemiBold" />
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Minecraft directory"
+                               Classes="secondary"
+                               FontSize="11" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Text="{Binding Settings.MinecraftDirectory}" />
+                        <Button Grid.Column="1" Command="{Binding BrowseMinecraftDirectoryCommand}" Content="Browse" />
                     </Grid>
-                    <TextBlock Text="{Binding PluginsStatusMessage}" Classes="secondary" TextWrapping="Wrap" />
-                    <ItemsControl ItemsSource="{Binding Plugins}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:LoadedPluginInfo">
-                                <Border Classes="card" Padding="12" Margin="0,0,0,8">
-                                    <StackPanel Spacing="4">
-                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Status}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
-                                            <Button Grid.Column="2"
-                                                    Classes="ghost"
-                                                    Content="{Binding EnableToggleLabel}"
-                                                    Command="{Binding $parent[views:InitializableUserControl].((vm:SettingsViewModel)DataContext).TogglePluginEnabledCommand}"
-                                                    CommandParameter="{Binding}" />
-                                        </Grid>
-                                        <TextBlock Text="{Binding Version}" Classes="muted" FontSize="11" />
-                                        <TextBlock Text="{Binding ErrorMessage}"
-                                                   Classes="secondary"
-                                                   FontSize="11"
-                                                   TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="Plugin logs" Classes="muted" FontSize="12" />
+                </StackPanel>
+                <CheckBox IsChecked="{Binding Settings.CloseLauncherAfterGameStarts}"
+                          Content="Close launcher when the game starts" />
+            </StackPanel>
+
+            <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
+
+            <!-- Updates -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Updates"
+                           FontSize="{StaticResource FontSizeHeading}"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="{Binding CurrentVersionLabel}"
+                           Classes="muted"
+                           FontSize="12" />
+                <CheckBox IsChecked="{Binding Settings.EnableAutomaticUpdates}"
+                          Content="Check for launcher updates on startup" />
+                <CheckBox IsChecked="{Binding Settings.AutoApplyUpdates}"
+                          Content="Apply downloaded updates automatically (restarts MinePortal)" />
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Pack update channel"
+                               Classes="secondary"
+                               FontSize="11" />
+                    <ComboBox ItemsSource="{Binding PackUpdateChannels}"
+                              SelectedItem="{Binding Settings.PackUpdateChannel}"
+                              HorizontalAlignment="Left"
+                              MinWidth="160"
+                              ToolTip.Tip="Release, Beta, or Alpha when checking pack and content updates" />
+                </StackPanel>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Launcher update feed URL"
+                               Classes="secondary"
+                               FontSize="11" />
+                    <TextBox Text="{Binding Settings.UpdateManifestUrl}" />
+                </StackPanel>
+                <TextBlock Text="{Binding UpdateStatusMessage}"
+                           Classes="secondary"
+                           FontSize="12"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding UpdateCheckResult.ReleaseNotes}"
+                           Classes="muted"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasUpdateReleaseNotes}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Command="{Binding CheckForUpdatesCommand}" Content="Check now" />
+                    <Button Command="{Binding OpenUpdateDownloadCommand}"
+                            Classes="ghost"
+                            Content="Open download"
+                            IsVisible="{Binding CanOpenUpdateDownload}" />
+                    <Button Command="{Binding DownloadUpdateCommand}"
+                            Classes="secondary"
+                            Content="Download"
+                            IsVisible="{Binding CanOpenUpdateDownload}" />
+                    <Button Command="{Binding DownloadAndApplyUpdateCommand}"
+                            Classes="primary"
+                            Content="Download and apply"
+                            IsVisible="{Binding CanApplyUpdate}" />
+                </StackPanel>
+            </StackPanel>
+
+            <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
+
+            <!-- Appearance -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Appearance"
+                           FontSize="{StaticResource FontSizeHeading}"
+                           FontWeight="SemiBold" />
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Theme" Classes="secondary" FontSize="11" />
+                    <ComboBox ItemsSource="{Binding Themes}"
+                              SelectedItem="{Binding Settings.Theme}"
+                              HorizontalAlignment="Left"
+                              MinWidth="160" />
+                </StackPanel>
+                <TextBlock Text="{Binding LanguageAvailabilityNote}"
+                           Classes="muted caption"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
+
+            <!-- Support -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Support"
+                           FontSize="{StaticResource FontSizeHeading}"
+                           FontWeight="SemiBold" />
+                <Button Command="{Binding OpenSupportCommand}"
+                        Classes="ghost"
+                        Content="GitHub Discussions"
+                        HorizontalAlignment="Left"
+                        ToolTip.Tip="Questions and bug reports" />
+            </StackPanel>
+
+            <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
+
+            <!-- Plugins -->
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Plugins"
+                                   FontSize="{StaticResource FontSizeHeading}"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding PluginsDirectoryLabel}"
+                                   Classes="muted"
+                                   FontSize="11"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Command="{Binding RefreshPluginsCommand}"
+                            Classes="ghost"
+                            Content="Reload"
+                            VerticalAlignment="Top" />
+                </Grid>
+                <TextBlock Text="{Binding PluginsStatusMessage}"
+                           Classes="secondary"
+                           FontSize="12"
+                           TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding Plugins}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:LoadedPluginInfo">
+                            <Grid ColumnDefinitions="*,Auto,Auto"
+                                  ColumnSpacing="8"
+                                  Margin="0,0,0,8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Version}" Classes="muted" FontSize="11" />
+                                    <TextBlock Text="{Binding ErrorMessage}"
+                                               Classes="secondary"
+                                               FontSize="11"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Status}"
+                                           Classes="muted"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <Button Grid.Column="2"
+                                        Classes="ghost"
+                                        Content="{Binding EnableToggleLabel}"
+                                        Command="{Binding $parent[views:InitializableUserControl].((vm:SettingsViewModel)DataContext).TogglePluginEnabledCommand}"
+                                        CommandParameter="{Binding}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Plugin logs" Classes="secondary" FontSize="11" />
                     <TextBox Text="{Binding PluginLogsText}"
                              IsReadOnly="True"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
-                             MinHeight="96"
-                             MaxHeight="180" />
+                             MinHeight="72"
+                             MaxHeight="140" />
                 </StackPanel>
-            </Border>
-        </Grid>
+            </StackPanel>
+        </StackPanel>
     </ScrollViewer>
 </views:InitializableUserControl>

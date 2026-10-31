@@ -1,6 +1,6 @@
-{
-  "version": "0.1.0",
-  "downloadUrl": "https://github.com/M1XT3NZ/MinePortal/releases/latest",
-  "releaseNotes": "Sample update feed for MinePortal. Replace downloadUrl with a zip package URL and bump version when publishing a release. Optional sha256 verifies the package before apply.",
-  "sha256": ""
+﻿{
+    "version":  "0.1.1",
+    "downloadUrl":  "https://github.com/M1XT3NZ/MinePortal/releases/download/v0.1.1/MinePortal-0.1.1-win-x64.zip",
+    "releaseNotes":  "MinePortal 0.1.1 for Windows x64 (self-contained).",
+    "sha256":  "28fba7f50c8fd0f97bd92e7914ec30d0b54fe764bbf00667f7472f8c2c68a6ed"
 }

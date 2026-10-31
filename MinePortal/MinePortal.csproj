@@ -5,8 +5,8 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <ApplicationManifest>app.manifest</ApplicationManifest>
-        <Version>0.1.0</Version>
-        <InformationalVersion>0.1.0</InformationalVersion>
+        <Version>0.1.1</Version>
+        <InformationalVersion>0.1.1</InformationalVersion>
         <!-- Faster cold start for published builds; Debug still JITs. -->
         <PublishReadyToRun>true</PublishReadyToRun>
         <TieredCompilation>true</TieredCompilation>
