@@ -44,6 +44,17 @@ public sealed class MsalRedirectMatcherTests
     }
 
     [Fact]
+    public void IsAllowedAuthorizationNavigation_RejectsDangerousSchemes()
+    {
+        Assert.False(MsalRedirectMatcher.IsAllowedAuthorizationNavigation(
+            new Uri("file:///C:/Windows/System32/drivers/etc/hosts")));
+        Assert.False(MsalRedirectMatcher.IsAllowedAuthorizationNavigation(
+            new Uri("javascript:alert(1)")));
+        Assert.False(MsalRedirectMatcher.IsAllowedAuthorizationNavigation(
+            new Uri("data:text/html,<script>alert(1)</script>")));
+    }
+
+    [Fact]
     public void TryCompleteFromNavigation_ReturnsFalseForNullRequest()
     {
         Assert.False(MsalRedirectMatcher.TryCompleteFromNavigation(

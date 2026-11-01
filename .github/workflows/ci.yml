@@ -7,7 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  build-test:
+  build-test-windows:
+    name: Build, test, publish dry-run (Windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +18,48 @@ jobs:
           dotnet-version: "9.0.x"
       - name: Build
         run: dotnet build MinePortal.sln -warnaserror -c Release
-      - name: Test
+      - name: Test with coverage (30% line minimum)
+        run: >
+          dotnet test MinePortal.sln -warnaserror -c Release --no-build
+          -p:CollectCoverage=true
+          -p:Threshold=30
+          -p:ThresholdType=line
+          -p:ThresholdStat=minimum
+        env:
+          MINEPORTAL_CURSEFORGE_API_KEY: ${{ secrets.MINEPORTAL_CURSEFORGE_API_KEY }}
+      - name: Publish dry-run (unsigned win-x64)
+        shell: pwsh
+        run: pwsh scripts/publish-update-package.ps1 -SkipManifestUpdate
+
+  build-linux:
+    # WinExe + Avalonia WebView compile here; interactive WebView OAuth is not exercised on CI.
+    name: Build & test (linux — no WebView UI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - name: Build
+        run: dotnet build MinePortal.sln -warnaserror -c Release
+      - name: Test (headless)
+        run: dotnet test MinePortal.sln -warnaserror -c Release --no-build
+        env:
+          MINEPORTAL_CURSEFORGE_API_KEY: ${{ secrets.MINEPORTAL_CURSEFORGE_API_KEY }}
+
+  build-macos:
+    name: Build & test (macOS — no WebView UI)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - name: Build
+        run: dotnet build MinePortal.sln -warnaserror -c Release
+      - name: Test (headless)
         run: dotnet test MinePortal.sln -warnaserror -c Release --no-build
         env:
           MINEPORTAL_CURSEFORGE_API_KEY: ${{ secrets.MINEPORTAL_CURSEFORGE_API_KEY }}

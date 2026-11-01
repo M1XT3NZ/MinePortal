@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MinePortal.Views.Dialogs.MicrosoftLoginWindow"
-        Title="MinePortal Microsoft Login"
+        Title="{DynamicResource Dialog.MicrosoftLogin.Title}"
         Width="980"
         Height="720"
         MinWidth="760"
@@ -27,10 +27,10 @@
                 <StackPanel Grid.Column="1"
                             Spacing="2"
                             VerticalAlignment="Center">
-                    <TextBlock Text="Sign in to Microsoft"
+                    <TextBlock Text="{DynamicResource Dialog.MicrosoftLogin.Heading}"
                                FontSize="20"
                                FontWeight="SemiBold" />
-                    <TextBlock Text="MinePortal uses Microsoft to verify your Minecraft Java Edition account."
+                    <TextBlock Text="{DynamicResource Dialog.MicrosoftLogin.Subtitle}"
                                Classes="secondary"
                                TextWrapping="Wrap" />
                 </StackPanel>
@@ -46,12 +46,12 @@
                 Padding="18,14"
                 Background="{DynamicResource SidebarBackgroundBrush}">
             <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Only continue on login.live.com or microsoftonline.com pages."
+                <TextBlock Text="{DynamicResource Dialog.MicrosoftLogin.FooterHint}"
                            Classes="muted"
                            VerticalAlignment="Center"
                            TextWrapping="Wrap" />
                 <Button Grid.Column="1"
-                        Content="Cancel"
+                        Content="{DynamicResource Common.Cancel}"
                         Click="CancelButton_OnClick" />
             </Grid>
         </Border>

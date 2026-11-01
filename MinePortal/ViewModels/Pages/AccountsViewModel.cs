@@ -18,7 +18,9 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
     private Account? _currentAccount;
 
     [ObservableProperty]
-    private string _statusMessage = "Connect a Microsoft account to launch Minecraft.";
+    private string _statusMessage = LocalizationLoader.Get(
+        "Accounts.StatusDefault",
+        "Connect a Microsoft account to launch Minecraft.");
 
     [ObservableProperty]
     private bool _isBusy;
@@ -44,9 +46,22 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
         _authenticationService = authenticationService;
         _remoteImageService = remoteImageService;
         _authenticationService.AuthenticationStatusChanged += (_, message) => SetStatusMessage(message);
+        LocalizationLoader.LanguageChanged += OnLanguageChanged;
+        RefreshLocalizedChrome();
     }
 
-    public string Username => CurrentAccount?.Username ?? "Not signed in";
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedChrome();
+
+    private void RefreshLocalizedChrome()
+    {
+        OnPropertyChanged(nameof(Username));
+        OnPropertyChanged(nameof(AccountStateLabel));
+        OnPropertyChanged(nameof(AccountSummary));
+        OnPropertyChanged(nameof(PrimaryActionLabel));
+    }
+
+    public string Username => CurrentAccount?.Username
+        ?? LocalizationLoader.Get("Accounts.NotSignedIn", "Not signed in");
 
     public string AvatarInitials => CreateInitials(Username);
 
@@ -59,15 +74,17 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
                                              && string.IsNullOrWhiteSpace(CurrentAccount.MinecraftAccessToken));
 
     public string AccountStateLabel => NeedsReauthentication
-        ? "Session expired"
-        : "Ready for online launches";
+        ? LocalizationLoader.Get("Accounts.SessionExpired", "Session expired")
+        : LocalizationLoader.Get("Accounts.ReadyForOnline", "Ready for online launches");
 
     public string AccountSummary =>
-        "Sign in again before launching online. Your saved profile is still here.";
+        LocalizationLoader.Get(
+            "Accounts.ReauthSummary",
+            "Sign in again before launching online. Your saved profile is still here.");
 
     public string PrimaryActionLabel => NeedsReauthentication
-        ? "Sign in again"
-        : "Refresh login";
+        ? LocalizationLoader.Get("Accounts.SignInAgain", "Sign in again")
+        : LocalizationLoader.Get("Accounts.RefreshLogin", "Refresh login");
 
     [RelayCommand]
     private void OpenSupport()
@@ -87,17 +104,25 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
     private async Task InitializeAsync()
     {
         IsBusy = true;
-        StatusMessage = "Checking for a saved Microsoft account...";
+        StatusMessage = LocalizationLoader.Get(
+            "Accounts.CheckingSaved",
+            "Checking for a saved Microsoft account...");
 
         try
         {
             CurrentAccount = await _authenticationService.GetCurrentAccountAsync();
             await RefreshAccountsAsync();
             StatusMessage = CurrentAccount is null
-                ? "No Microsoft account is connected."
+                ? LocalizationLoader.Get("Accounts.NoAccountConnected", "No Microsoft account is connected.")
                 : NeedsReauthentication
-                    ? $"Saved account {CurrentAccount.Username} needs sign-in again."
-                    : $"Signed in as {CurrentAccount.Username}.";
+                    ? LocalizationLoader.Format(
+                        "Accounts.SavedNeedsSignIn",
+                        "Saved account {0} needs sign-in again.",
+                        CurrentAccount.Username)
+                    : LocalizationLoader.Format(
+                        "Accounts.SignedInAs",
+                        "Signed in as {0}.",
+                        CurrentAccount.Username);
         }
         catch (Exception exception)
         {
@@ -122,7 +147,10 @@ public sealed partial class AccountsViewModel : PageViewModelBase, IInitializabl
             StatusMessage = "Starting Microsoft login...";
             CurrentAccount = await _authenticationService.LoginWithMicrosoftAsync();
             await RefreshAccountsAsync();
-            StatusMessage = $"Signed in as {CurrentAccount.Username}.";
+            StatusMessage = LocalizationLoader.Format(
+                "Accounts.SignedInAs",
+                "Signed in as {0}.",
+                CurrentAccount.Username);
         }
         catch (Exception exception)
         {

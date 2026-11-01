@@ -44,6 +44,33 @@ public sealed class DownloadsViewModelTests
     }
 
     [Fact]
+    public async Task Initialize_WhenEmpty_ShowsIdleSummaryAndGlobalEmpty()
+    {
+        var viewModel = CreateViewModel([], []);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.ShowGlobalEmpty);
+        Assert.False(viewModel.HasActiveDownloads);
+        Assert.False(viewModel.HasHistory);
+        Assert.Contains("idle", viewModel.ActiveQueueSummary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Initialize_WithActiveQueue_ReportsActiveSummary()
+    {
+        var queue = new List<DownloadTask>
+        {
+            new("q1", "Install Pack", 0.5, 10, 20, 1, DownloadStatus.Downloading, "Working")
+        };
+        var viewModel = CreateViewModel(queue, []);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.HasActiveDownloads);
+        Assert.Contains("1 active", viewModel.ActiveQueueSummary, StringComparison.OrdinalIgnoreCase);
+        Assert.False(viewModel.ShowGlobalEmpty);
+    }
+
+    [Fact]
     public async Task ClearHistory_ClearsPersistedHistory()
     {
         var history = new List<DownloadHistoryEntry>

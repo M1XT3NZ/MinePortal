@@ -120,6 +120,36 @@ public sealed class DownloadServiceTests : IDisposable
         Assert.Equal("Repair cancelled.", history[0].Summary);
     }
 
+    [Fact]
+    public async Task FailOperation_PersistsFailedUsefulHistory()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var service = new DownloadService(new JsonFileStore(), paths);
+        var handle = service.StartOperation("Install Pack", "Starting.", persistToHistory: true);
+
+        service.FailOperation(handle.Id, "Network error.");
+
+        Assert.Empty(await service.GetQueueAsync());
+        await WaitForHistoryCountAsync(service, 1);
+
+        var history = await service.GetHistoryAsync();
+        Assert.Equal(DownloadStatus.Failed, history[0].Status);
+        Assert.Equal("Network error.", history[0].Summary);
+    }
+
+    [Fact]
+    public async Task StartOperation_LinkedCancellationTokenCancelsWhenParentTokenCancelled()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var service = new DownloadService(new JsonFileStore(), paths);
+        using var parentSource = new CancellationTokenSource();
+        var handle = service.StartOperation("Install Pack", "Starting.", parentSource.Token, persistToHistory: true);
+
+        await parentSource.CancelAsync();
+
+        Assert.True(handle.CancellationToken.IsCancellationRequested);
+    }
+
     public void Dispose()
     {
         for (var attempt = 0; attempt < 20; attempt++)
@@ -185,8 +215,6 @@ public sealed class DownloadServiceTests : IDisposable
         public string AccountsFilePath { get; } = Path.Combine(rootDirectory, "config", "accounts.json");
 
         public string DownloadHistoryFilePath { get; } = Path.Combine(rootDirectory, "config", "download-history.json");
-
-        public string PluginsDirectory { get; } = Path.Combine(rootDirectory, "plugins");
 
         public string IconsDirectory { get; } = Path.Combine(rootDirectory, "cache", "icons");
     }

@@ -1,10 +1,20 @@
 namespace MinePortal.Models.Instances;
 
+/// <summary>
+/// Root document for <c>.mineportal.zip</c> instance archives.
+/// </summary>
 public sealed class InstanceExportDocument
 {
     /// <summary>
-    /// Current MinePortal instance archive schema. v1 archives import by migrating
-    /// <see cref="FormatVersion"/> to 2 (payload shape is unchanged; v2 is the explicit current version).
+    /// Archive schema version written by <see cref="CurrentFormatVersion"/>.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item><description>v1 — legacy exports; import migrates to v2 without changing payload fields.</description></item>
+    /// <item><description>v2 — current schema; <see cref="Instance"/> is a full <see cref="MinecraftInstance"/> snapshot.</description></item>
+    /// </list>
+    /// The zip also contains a <c>minecraft/</c> tree mirroring the instance game directory.
+    /// MinePortal-specific Prism/MultiMC keys are stored separately in exported <c>instance.cfg</c> (see import/export service).
     /// </summary>
     public const int CurrentFormatVersion = 2;
 

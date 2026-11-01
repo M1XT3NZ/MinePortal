@@ -3,6 +3,14 @@ namespace MinePortal.Services.Auth;
 /// <summary>Shared redirect matching for MSAL WebView login (unit-testable without a real WebView).</summary>
 public static class MsalRedirectMatcher
 {
+    private static readonly string[] BlockedNavigationSchemes =
+    [
+        "file",
+        "javascript",
+        "data",
+        "vbscript",
+    ];
+
     private static readonly string[] AllowedMicrosoftLoginHosts =
     [
         "login.live.com",
@@ -27,6 +35,12 @@ public static class MsalRedirectMatcher
     public static bool IsAllowedAuthorizationNavigation(Uri? uri, Uri? expectedRedirectUri = null)
     {
         if (uri is null)
+        {
+            return false;
+        }
+
+        if (BlockedNavigationSchemes.Any(scheme =>
+                string.Equals(uri.Scheme, scheme, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }

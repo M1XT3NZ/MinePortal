@@ -18,8 +18,6 @@ public interface IAppDataPaths
 
     string DownloadHistoryFilePath { get; }
 
-    string PluginsDirectory { get; }
-
     string IconsDirectory { get; }
 }
 
@@ -31,7 +29,6 @@ public sealed class AppDataPaths : IAppDataPaths
         ConfigDirectory = Path.Combine(RootDirectory, "config");
         InstancesDirectory = Path.Combine(RootDirectory, "instances");
         MinecraftDirectory = Path.Combine(RootDirectory, "minecraft");
-        PluginsDirectory = Path.Combine(RootDirectory, "plugins");
         IconsDirectory = Path.Combine(RootDirectory, "cache", "icons");
         SettingsFilePath = Path.Combine(ConfigDirectory, "settings.json");
         InstancesFilePath = Path.Combine(InstancesDirectory, "instances.json");
@@ -46,8 +43,6 @@ public sealed class AppDataPaths : IAppDataPaths
     public string InstancesDirectory { get; }
 
     public string MinecraftDirectory { get; }
-
-    public string PluginsDirectory { get; }
 
     public string IconsDirectory { get; }
 

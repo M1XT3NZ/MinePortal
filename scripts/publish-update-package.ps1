@@ -1,8 +1,11 @@
-# Builds a self-contained win-x64 zip for MinePortal self-update and prints sha256.
-# Usage: pwsh scripts/publish-update-package.ps1 [-Version 0.1.1]
+# Builds a self-contained win-x64 zip for MinePortal self-update, bumps updates/latest.json, prints sha256.
+# Usage: pwsh scripts/publish-update-package.ps1 [-Version 0.1.1] [-Sign] [-SkipManifestUpdate]
+# Signing requires MINEPORTAL_SIGNING_CERT_PATH (+ optional password) and only applies to win-x64 exe.
 
 param(
-    [string]$Version = ""
+    [string]$Version = "",
+    [switch]$Sign,
+    [switch]$SkipManifestUpdate
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,6 +37,23 @@ dotnet publish $csproj `
     -warnaserror
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+if ($Sign) {
+    $certPath = $env:MINEPORTAL_SIGNING_CERT_PATH
+    $exePath = Join-Path $outDir "MinePortal.exe"
+    if ([string]::IsNullOrWhiteSpace($certPath) -or -not (Test-Path $certPath)) {
+        Write-Warning "Sign requested but MINEPORTAL_SIGNING_CERT_PATH is missing; skipping Authenticode."
+    }
+    elseif (Test-Path $exePath) {
+        Write-Host "Signing $exePath..."
+        $signArgs = @("sign", "/fd", "SHA256", "/f", $certPath, "/tr", "http://timestamp.digicert.com", "/td", "SHA256", $exePath)
+        if (-not [string]::IsNullOrWhiteSpace($env:MINEPORTAL_SIGNING_CERT_PASSWORD)) {
+            $signArgs = @("sign", "/fd", "SHA256", "/f", $certPath, "/p", $env:MINEPORTAL_SIGNING_CERT_PASSWORD, "/tr", "http://timestamp.digicert.com", "/td", "SHA256", $exePath)
+        }
+        & signtool @signArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+}
+
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zipPath -Force
 
@@ -48,12 +68,20 @@ $manifest = [ordered]@{
 }
 
 $manifestPath = Join-Path $root "updates\latest.json"
-$manifest | ConvertTo-Json | Set-Content -Path $manifestPath -Encoding utf8
+if (-not $SkipManifestUpdate) {
+    $json = ($manifest | ConvertTo-Json -Depth 5) + [Environment]::NewLine
+    [System.IO.File]::WriteAllText($manifestPath, $json, [System.Text.UTF8Encoding]::new($false))
+}
 
 Write-Host ""
 Write-Host "Package: $zipPath"
 Write-Host "SHA256:  $hash"
-Write-Host "Manifest updated: $manifestPath"
+if (-not $SkipManifestUpdate) {
+    Write-Host "Manifest updated: $manifestPath"
+}
+else {
+    Write-Host "Manifest not updated (SkipManifestUpdate)."
+}
 Write-Host "Expected release asset URL: $downloadUrl"
 Write-Host ""
 Write-Host "Create the GitHub release (requires gh auth):"

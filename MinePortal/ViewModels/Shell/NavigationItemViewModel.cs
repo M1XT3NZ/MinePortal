@@ -12,7 +12,8 @@ public sealed partial class NavigationItemViewModel(
     [ObservableProperty]
     private bool _isSelected;
 
-    public string Title { get; } = title;
+    [ObservableProperty]
+    private string _title = title;
 
     public string Abbreviation { get; } = abbreviation;
 

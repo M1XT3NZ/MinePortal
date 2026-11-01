@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using Avalonia;
+using AvaloniaUI.DiagnosticsSupport;
 
 namespace MinePortal;
 

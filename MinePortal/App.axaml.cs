@@ -64,15 +64,11 @@ public partial class App : Application
                     StartupTrace.Mark("MainWindow.Opened");
                 }
 
-                // Cold-start: paint chrome, then Home. Plugins wait until the UI thread is idle
-                // so ALC scanning cannot stall the first frame or the Home navigation post.
+                // Cold-start: paint chrome, then Home on a background dispatcher priority
+                // so first-frame work cannot stall the window.
                 Dispatcher.UIThread.Post(
                     mainWindowViewModel.CompleteStartup,
                     DispatcherPriority.Background);
-
-                Dispatcher.UIThread.Post(
-                    () => _ = LoadPluginsAtStartupAsync(_serviceProvider),
-                    DispatcherPriority.ContextIdle);
             };
 
             desktop.MainWindow = mainWindow;
@@ -84,19 +80,6 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
-    }
-
-    private static async Task LoadPluginsAtStartupAsync(IServiceProvider services)
-    {
-        try
-        {
-            var plugins = services.GetRequiredService<IPluginService>();
-            await plugins.LoadPluginsAsync();
-        }
-        catch
-        {
-            // Plugin startup is best-effort; Settings can reload.
-        }
     }
 
     private static ServiceProvider ConfigureServices()
@@ -139,6 +122,7 @@ public partial class App : Application
         services.AddSingleton<IJavaCompatibilityService>(provider => provider.GetRequiredService<CmlibMinecraftLauncherService>());
         services.AddSingleton<IJavaService, JavaDiscoveryService>();
         services.AddSingleton<IFilePickerService, AvaloniaFilePickerService>();
+        services.AddSingleton<ILauncherWindowService, AvaloniaLauncherWindowService>();
         services.AddSingleton<IConfirmationDialogService, ConfirmationDialogService>();
         services.AddSingleton<IModpackInstallDialogService, ModpackInstallDialogService>();
         services.AddSingleton<IRemoteImageService, RemoteImageService>();
@@ -153,7 +137,6 @@ public partial class App : Application
         services.AddSingleton<IInstanceScreenshotService, InstanceScreenshotService>();
         services.AddSingleton<IInstanceServerListService, InstanceServerListService>();
         services.AddSingleton<ILauncherUpdateService, LauncherUpdateService>();
-        services.AddSingleton<IPluginService, PluginService>();
         services.AddSingleton<ISettingsService, SettingsService>();
 
         services.AddSingleton<MainWindowViewModel>();

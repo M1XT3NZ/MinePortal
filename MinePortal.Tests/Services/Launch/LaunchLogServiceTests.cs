@@ -75,6 +75,78 @@ public sealed class LaunchLogServiceTests : IDisposable
         Assert.Contains("line 4", text);
     }
 
+    [Fact]
+    public async Task GetLatestLogAsync_ReturnsNullWhenGameDirectoryMissing()
+    {
+        var instance = new MinecraftInstance(
+            "test",
+            "Test Instance",
+            InstanceType.Vanilla,
+            "1.21.1",
+            null,
+            null,
+            null,
+            0,
+            true,
+            false)
+        {
+            GameDirectory = string.Empty
+        };
+        var service = new LaunchLogService();
+
+        Assert.Null(await service.GetLatestLogAsync(instance));
+    }
+
+    [Fact]
+    public async Task GetLatestLogAsync_ReturnsNullWhenLogsDirectoryMissing()
+    {
+        var service = new LaunchLogService();
+
+        Assert.Null(await service.GetLatestLogAsync(CreateInstance()));
+    }
+
+    [Fact]
+    public async Task GetLatestLogAsync_IgnoresNonMinePortalLaunchLogs()
+    {
+        var instance = CreateInstance();
+        var logsDirectory = Path.Combine(_tempDirectory, "logs");
+        Directory.CreateDirectory(logsDirectory);
+        await File.WriteAllTextAsync(Path.Combine(logsDirectory, "latest.log"), "vanilla log");
+
+        var service = new LaunchLogService();
+
+        Assert.Null(await service.GetLatestLogAsync(instance));
+    }
+
+    [Fact]
+    public async Task ReadLastLinesAsync_ReturnsEmptyWhenNoLogExists()
+    {
+        var service = new LaunchLogService();
+
+        var text = await service.ReadLastLinesAsync(CreateInstance(), 5);
+
+        Assert.Equal(string.Empty, text);
+    }
+
+    [Fact]
+    public async Task ReadLikelyErrorAsync_ReturnsFallbackTailWhenNoMarkers()
+    {
+        var instance = CreateInstance();
+        var logsDirectory = Path.Combine(_tempDirectory, "logs");
+        Directory.CreateDirectory(logsDirectory);
+        await File.WriteAllLinesAsync(
+            Path.Combine(logsDirectory, "mineportal-launch-20260716-130000-Test.log"),
+            ["alpha", "beta", "gamma", "delta"]);
+
+        var service = new LaunchLogService();
+
+        var text = await service.ReadLikelyErrorAsync(instance, fallbackLineCount: 2);
+
+        Assert.Contains("gamma", text);
+        Assert.Contains("delta", text);
+        Assert.DoesNotContain("alpha", text);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDirectory))

@@ -100,7 +100,7 @@ public sealed class CurseForgeService(
         var uri = BuildUri("/v1/mods/search", parameters);
 
         using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeMod>>(response, cancellationToken);
 
         return payload.Data
@@ -154,7 +154,7 @@ public sealed class CurseForgeService(
 
         var uri = BuildUri("/v1/mods/search", parameters);
         using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeMod>>(response, cancellationToken);
 
         return payload.Data
@@ -185,7 +185,7 @@ public sealed class CurseForgeService(
 
         var uri = BuildUri($"/v1/mods/{projectId}/files", parameters);
         using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeFile>>(response, cancellationToken);
 
         return payload.Data
@@ -458,7 +458,7 @@ public sealed class CurseForgeService(
                 HttpMethod.Get,
                 new Uri($"{BaseUrl}/v1/mods/{projectId}/description"),
                 apiKey);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendMarketplaceAsync(request, cancellationToken);
             if (response.IsSuccessStatusCode)
             {
                 var payload = await ReadApiResponseAsync<CurseForgeDataResponse<string>>(response, cancellationToken);
@@ -499,7 +499,7 @@ public sealed class CurseForgeService(
                 HttpMethod.Get,
                 new Uri($"{BaseUrl}/v1/mods/{projectId}/files/{fileId}/changelog"),
                 apiKey);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendMarketplaceAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
@@ -539,7 +539,7 @@ public sealed class CurseForgeService(
 
         var apiKey = GetApiKey();
         using var request = CreateRequest(HttpMethod.Get, new Uri($"{BaseUrl}/v1/mods/{projectId}"), apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeMod>>(response, cancellationToken);
         return payload.Data;
     }
@@ -869,7 +869,7 @@ public sealed class CurseForgeService(
                     HttpMethod.Get,
                     new Uri($"{BaseUrl}/v1/mods/{entry.ProjectId}"),
                     apiKey);
-                using var response = await httpClient.SendAsync(request, cancellationToken);
+                using var response = await SendMarketplaceAsync(request, cancellationToken);
                 var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeMod>>(response, cancellationToken);
                 name = string.IsNullOrWhiteSpace(payload.Data?.Name) ? entry.FileName : payload.Data!.Name;
             }
@@ -1007,7 +1007,7 @@ public sealed class CurseForgeService(
         });
 
         using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeMinecraftModLoaderIndex>>(response, cancellationToken);
 
         return payload.Data
@@ -1034,7 +1034,7 @@ public sealed class CurseForgeService(
             HttpMethod.Get,
             new Uri($"{BaseUrl}/v1/minecraft/modloader/{Uri.EscapeDataString(modLoaderName.Trim())}"),
             apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
@@ -1165,7 +1165,7 @@ public sealed class CurseForgeService(
             });
 
             using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendMarketplaceAsync(request, cancellationToken);
             var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeFile>>(response, cancellationToken);
             if (payload.Data.Count == 0)
             {
@@ -1596,7 +1596,7 @@ public sealed class CurseForgeService(
             HttpMethod.Get,
             new Uri($"{BaseUrl}/v1/mods/{projectId}/files/{fileId}/download-url"),
             apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
 
         if (response.IsSuccessStatusCode)
         {
@@ -1647,7 +1647,7 @@ public sealed class CurseForgeService(
         CancellationToken cancellationToken)
     {
         using var request = CreateRequest(HttpMethod.Get, new Uri($"{BaseUrl}/v1/mods/{projectId}/files/{fileId}"), apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeFile>>(response, cancellationToken);
 
         return payload.Data
@@ -1660,7 +1660,7 @@ public sealed class CurseForgeService(
         CancellationToken cancellationToken)
     {
         using var request = CreateRequest(HttpMethod.Get, new Uri($"{BaseUrl}/v1/mods/{projectId}"), apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeMod>>(response, cancellationToken);
         var websiteUrl = payload.Data?.Links?.WebsiteUrl;
 
@@ -2058,7 +2058,7 @@ public sealed class CurseForgeService(
                 ["classId"] = MinecraftModpacksClassId.ToString()
             });
             using var request = CreateRequest(HttpMethod.Get, uri, apiKey);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendMarketplaceAsync(request, cancellationToken);
             var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeCategoryDto>>(
                 response,
                 cancellationToken);
@@ -2159,6 +2159,22 @@ public sealed class CurseForgeService(
         request.Headers.Accept.ParseAdd("application/json");
         request.Headers.TryAddWithoutValidation("x-api-key", apiKey);
         return request;
+    }
+
+    private async Task<HttpResponseMessage> SendMarketplaceAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = HttpRequestTimeouts.CreateLinked(cancellationToken, HttpRequestTimeouts.MarketplaceApi);
+        return await httpClient.SendAsync(request, timeout.Token);
+    }
+
+    private async Task<HttpResponseMessage> GetMarketplaceAsync(
+        string requestUri,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = HttpRequestTimeouts.CreateLinked(cancellationToken, HttpRequestTimeouts.MarketplaceApi);
+        return await httpClient.GetAsync(requestUri, timeout.Token);
     }
 
     private static async Task<T> ReadApiResponseAsync<T>(

@@ -23,6 +23,87 @@ public sealed class SettingsViewModelTests
         Assert.Contains("Deutsch", viewModel.Languages);
         Assert.Contains("Español", viewModel.Languages);
         Assert.Contains("Français", viewModel.Languages);
+        Assert.True(viewModel.IsGeneralTab);
+        Assert.Equal("Changes save automatically.", viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public async Task SelectJavaTab_SwitchesVisibleSection()
+    {
+        var settings = new LauncherSettings { EnableAutomaticUpdates = false };
+        var viewModel = CreateViewModel(settings);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.SelectJavaTabCommand.CanExecute(null));
+        viewModel.SelectJavaTabCommand.Execute(null);
+
+        Assert.True(viewModel.IsJavaTab);
+        Assert.False(viewModel.IsGeneralTab);
+    }
+
+    [Fact]
+    public async Task SelectAdvancedTab_SwitchesVisibleSection()
+    {
+        var settings = new LauncherSettings { EnableAutomaticUpdates = false };
+        var viewModel = CreateViewModel(settings);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        viewModel.SelectAdvancedTabCommand.Execute(null);
+
+        Assert.True(viewModel.IsAdvancedTab);
+        Assert.False(viewModel.IsGeneralTab);
+    }
+
+    [Fact]
+    public async Task Initialize_NormalizesUnsupportedLanguageToEnglish()
+    {
+        var settings = new LauncherSettings
+        {
+            Language = "Nederlands",
+            EnableAutomaticUpdates = false
+        };
+        var viewModel = CreateViewModel(settings);
+
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.Equal("English", viewModel.SelectedLanguage);
+        Assert.Equal("English", viewModel.Settings.Language);
+    }
+
+    [Fact]
+    public async Task ChangingMinimizeWhilePlaying_AutosavesSettings()
+    {
+        var settings = new LauncherSettings { EnableAutomaticUpdates = false };
+        var saveCount = 0;
+        var viewModel = CreateViewModel(settings, saveCallback: () => saveCount++);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        Assert.Equal(0, saveCount);
+
+        viewModel.Settings.MinimizeLauncherWhilePlaying = true;
+        await Task.Delay(700);
+
+        Assert.True(saveCount >= 1);
+        Assert.True(settings.MinimizeLauncherWhilePlaying);
+    }
+
+    [Fact]
+    public async Task ChangingTheme_AutosavesSettings()
+    {
+        var settings = new LauncherSettings
+        {
+            Theme = "Dark",
+            EnableAutomaticUpdates = false
+        };
+        var saveCount = 0;
+        var viewModel = CreateViewModel(settings, saveCallback: () => saveCount++);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        Assert.Equal(0, saveCount);
+
+        viewModel.Settings.Theme = "Light";
+        await Task.Delay(700);
+
+        Assert.True(saveCount >= 1);
+        Assert.Equal("Light", settings.Theme);
     }
 
     [Fact]
@@ -49,14 +130,21 @@ public sealed class SettingsViewModelTests
 
     private static SettingsViewModel CreateViewModel(
         LauncherSettings settings,
-        LauncherUpdateCheckResult? updateResult = null)
+        LauncherUpdateCheckResult? updateResult = null,
+        Action? saveCallback = null)
     {
         var settingsService = CreateProxy<ISettingsService>((method, args) => method.Name switch
         {
             nameof(ISettingsService.LoadAsync) => Task.FromResult(settings),
-            nameof(ISettingsService.SaveAsync) => Task.CompletedTask,
+            nameof(ISettingsService.SaveAsync) => Save(),
             _ => throw new NotSupportedException(method.Name)
         });
+
+        Task Save()
+        {
+            saveCallback?.Invoke();
+            return Task.CompletedTask;
+        }
 
         var javaService = CreateProxy<IJavaService>((method, _) => method.Name switch
         {
@@ -88,25 +176,12 @@ public sealed class SettingsViewModelTests
             };
         });
 
-        var pluginService = CreateProxy<IPluginService>((method, _) => method.Name switch
-        {
-            nameof(IPluginService.LoadPluginsAsync) => Task.CompletedTask,
-            nameof(IPluginService.SetSandboxModeAsync) => Task.CompletedTask,
-            $"get_{nameof(IPluginService.LoadedPlugins)}" => Array.Empty<LoadedPluginInfo>(),
-            $"get_{nameof(IPluginService.Logs)}" => Array.Empty<string>(),
-            $"get_{nameof(IPluginService.PluginsDirectory)}" => Path.Combine(Path.GetTempPath(), "plugins"),
-            $"get_{nameof(IPluginService.SandboxMode)}" => PluginSandboxMode.InProcess,
-            $"get_{nameof(IPluginService.SandboxStatusMessage)}" => "in-process",
-            _ => throw new NotSupportedException(method.Name)
-        });
-
         return new SettingsViewModel(
             settingsService,
             javaService,
             Unused<IJavaRuntimeInstaller>(),
             Unused<IFilePickerService>(),
             updateService,
-            pluginService,
             Unused<IConfirmationDialogService>());
     }
 

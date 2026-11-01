@@ -1,34 +1,64 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using MinePortal.Models.Content;
+
 namespace MinePortal.Models.Settings;
 
-public sealed class LauncherSettings
+public sealed partial class LauncherSettings : ObservableObject
 {
     public int SchemaVersion { get; set; } = 1;
 
     public string ActiveAccountId { get; set; } = string.Empty;
 
-    public int MinimumRamMb { get; set; } = 2048;
+    [ObservableProperty]
+    private int _minimumRamMb = 2048;
 
-    public int MaximumRamMb { get; set; } = 6144;
+    [ObservableProperty]
+    private int _maximumRamMb = 6144;
 
-    public string JavaExecutablePath { get; set; } = string.Empty;
+    [ObservableProperty]
+    private string _javaExecutablePath = string.Empty;
 
-    public string MinecraftDirectory { get; set; } = string.Empty;
+    [ObservableProperty]
+    private string _minecraftDirectory = string.Empty;
 
-    public string Theme { get; set; } = "Dark";
+    [ObservableProperty]
+    private string _theme = "Dark";
 
-    public string Language { get; set; } = "English";
+    [ObservableProperty]
+    private string _language = "English";
 
-    public bool EnableAutomaticUpdates { get; set; } = true;
+    [ObservableProperty]
+    private bool _enableAutomaticUpdates = true;
 
-    public bool AutoApplyUpdates { get; set; }
+    [ObservableProperty]
+    private bool _autoApplyUpdates;
 
-    public string UpdateManifestUrl { get; set; } = Helpers.Constants.DefaultUpdateManifestUrl;
+    [ObservableProperty]
+    private string _updateManifestUrl = Helpers.Constants.DefaultUpdateManifestUrl;
 
-    public bool CloseLauncherAfterGameStarts { get; set; }
+    [ObservableProperty]
+    private bool _closeLauncherAfterGameStarts;
 
-    public List<string> DisabledPluginIds { get; set; } = [];
+    [ObservableProperty]
+    private bool _minimizeLauncherWhilePlaying;
 
-    public PluginSandboxMode PluginSandboxMode { get; set; } = PluginSandboxMode.InProcess;
+    [ObservableProperty]
+    private bool _openFolderAfterCreate;
+
+    [ObservableProperty]
+    private string _defaultJvmArguments = string.Empty;
+
+    [ObservableProperty]
+    private int _defaultScreenWidth = 1280;
+
+    [ObservableProperty]
+    private int _defaultScreenHeight = 720;
+
+    [ObservableProperty]
+    private bool _showSnapshotVersions;
+
+    [ObservableProperty]
+    private bool _showHistoricalVersions;
 
     public string DiscoverProvider { get; set; } = "CurseForge";
 
@@ -41,7 +71,8 @@ public sealed class LauncherSettings
     public string DiscoverModLoader { get; set; } = "Any";
 
     /// <summary>Preferred channel when checking pack and managed content updates.</summary>
-    public PackUpdateChannel PackUpdateChannel { get; set; } = PackUpdateChannel.Release;
+    [ObservableProperty]
+    private PackUpdateChannel _packUpdateChannel = PackUpdateChannel.Release;
 
     public List<string> PinnedInstanceIds { get; set; } = [];
 

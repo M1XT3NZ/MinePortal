@@ -3,13 +3,15 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MinePortal.Helpers;
+using MinePortal.Services.Abstractions.Instances;
 
 namespace MinePortal.Services.Instances;
 
 public sealed class InstanceImportExportService(
     IInstanceService instanceService,
     IAppDataPaths appDataPaths,
-    ISettingsService settingsService) : IInstanceImportExportService
+    ISettingsService settingsService,
+    IInstanceIconCacheService iconCacheService) : IInstanceImportExportService
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
@@ -197,9 +199,11 @@ public sealed class InstanceImportExportService(
                 CopyDirectory(sourceGameDirectory, destinationGameDirectory, cancellationToken);
             }, cancellationToken);
 
+            var importedName = await EnsureUniqueInstanceNameAsync(document.Instance.Name, cancellationToken);
             var imported = document.Instance with
             {
                 Id = importedId,
+                Name = importedName,
                 LastPlayed = null,
                 HasUpdate = false,
                 IsInstalled = true,
@@ -208,7 +212,7 @@ public sealed class InstanceImportExportService(
                 JavaExecutablePath = string.Empty
             };
 
-            return await instanceService.RegisterImportedInstanceAsync(imported, cancellationToken);
+            return await FinalizeImportedInstanceAsync(imported, cancellationToken);
         }
         finally
         {
@@ -253,6 +257,8 @@ public sealed class InstanceImportExportService(
             instanceName = "Imported Game";
         }
 
+        instanceName = await EnsureUniqueInstanceNameAsync(instanceName, cancellationToken);
+
         var imported = new MinecraftInstance(
             importedId,
             instanceName,
@@ -269,7 +275,7 @@ public sealed class InstanceImportExportService(
             JavaExecutablePath = string.Empty
         };
 
-        return await instanceService.RegisterImportedInstanceAsync(imported, cancellationToken);
+        return await FinalizeImportedInstanceAsync(imported, cancellationToken);
     }
 
     private static string ResolveImportedGameDirectory(string extractRoot)
@@ -426,9 +432,9 @@ public sealed class InstanceImportExportService(
             imported = imported with { MaximumRamMb = maximumRamMb.Value };
         }
 
-        imported = ApplyMinePortalMetadata(imported, instanceSettings);
+        imported = ApplyImportedMetadata(imported, instanceSettings);
 
-        return await instanceService.RegisterImportedInstanceAsync(imported, cancellationToken);
+        return await FinalizeImportedInstanceAsync(imported, cancellationToken);
     }
 
     public async Task<IReadOnlyList<MinecraftInstance>> ImportFromPrismInstancesRootAsync(
@@ -683,6 +689,13 @@ public sealed class InstanceImportExportService(
         return string.Join(Environment.NewLine, lines) + Environment.NewLine;
     }
 
+    private static MinecraftInstance ApplyImportedMetadata(
+        MinecraftInstance instance,
+        IReadOnlyDictionary<string, string> instanceSettings) =>
+        ApplyPrismManagedPackMetadata(
+            ApplyMinePortalMetadata(instance, instanceSettings),
+            instanceSettings);
+
     private static MinecraftInstance ApplyMinePortalMetadata(
         MinecraftInstance instance,
         IReadOnlyDictionary<string, string> instanceSettings)
@@ -711,6 +724,135 @@ public sealed class InstanceImportExportService(
             ModrinthSlug = modrinthSlug,
             IconUrl = iconUrl
         };
+    }
+
+    private static MinecraftInstance ApplyPrismManagedPackMetadata(
+        MinecraftInstance instance,
+        IReadOnlyDictionary<string, string> instanceSettings)
+    {
+        var managedPackType = NormalizeManagedPackType(TryReadString(instanceSettings, "ManagedPackType"));
+        var instanceType = instance.Type;
+        if (managedPackType == ManagedPackTypeFlame)
+        {
+            instanceType = InstanceType.CurseForge;
+        }
+        else if (managedPackType == ManagedPackTypeModrinth)
+        {
+            instanceType = InstanceType.Modrinth;
+        }
+
+        var curseForgeProjectId = instance.CurseForgeProjectId;
+        if (curseForgeProjectId <= 0)
+        {
+            curseForgeProjectId = TryReadPositiveInt(instanceSettings, "CurseForgeProjectId")
+                                  ?? TryReadPositiveInt(instanceSettings, "CurseForgeProjectID")
+                                  ?? 0;
+            if (curseForgeProjectId <= 0 && managedPackType == ManagedPackTypeFlame)
+            {
+                curseForgeProjectId = TryReadPositiveInt(instanceSettings, "ManagedPackID") ?? 0;
+            }
+        }
+
+        var curseForgeFileId = instance.CurseForgeFileId;
+        if (curseForgeFileId <= 0)
+        {
+            curseForgeFileId = TryReadPositiveInt(instanceSettings, "CurseForgeFileId")
+                               ?? TryReadPositiveInt(instanceSettings, "CurseForgeFileID")
+                               ?? 0;
+            if (curseForgeFileId <= 0 && managedPackType == ManagedPackTypeFlame)
+            {
+                curseForgeFileId = TryReadPositiveInt(instanceSettings, "ManagedPackVersionID") ?? 0;
+            }
+        }
+
+        var modrinthProjectId = instance.ModrinthProjectId;
+        if (string.IsNullOrWhiteSpace(modrinthProjectId))
+        {
+            modrinthProjectId = TryReadString(instanceSettings, "ModrinthProjectId")
+                                ?? TryReadString(instanceSettings, "ModrinthProject")
+                                ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(modrinthProjectId) && managedPackType == ManagedPackTypeModrinth)
+            {
+                modrinthProjectId = TryReadString(instanceSettings, "ManagedPackID") ?? string.Empty;
+            }
+        }
+
+        var modrinthVersionId = instance.ModrinthVersionId;
+        if (string.IsNullOrWhiteSpace(modrinthVersionId))
+        {
+            modrinthVersionId = TryReadString(instanceSettings, "ModrinthVersionId")
+                                ?? TryReadString(instanceSettings, "ModrinthVersion")
+                                ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(modrinthVersionId) && managedPackType == ManagedPackTypeModrinth)
+            {
+                modrinthVersionId = TryReadString(instanceSettings, "ManagedPackVersionID") ?? string.Empty;
+            }
+        }
+
+        var curseForgeSlug = instance.CurseForgeSlug;
+        if (string.IsNullOrWhiteSpace(curseForgeSlug)
+            && managedPackType == ManagedPackTypeFlame)
+        {
+            curseForgeSlug = TryReadString(instanceSettings, "ManagedPackName") ?? curseForgeSlug;
+        }
+
+        var modrinthSlug = instance.ModrinthSlug;
+        if (string.IsNullOrWhiteSpace(modrinthSlug)
+            && managedPackType == ManagedPackTypeModrinth)
+        {
+            modrinthSlug = TryReadString(instanceSettings, "ManagedPackName") ?? modrinthSlug;
+        }
+
+        return instance with
+        {
+            Type = instanceType,
+            CurseForgeProjectId = curseForgeProjectId,
+            CurseForgeFileId = curseForgeFileId,
+            CurseForgeSlug = curseForgeSlug,
+            ModrinthProjectId = modrinthProjectId,
+            ModrinthVersionId = modrinthVersionId,
+            ModrinthSlug = modrinthSlug
+        };
+    }
+
+    private const string ManagedPackTypeFlame = "flame";
+    private const string ManagedPackTypeModrinth = "modrinth";
+
+    private static string? NormalizeManagedPackType(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var normalized = raw.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            ManagedPackTypeFlame or "curseforge" => ManagedPackTypeFlame,
+            ManagedPackTypeModrinth => ManagedPackTypeModrinth,
+            _ => normalized
+        };
+    }
+
+    private async Task<MinecraftInstance> FinalizeImportedInstanceAsync(
+        MinecraftInstance instance,
+        CancellationToken cancellationToken)
+    {
+        var finalized = instance;
+        if (string.IsNullOrWhiteSpace(finalized.IconPath)
+            && !string.IsNullOrWhiteSpace(finalized.IconUrl))
+        {
+            var cachedIconPath = await iconCacheService.EnsureCachedAsync(
+                finalized.Id,
+                finalized.IconUrl,
+                cancellationToken);
+            if (!string.IsNullOrWhiteSpace(cachedIconPath))
+            {
+                finalized = finalized with { IconPath = cachedIconPath };
+            }
+        }
+
+        return await instanceService.RegisterImportedInstanceAsync(finalized, cancellationToken);
     }
 
     private static bool TryReadMinePortalInstanceType(

@@ -14,8 +14,8 @@
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
             <Button Command="{Binding BackCommand}"
                     Classes="ghost"
-                    Content="← Back"
-                    ToolTip.Tip="Return to your packs"
+                    Content="{DynamicResource Detail.Back}"
+                    ToolTip.Tip="{DynamicResource Detail.BackTooltip}"
                     VerticalAlignment="Center" />
             <TextBlock Grid.Column="1"
                        Text="{Binding StatusMessage}"
@@ -60,7 +60,7 @@
                             Spacing="12"
                             VerticalAlignment="Center">
                     <StackPanel Spacing="6">
-                        <TextBlock Text="{Binding Instance.Name, TargetNullValue='Instance'}"
+                        <TextBlock Text="{Binding Instance.Name, TargetNullValue={DynamicResource Detail.InstanceNameFallback}}"
                                    FontSize="{StaticResource FontSizeTitle}"
                                    FontWeight="Bold"
                                    TextWrapping="Wrap" />
@@ -86,45 +86,45 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Command="{Binding PlayCommand}"
                                 Classes="primary"
-                                Content="Play"
+                                Content="{DynamicResource Detail.Play}"
                                 MinWidth="140"
                                 MinHeight="44"
-                                ToolTip.Tip="Start Minecraft with this pack" />
+                                ToolTip.Tip="{DynamicResource Detail.PlayTooltip}" />
                         <Button Command="{Binding InstallUpdateCommand}"
                                 Classes="secondary"
-                                Content="Install update"
+                                Content="{DynamicResource Detail.InstallUpdate}"
                                 IsVisible="{Binding CanInstallUpdate}"
-                                ToolTip.Tip="Download and apply the latest pack update" />
+                                ToolTip.Tip="{DynamicResource Detail.InstallUpdateTooltip}" />
                         <Button Command="{Binding OpenSettingsCommand}"
                                 Classes="secondary"
-                                Content="Edit pack"
-                                ToolTip.Tip="Change name, mods, Java, and version" />
+                                Content="{DynamicResource Detail.EditPack}"
+                                ToolTip.Tip="{DynamicResource Detail.EditPackTooltip}" />
                         <Button Command="{Binding OpenPackWebsiteCommand}"
                                 Classes="ghost"
-                                Content="View on website"
+                                Content="{DynamicResource Detail.ViewOnWebsite}"
                                 IsVisible="{Binding CanOpenPackWebsite}" />
                         <Button Classes="ghost"
-                                Content="More"
-                                ToolTip.Tip="Folder, updates, repair, delete">
+                                Content="{DynamicResource Home.More}"
+                                ToolTip.Tip="{DynamicResource Detail.MoreTooltip}">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                    <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
-                                    <MenuItem Header="Check for updates"
+                                    <MenuItem Header="{DynamicResource Home.OpenFolder}" Command="{Binding OpenFolderCommand}" />
+                                    <MenuItem Header="{DynamicResource Home.CheckForUpdates}"
                                               Command="{Binding CheckUpdatesCommand}"
                                               IsVisible="{Binding CanCheckUpdates}" />
-                                    <MenuItem Header="Repair pack files"
+                                    <MenuItem Header="{DynamicResource Home.RepairPackFiles}"
                                               Command="{Binding RepairCommand}"
                                               IsVisible="{Binding CanRepair}" />
                                     <Separator />
-                                    <MenuItem Header="Delete pack and files…"
+                                    <MenuItem Header="{DynamicResource Home.DeletePack}"
                                               Command="{Binding DeleteCommand}"
-                                              ToolTip.Tip="Remove this pack from Home and delete its managed files" />
+                                              ToolTip.Tip="{DynamicResource Home.DeletePackTooltip}" />
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
                         <Button Command="{Binding CancelMaintenanceCommand}"
                                 Classes="ghost"
-                                Content="Cancel"
+                                Content="{DynamicResource Common.Cancel}"
                                 IsVisible="{Binding CanCancelMaintenance}" />
                     </StackPanel>
                 </StackPanel>
@@ -141,14 +141,14 @@
                                IsVisibleOverride="{Binding HasCrashReport}">
             <controls:CrashPanel.Actions>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ToolbarSpacing}">
-                    <Button Command="{Binding OpenLatestLogCommand}" Content="Open crash log" />
-                    <Button Command="{Binding CopyLikelyErrorCommand}" Content="Copy error" />
+                    <Button Command="{Binding OpenLatestLogCommand}" Content="{DynamicResource Detail.OpenCrashLog}" />
+                    <Button Command="{Binding CopyLikelyErrorCommand}" Content="{DynamicResource Home.CopyError}" />
                     <Button Command="{Binding InstallCompatibleJavaCommand}"
-                            Content="Install matching Java"
+                            Content="{DynamicResource Home.InstallMatchingJava}"
                             IsVisible="{Binding CanInstallCompatibleJava}" />
                     <Button Command="{Binding OpenSupportCommand}"
                             Classes="ghost"
-                            Content="Support" />
+                            Content="{DynamicResource Home.Support}" />
                 </StackPanel>
             </controls:CrashPanel.Actions>
         </controls:CrashPanel>
@@ -160,19 +160,19 @@
                         <Button Command="{Binding SelectOverviewTabCommand}"
                                 Classes="segment"
                                 Classes.selected="{Binding IsOverviewTab}"
-                                Content="Overview" />
+                                Content="{DynamicResource Detail.Tab.Overview}" />
                         <Button Command="{Binding SelectModsTabCommand}"
                                 Classes="segment"
                                 Classes.selected="{Binding IsModsTab}"
-                                Content="Mods" />
+                                Content="{DynamicResource Detail.Tab.Mods}" />
                         <Button Command="{Binding SelectScreenshotsTabCommand}"
                                 Classes="segment"
                                 Classes.selected="{Binding IsScreenshotsTab}"
-                                Content="Screenshots" />
+                                Content="{DynamicResource Detail.Tab.Screenshots}" />
                         <Button Command="{Binding SelectServersTabCommand}"
                                 Classes="segment"
                                 Classes.selected="{Binding IsServersTab}"
-                                Content="Servers" />
+                                Content="{DynamicResource Detail.Tab.Servers}" />
                     </StackPanel>
                 </controls:SegmentedNav>
                 <ProgressBar Width="56"
@@ -203,7 +203,7 @@
                     <ScrollViewer IsVisible="{Binding ShowOverviewPlainFallback}"
                                   Padding="16">
                         <StackPanel Spacing="10">
-                            <TextBlock Text="WebView is unavailable. Showing a plain-text overview instead."
+                            <TextBlock Text="{DynamicResource Detail.WebViewFallback}"
                                        Classes="muted"
                                        FontSize="12"
                                        TextWrapping="Wrap" />
@@ -212,7 +212,7 @@
                                        TextWrapping="Wrap" />
                             <Button Command="{Binding OpenOverviewInBrowserCommand}"
                                     Classes="ghost"
-                                    Content="Open in browser"
+                                    Content="{DynamicResource Detail.OpenInBrowser}"
                                     HorizontalAlignment="Left"
                                     IsVisible="{Binding CanOpenOverviewInBrowser}" />
                         </StackPanel>
@@ -231,13 +231,13 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                         <Button Command="{Binding ManageContentCommand}"
                                 Classes="secondary"
-                                Content="Manage content" />
+                                Content="{DynamicResource Detail.ManageContent}" />
                         <Button Command="{Binding RefreshContentCommand}"
                                 Classes="ghost"
-                                Content="Refresh" />
+                                Content="{DynamicResource Common.Refresh}" />
                         <Button Command="{Binding OpenFolderCommand}"
                                 Classes="ghost"
-                                Content="Open folder" />
+                                Content="{DynamicResource Home.OpenFolder}" />
                     </StackPanel>
                 </Grid>
 
@@ -251,7 +251,7 @@
                             <Border CornerRadius="{StaticResource RadiusControl}"
                                     Padding="10,8"
                                     Background="{Binding IsModsCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                <TextBlock Text="Mods" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
+                                <TextBlock Text="{DynamicResource InstanceDetail.Category.Mods}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
                             </Border>
                         </Button>
                         <Button Grid.Column="1"
@@ -261,7 +261,7 @@
                             <Border CornerRadius="{StaticResource RadiusControl}"
                                     Padding="10,8"
                                     Background="{Binding IsResourcePacksCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                <TextBlock Text="Resource packs" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
+                                <TextBlock Text="{DynamicResource InstanceDetail.Category.ResourcePacks}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
                             </Border>
                         </Button>
                         <Button Grid.Column="2"
@@ -271,7 +271,7 @@
                             <Border CornerRadius="{StaticResource RadiusControl}"
                                     Padding="10,8"
                                     Background="{Binding IsShaderPacksCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                <TextBlock Text="Shader packs" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
+                                <TextBlock Text="{DynamicResource InstanceDetail.Category.ShaderPacks}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
                             </Border>
                         </Button>
                         <Button Grid.Column="3"
@@ -281,21 +281,21 @@
                             <Border CornerRadius="{StaticResource RadiusControl}"
                                     Padding="10,8"
                                     Background="{Binding IsWorldsCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                <TextBlock Text="Worlds" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
+                                <TextBlock Text="{DynamicResource InstanceDetail.Category.Worlds}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
                             </Border>
                         </Button>
                     </Grid>
                 </Border>
 
                 <TextBox Text="{Binding ContentFilter}"
-                         PlaceholderText="Filter..."
+                         PlaceholderText="{DynamicResource Detail.FilterPlaceholder}"
                          IsVisible="{Binding !ShowEmptyContent}" />
 
                 <controls:EmptyState Title="{Binding ContentEmptyMessage}"
-                                     Message="Add mods and packs from Edit pack, or drop files into the instance folder."
+                                     Message="{DynamicResource Detail.EmptyContentHint}"
                                      IsVisible="{Binding ShowEmptyContent}" />
 
-                <controls:EmptyState Title="No matches"
+                <controls:EmptyState Title="{DynamicResource Detail.NoMatchesTitle}"
                                      Message="{Binding ContentStatusMessage}"
                                      IsVisible="{Binding ShowNoFilterMatches}" />
 
@@ -323,7 +323,7 @@
                                         <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealContentItemCommand}"
                                                 CommandParameter="{Binding}"
                                                 Classes="ghost"
-                                                Content="Show" />
+                                                Content="{DynamicResource Common.Show}" />
                                     </StackPanel>
                                 </controls:ListRow.Trailing>
                             </controls:ListRow>
@@ -341,14 +341,14 @@
                                FontSize="12"
                                VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding RefreshScreenshotsCommand}" Classes="ghost" Content="Refresh" />
-                        <Button Command="{Binding OpenScreenshotsFolderCommand}" Classes="ghost" Content="Open folder" />
+                        <Button Command="{Binding RefreshScreenshotsCommand}" Classes="ghost" Content="{DynamicResource Common.Refresh}" />
+                        <Button Command="{Binding OpenScreenshotsFolderCommand}" Classes="ghost" Content="{DynamicResource Home.OpenFolder}" />
                     </StackPanel>
                 </Grid>
                 <Border BorderBrush="{DynamicResource HairlineBrush}"
                         BorderThickness="0,0,0,1" />
-                <controls:EmptyState Title="No screenshots yet"
-                                     Message="Screenshots you take in-game appear here."
+                <controls:EmptyState Title="{DynamicResource Detail.NoScreenshotsTitle}"
+                                     Message="{DynamicResource Detail.NoScreenshotsMessage}"
                                      IsVisible="{Binding ShowEmptyScreenshots}" />
                 <ScrollViewer IsVisible="{Binding !ShowEmptyScreenshots}"
                               HorizontalScrollBarVisibility="Disabled">
@@ -371,7 +371,7 @@
                                                 Padding="0"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Stretch"
-                                                ToolTip.Tip="Preview screenshot">
+                                                ToolTip.Tip="{DynamicResource Detail.PreviewScreenshotTooltip}">
                                             <Border Height="100"
                                                     CornerRadius="{StaticResource RadiusControl}"
                                                     ClipToBounds="True"
@@ -398,6 +398,11 @@
                                         <TextBlock Text="{Binding TakenAtLabel}"
                                                    Classes="muted"
                                                    FontSize="12" />
+                                        <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealScreenshotCommand}"
+                                                CommandParameter="{Binding}"
+                                                Classes="ghost"
+                                                HorizontalAlignment="Stretch"
+                                                Content="{DynamicResource Detail.RevealInFolder}" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -415,19 +420,19 @@
                                FontSize="12"
                                VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding RefreshServersCommand}" Classes="ghost" Content="Refresh" />
-                        <Button Command="{Binding SaveServersCommand}" Classes="secondary" Content="Save" />
+                        <Button Command="{Binding RefreshServersCommand}" Classes="ghost" Content="{DynamicResource Common.Refresh}" />
+                        <Button Command="{Binding SaveServersCommand}" Classes="secondary" Content="{DynamicResource Common.Save}" />
                     </StackPanel>
                 </Grid>
                 <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding DraftServerName}" PlaceholderText="Server name" />
-                    <TextBox Grid.Column="1" Text="{Binding DraftServerAddress}" PlaceholderText="address:port" />
-                    <Button Grid.Column="2" Command="{Binding AddServerCommand}" Content="Add" />
+                    <TextBox Text="{Binding DraftServerName}" PlaceholderText="{DynamicResource Detail.ServerNamePlaceholder}" />
+                    <TextBox Grid.Column="1" Text="{Binding DraftServerAddress}" PlaceholderText="{DynamicResource Detail.ServerAddressPlaceholder}" />
+                    <Button Grid.Column="2" Command="{Binding AddServerCommand}" Content="{DynamicResource Common.Add}" />
                 </Grid>
                 <Border BorderBrush="{DynamicResource HairlineBrush}"
                         BorderThickness="0,0,0,1" />
-                <controls:EmptyState Title="No servers yet"
-                                     Message="Add a server name and address above."
+                <controls:EmptyState Title="{DynamicResource Detail.NoServersTitle}"
+                                     Message="{DynamicResource Detail.NoServersMessage}"
                                      IsVisible="{Binding ShowEmptyServers}" />
                 <ListBox ItemsSource="{Binding Servers}"
                          IsVisible="{Binding !ShowEmptyServers}"
@@ -442,7 +447,7 @@
                                     <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RemoveServerCommand}"
                                             CommandParameter="{Binding}"
                                             Classes="ghost"
-                                            Content="Remove" />
+                                            Content="{DynamicResource Common.Remove}" />
                                 </controls:ListRow.Trailing>
                             </controls:ListRow>
                         </DataTemplate>
@@ -452,49 +457,70 @@
         </Grid>
     </Grid>
 
-    <Border IsVisible="{Binding IsScreenshotLightboxOpen}"
+    <Border x:Name="ScreenshotLightboxOverlay"
+            IsVisible="{Binding IsScreenshotLightboxOpen}"
             Background="#CC0A0A0A"
             ZIndex="100"
+            Focusable="True"
+            KeyDown="OnScreenshotLightboxKeyDown"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch">
-        <Grid RowDefinitions="Auto,*,Auto" Margin="24">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-                <TextBlock Text="{Binding LightboxScreenshot.FileName}"
-                           Classes="brand"
-                           FontSize="{StaticResource FontSizeHeading}"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
-                <Button Grid.Column="1"
-                        Command="{Binding RevealScreenshotCommand}"
-                        CommandParameter="{Binding LightboxScreenshot}"
-                        Classes="ghost"
-                        Content="Open file" />
-                <Button Grid.Column="2"
-                        Command="{Binding CloseScreenshotLightboxCommand}"
-                        Classes="secondary"
-                        Content="Close" />
+        <Grid RowDefinitions="Auto,*" Margin="24">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding LightboxScreenshot.FileName}"
+                               Classes="brand"
+                               FontSize="{StaticResource FontSizeHeading}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding LightboxScreenshot.TakenAtLabel}"
+                               Classes="muted"
+                               FontSize="12" />
+                </StackPanel>
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                    <Button Command="{Binding RevealScreenshotCommand}"
+                            CommandParameter="{Binding LightboxScreenshot}"
+                            Classes="ghost"
+                            Content="{DynamicResource Detail.RevealInFolder}" />
+                    <Button Command="{Binding OpenScreenshotsFolderCommand}"
+                            Classes="ghost"
+                            Content="{DynamicResource Home.OpenFolder}" />
+                    <Button Command="{Binding CloseScreenshotLightboxCommand}"
+                            Classes="secondary"
+                            Content="{DynamicResource Common.Close}" />
+                </StackPanel>
             </Grid>
-            <Panel Grid.Row="1" Margin="0,16">
-                <Image Source="{Binding LightboxImage}"
-                       Stretch="Uniform"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       MaxWidth="1600"
-                       MaxHeight="900" />
-            </Panel>
-            <StackPanel Grid.Row="2"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Center"
-                        Spacing="12">
-                <Button Command="{Binding LightboxPreviousCommand}"
+            <Grid Grid.Row="1"
+                  Margin="0,16,0,0"
+                  ColumnDefinitions="Auto,*,Auto"
+                  ColumnSpacing="12">
+                <Button Grid.Column="0"
+                        Command="{Binding LightboxPreviousCommand}"
                         Classes="secondary"
-                        Content="Previous"
-                        MinWidth="120" />
-                <Button Command="{Binding LightboxNextCommand}"
+                        Content="←"
+                        MinWidth="48"
+                        MinHeight="48"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="{DynamicResource Detail.LightboxPreviousTooltip}" />
+                <Grid Grid.Column="1"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch">
+                    <Image Source="{Binding LightboxImage}"
+                           Stretch="Uniform"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+                </Grid>
+                <Button Grid.Column="2"
+                        Command="{Binding LightboxNextCommand}"
                         Classes="secondary"
-                        Content="Next"
-                        MinWidth="120" />
-            </StackPanel>
+                        Content="→"
+                        MinWidth="48"
+                        MinHeight="48"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="{DynamicResource Detail.LightboxNextTooltip}" />
+            </Grid>
         </Grid>
     </Border>
     </Panel>

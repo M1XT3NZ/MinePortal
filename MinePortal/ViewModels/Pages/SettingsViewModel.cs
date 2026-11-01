@@ -7,28 +7,46 @@ using MinePortal.Helpers;
 
 namespace MinePortal.ViewModels.Pages;
 
+public enum SettingsTab
+{
+    General,
+    Java,
+    Updates,
+    Advanced
+}
+
 public sealed partial class SettingsViewModel(
     ISettingsService settingsService,
     IJavaService javaService,
     IJavaRuntimeInstaller javaRuntimeInstaller,
     IFilePickerService filePickerService,
     ILauncherUpdateService launcherUpdateService,
-    IPluginService pluginService,
     IConfirmationDialogService confirmationDialogService) : PageViewModelBase("Settings"), IInitializableViewModel
 {
+    private const int AutoSaveDelayMilliseconds = 450;
     private CancellationTokenSource? _runtimeInstallCancellationSource;
+    private CancellationTokenSource? _autoSaveCancellationSource;
+    private bool _suppressAutoSave;
+    private bool _subscribedToLanguageChanges;
+    private bool _javaInstallationsLoaded;
+    private LauncherSettings? _settingsSubscription;
 
     [ObservableProperty]
     private LauncherSettings _settings = new();
 
     [ObservableProperty]
+    private SettingsTab _selectedTab = SettingsTab.General;
+
+    [ObservableProperty]
     private JavaInstallation? _selectedJavaInstallation;
 
     [ObservableProperty]
-    private string _statusMessage = "Launcher settings are loaded.";
+    private string _statusMessage = LocalizationLoader.Get("Settings.AutosaveHint", "Changes save automatically.");
 
     [ObservableProperty]
-    private string _javaDetectionSummary = "Java installations have not been scanned yet.";
+    private string _javaDetectionSummary = LocalizationLoader.Get(
+        "Settings.JavaNotScanned",
+        "Java installations have not been scanned yet.");
 
     [ObservableProperty]
     private bool _isInstallingJavaRuntime;
@@ -43,16 +61,13 @@ public sealed partial class SettingsViewModel(
     private bool _isApplyingUpdate;
 
     [ObservableProperty]
-    private string _updateStatusMessage = $"MinePortal {Constants.ApplicationVersion}";
+    private string _updateStatusMessage = LocalizationLoader.Format(
+        "Settings.UpdateVersionLabel",
+        "MinePortal {0}",
+        Constants.ApplicationVersion);
 
     [ObservableProperty]
     private LauncherUpdateCheckResult? _updateCheckResult;
-
-    [ObservableProperty]
-    private string _pluginsStatusMessage = "Plugins have not been scanned yet.";
-
-    [ObservableProperty]
-    private string _pluginLogsText = string.Empty;
 
     public ObservableCollection<string> Themes { get; } = ["Dark", "Light", "System"];
 
@@ -61,27 +76,16 @@ public sealed partial class SettingsViewModel(
 
     public ObservableCollection<string> Languages { get; } = new(LocalizationLoader.SupportedLanguages);
 
-    public ObservableCollection<PluginSandboxMode> PluginSandboxModes { get; } =
-        [PluginSandboxMode.InProcess, PluginSandboxMode.IsolatedProcess];
-
     [ObservableProperty]
     private string _selectedLanguage = "English";
-
-    [ObservableProperty]
-    private PluginSandboxMode _selectedPluginSandboxMode = PluginSandboxMode.InProcess;
-
-    private bool _suppressSandboxChange;
 
     public bool HasUpdateReleaseNotes =>
         !string.IsNullOrWhiteSpace(UpdateCheckResult?.ReleaseNotes);
 
     public ObservableCollection<JavaInstallation> JavaInstallations { get; } = [];
 
-    public ObservableCollection<LoadedPluginInfo> Plugins { get; } = [];
-
-    public string CurrentVersionLabel => $"Version {Constants.ApplicationVersion}";
-
-    public string PluginsDirectoryLabel => pluginService.PluginsDirectory;
+    public string CurrentVersionLabel =>
+        LocalizationLoader.Format("Settings.VersionLabel", "Version {0}", Constants.ApplicationVersion);
 
     public bool CanOpenUpdateDownload => UpdateCheckResult?.UpdateAvailable == true
                                          && !string.IsNullOrWhiteSpace(UpdateCheckResult.DownloadUrl);
@@ -91,31 +95,52 @@ public sealed partial class SettingsViewModel(
                                   && !IsApplyingUpdate
                                   && !IsDownloadingUpdate;
 
+    public bool IsGeneralTab => SelectedTab == SettingsTab.General;
+
+    public bool IsJavaTab => SelectedTab == SettingsTab.Java;
+
+    public bool IsUpdatesTab => SelectedTab == SettingsTab.Updates;
+
+    public bool IsAdvancedTab => SelectedTab == SettingsTab.Advanced;
+
     [RelayCommand]
     private async Task InitializeAsync()
     {
-        Settings = await settingsService.LoadAsync();
-        SelectedLanguage = LocalizationLoader.Normalize(Settings.Language);
-        Settings.Language = SelectedLanguage;
-        _suppressSandboxChange = true;
+        EnsureLanguageSubscription();
+        _suppressAutoSave = true;
         try
         {
-            SelectedPluginSandboxMode = Settings.PluginSandboxMode;
+            Settings = await settingsService.LoadAsync();
+            SelectedLanguage = LocalizationLoader.Normalize(Settings.Language);
+            Settings.Language = SelectedLanguage;
+            LocalizationLoader.Apply(SelectedLanguage);
+            ApplyTheme(Settings.Theme);
+            await RefreshJavaInstallationsAsync();
+            StatusMessage = LocalizationLoader.Get("Settings.AutosaveHint", "Changes save automatically.");
+            OnPropertyChanged(nameof(CurrentVersionLabel));
         }
         finally
         {
-            _suppressSandboxChange = false;
+            _suppressAutoSave = false;
         }
 
-        LocalizationLoader.Apply(SelectedLanguage);
-        ApplyTheme(Settings.Theme);
-        await RefreshJavaInstallationsAsync();
-        await RefreshPluginsAsync();
         if (Settings.EnableAutomaticUpdates)
         {
             await CheckForUpdatesAsync();
         }
     }
+
+    [RelayCommand]
+    private void SelectGeneralTab() => SelectedTab = SettingsTab.General;
+
+    [RelayCommand]
+    private void SelectJavaTab() => SelectedTab = SettingsTab.Java;
+
+    [RelayCommand]
+    private void SelectUpdatesTab() => SelectedTab = SettingsTab.Updates;
+
+    [RelayCommand]
+    private void SelectAdvancedTab() => SelectedTab = SettingsTab.Advanced;
 
     [RelayCommand(CanExecute = nameof(CanInstallJavaRuntime))]
     private async Task InstallJavaRuntimeAsync()
@@ -180,6 +205,7 @@ public sealed partial class SettingsViewModel(
             {
                 Settings.JavaExecutablePath = selectedPath;
                 SelectedJavaInstallation = JavaInstallations.FirstOrDefault(java => java.Path == selectedPath);
+                ScheduleAutoSave();
             }
         }
         catch (Exception exception)
@@ -200,6 +226,7 @@ public sealed partial class SettingsViewModel(
             if (!string.IsNullOrWhiteSpace(selectedPath))
             {
                 Settings.MinecraftDirectory = selectedPath;
+                ScheduleAutoSave();
             }
         }
         catch (Exception exception)
@@ -318,70 +345,6 @@ public sealed partial class SettingsViewModel(
         await ApplyUpdateCoreAsync(confirm: false);
     }
 
-    [RelayCommand]
-    private async Task RefreshPluginsAsync()
-    {
-        try
-        {
-            await pluginService.LoadPluginsAsync();
-            SyncPluginsFromService();
-        }
-        catch (Exception exception)
-        {
-            PluginsStatusMessage = $"Could not load plugins: {exception.Message}";
-            ReportError(PluginsStatusMessage);
-        }
-    }
-
-    [RelayCommand]
-    private async Task TogglePluginEnabledAsync(LoadedPluginInfo? plugin)
-    {
-        if (plugin is null || string.IsNullOrWhiteSpace(plugin.Id))
-        {
-            return;
-        }
-
-        try
-        {
-            var enable = !plugin.IsEnabled;
-            await pluginService.SetPluginEnabledAsync(plugin.Id, enable);
-            SyncPluginsFromService();
-            StatusMessage = enable
-                ? $"Enabled plugin {plugin.Name}."
-                : $"Disabled plugin {plugin.Name}.";
-        }
-        catch (Exception exception)
-        {
-            PluginsStatusMessage = $"Could not change plugin state: {exception.Message}";
-            ReportError(PluginsStatusMessage);
-        }
-    }
-
-    private void SyncPluginsFromService()
-    {
-        Plugins.Clear();
-        foreach (var plugin in pluginService.LoadedPlugins)
-        {
-            Plugins.Add(plugin);
-        }
-
-        if (pluginService.SandboxMode == PluginSandboxMode.IsolatedProcess)
-        {
-            PluginsStatusMessage = pluginService.SandboxStatusMessage;
-        }
-        else
-        {
-            PluginsStatusMessage = Plugins.Count == 0
-                ? $"No plugins loaded. Drop .dll files into {pluginService.PluginsDirectory}."
-                : $"{Plugins.Count} plugin entr{(Plugins.Count == 1 ? "y" : "ies")}. {pluginService.SandboxStatusMessage}";
-        }
-
-        var logs = pluginService.Logs;
-        PluginLogsText = logs.Count == 0
-            ? "No plugin log lines yet."
-            : string.Join(Environment.NewLine, logs.TakeLast(40));
-    }
-
     private async Task ApplyUpdateCoreAsync(bool confirm)
     {
         if (UpdateCheckResult is null)
@@ -436,16 +399,17 @@ public sealed partial class SettingsViewModel(
                                    ?? JavaInstallations.FirstOrDefault(java => java.IsRecommended)
                                    ?? JavaInstallations.FirstOrDefault();
 
+        _javaInstallationsLoaded = true;
+        RefreshJavaDetectionSummaryText();
         if (JavaInstallations.Count == 0)
         {
-            JavaDetectionSummary =
-                "No Java runtime was detected. Use Install runtime, Browse for a java executable, or install a JDK (Adoptium, SDKMAN, Scoop, Chocolatey). Instances using “Launcher default” need a global Java path before launch.";
-            StatusMessage = "Settings loaded. Java is not currently detected — install or browse before launching.";
+            StatusMessage = LocalizationLoader.Get(
+                "Settings.LoadedNoJava",
+                "Settings loaded. Java is not currently detected — install or browse before launching.");
         }
         else
         {
-            JavaDetectionSummary = $"{JavaInstallations.Count} Java installation(s) detected. Global default applies to instances that use “Launcher default”.";
-            StatusMessage = "Launcher settings are loaded.";
+            StatusMessage = LocalizationLoader.Get("Settings.Loaded", "Launcher settings are loaded.");
         }
     }
 
@@ -487,7 +451,36 @@ public sealed partial class SettingsViewModel(
     }
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private async Task SaveAsync() => await PersistSettingsAsync(showSavedMessage: true);
+
+    private void ScheduleAutoSave()
+    {
+        if (_suppressAutoSave)
+        {
+            return;
+        }
+
+        _autoSaveCancellationSource?.Cancel();
+        _autoSaveCancellationSource?.Dispose();
+        var cancellationSource = new CancellationTokenSource();
+        _autoSaveCancellationSource = cancellationSource;
+        _ = DebouncedPersistAsync(cancellationSource.Token);
+    }
+
+    private async Task DebouncedPersistAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(AutoSaveDelayMilliseconds, cancellationToken);
+            await PersistSettingsAsync(showSavedMessage: true);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer edit superseded this save.
+        }
+    }
+
+    private async Task PersistSettingsAsync(bool showSavedMessage)
     {
         if (SelectedJavaInstallation is not null)
         {
@@ -495,11 +488,56 @@ public sealed partial class SettingsViewModel(
         }
 
         Settings.Language = LocalizationLoader.Normalize(SelectedLanguage);
-        Settings.PluginSandboxMode = SelectedPluginSandboxMode;
         await settingsService.SaveAsync(Settings);
         LocalizationLoader.Apply(Settings.Language);
         ApplyTheme(Settings.Theme);
-        StatusMessage = "Settings saved.";
+        if (showSavedMessage)
+        {
+            StatusMessage = LocalizationLoader.Get("Settings.Saved", "Saved.");
+        }
+    }
+
+    partial void OnSettingsChanged(LauncherSettings value)
+    {
+        if (_settingsSubscription is not null)
+        {
+            _settingsSubscription.PropertyChanged -= OnSettingsPropertyChanged;
+        }
+
+        _settingsSubscription = value;
+        if (_settingsSubscription is not null)
+        {
+            _settingsSubscription.PropertyChanged += OnSettingsPropertyChanged;
+        }
+    }
+
+    private void OnSettingsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LauncherSettings.Theme))
+        {
+            ApplyTheme(Settings.Theme);
+        }
+
+        ScheduleAutoSave();
+    }
+
+    partial void OnSelectedTabChanged(SettingsTab value)
+    {
+        OnPropertyChanged(nameof(IsGeneralTab));
+        OnPropertyChanged(nameof(IsJavaTab));
+        OnPropertyChanged(nameof(IsUpdatesTab));
+        OnPropertyChanged(nameof(IsAdvancedTab));
+    }
+
+    partial void OnSelectedJavaInstallationChanged(JavaInstallation? value)
+    {
+        if (value is null || _suppressAutoSave)
+        {
+            return;
+        }
+
+        Settings.JavaExecutablePath = value.Path;
+        ScheduleAutoSave();
     }
 
     partial void OnSelectedLanguageChanged(string value)
@@ -507,31 +545,10 @@ public sealed partial class SettingsViewModel(
         var normalized = LocalizationLoader.Normalize(value);
         Settings.Language = normalized;
         LocalizationLoader.Apply(normalized);
-    }
-
-    partial void OnSelectedPluginSandboxModeChanged(PluginSandboxMode value)
-    {
-        if (_suppressSandboxChange)
-        {
-            return;
-        }
-
-        Settings.PluginSandboxMode = value;
-        _ = ApplySandboxModeAsync(value);
-    }
-
-    private async Task ApplySandboxModeAsync(PluginSandboxMode mode)
-    {
-        try
-        {
-            await pluginService.SetSandboxModeAsync(mode);
-            SyncPluginsFromService();
-        }
-        catch (Exception exception)
-        {
-            PluginsStatusMessage = $"Could not change plugin sandbox: {exception.Message}";
-            ReportError(PluginsStatusMessage);
-        }
+        StatusMessage = LocalizationLoader.Get("Settings.AutosaveHint", "Changes save automatically.");
+        OnPropertyChanged(nameof(CurrentVersionLabel));
+        RefreshLocalizedChrome();
+        ScheduleAutoSave();
     }
 
     partial void OnIsInstallingJavaRuntimeChanged(bool value)
@@ -562,5 +579,49 @@ public sealed partial class SettingsViewModel(
             : theme.Equals("Light", StringComparison.OrdinalIgnoreCase)
                 ? ThemeVariant.Light
                 : ThemeVariant.Dark;
+    }
+
+    private void EnsureLanguageSubscription()
+    {
+        if (_subscribedToLanguageChanges)
+        {
+            return;
+        }
+
+        _subscribedToLanguageChanges = true;
+        LocalizationLoader.LanguageChanged += OnLanguageChanged;
+        RefreshLocalizedChrome();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedChrome();
+
+    private void RefreshLocalizedChrome()
+    {
+        OnPropertyChanged(nameof(CurrentVersionLabel));
+        RefreshJavaDetectionSummaryText();
+    }
+
+    private void RefreshJavaDetectionSummaryText()
+    {
+        if (!_javaInstallationsLoaded)
+        {
+            JavaDetectionSummary = LocalizationLoader.Get(
+                "Settings.JavaNotScanned",
+                "Java installations have not been scanned yet.");
+            return;
+        }
+
+        if (JavaInstallations.Count == 0)
+        {
+            JavaDetectionSummary = LocalizationLoader.Get(
+                "Settings.JavaNotDetected",
+                "No Java runtime was detected. Use Install runtime, Browse for a java executable, or install a JDK (Adoptium, SDKMAN, Scoop, Chocolatey). Instances using “Launcher default” need a global Java path before launch.");
+            return;
+        }
+
+        JavaDetectionSummary = LocalizationLoader.Format(
+            "Settings.JavaDetectedSummary",
+            "{0} Java installation(s) detected. Global default applies to instances that use “Launcher default”.",
+            JavaInstallations.Count);
     }
 }

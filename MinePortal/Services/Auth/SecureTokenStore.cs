@@ -20,6 +20,9 @@ public interface ISecureTokenStore
 /// </summary>
 public sealed class SecureTokenStore(IAppDataPaths appDataPaths) : ISecureTokenStore
 {
+    /// <summary>Magic + version for portable AES-GCM payloads (avoids colliding with DPAPI blobs).</summary>
+    private static readonly byte[] PortableMagic = [(byte)'M', (byte)'P', (byte)'S', (byte)'T', 1];
+
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public async Task<byte[]?> ReadAsync(string key, CancellationToken cancellationToken = default)
@@ -34,7 +37,24 @@ public sealed class SecureTokenStore(IAppDataPaths appDataPaths) : ISecureTokenS
             }
 
             var protectedBytes = await File.ReadAllBytesAsync(path, cancellationToken);
-            return Unprotect(protectedBytes);
+            try
+            {
+                return Unprotect(protectedBytes);
+            }
+            catch (CryptographicException)
+            {
+                // Corrupt, wrong machine/user key, or mis-tagged blob — drop it so login can start fresh.
+                try
+                {
+                    File.Delete(path);
+                }
+                catch
+                {
+                    // Best-effort cleanup.
+                }
+
+                return null;
+            }
         }
         finally
         {
@@ -102,13 +122,42 @@ public sealed class SecureTokenStore(IAppDataPaths appDataPaths) : ISecureTokenS
 
     private static byte[] Unprotect(byte[] data)
     {
-        if (OperatingSystem.IsWindows() && !ForcePortableProtection())
+        if (IsPortablePayload(data))
         {
-            return ProtectedData.Unprotect(data, optionalEntropy: null, scope: DataProtectionScope.CurrentUser);
+            return UnprotectPortable(data);
         }
 
-        return UnprotectPortable(data);
+        // Prefer DPAPI on Windows so random DPAPI leading bytes are never treated as AES-GCM.
+        if (OperatingSystem.IsWindows() && !ForcePortableProtection())
+        {
+            try
+            {
+                return ProtectedData.Unprotect(data, optionalEntropy: null, scope: DataProtectionScope.CurrentUser);
+            }
+            catch (CryptographicException) when (IsLegacyPortablePayload(data))
+            {
+                return UnprotectLegacyPortable(data);
+            }
+        }
+
+        if (IsLegacyPortablePayload(data))
+        {
+            return UnprotectLegacyPortable(data);
+        }
+
+        throw new CryptographicException("Secure token payload is invalid.");
     }
+
+    private static bool IsPortablePayload(byte[] data) =>
+        data.Length >= PortableMagic.Length + 12 + 16
+        && data.AsSpan(0, PortableMagic.Length).SequenceEqual(PortableMagic);
+
+    /// <summary>
+    /// Pre-magic portable format used a single leading 0x01, which can collide with DPAPI blobs.
+    /// Still accepted as a last resort after DPAPI fails.
+    /// </summary>
+    private static bool IsLegacyPortablePayload(byte[] data) =>
+        data.Length >= 1 + 12 + 16 && data[0] == 1 && !IsPortablePayload(data);
 
     /// <summary>
     /// When true, tokens are protected with the portable AES-GCM scheme instead of Windows DPAPI.
@@ -129,15 +178,33 @@ public sealed class SecureTokenStore(IAppDataPaths appDataPaths) : ISecureTokenS
         using var aes = new AesGcm(key, tag.Length);
         aes.Encrypt(nonce, data, cipher, tag);
 
-        var payload = new byte[1 + nonce.Length + tag.Length + cipher.Length];
-        payload[0] = 1;
-        Buffer.BlockCopy(nonce, 0, payload, 1, nonce.Length);
-        Buffer.BlockCopy(tag, 0, payload, 1 + nonce.Length, tag.Length);
-        Buffer.BlockCopy(cipher, 0, payload, 1 + nonce.Length + tag.Length, cipher.Length);
+        var payload = new byte[PortableMagic.Length + nonce.Length + tag.Length + cipher.Length];
+        PortableMagic.CopyTo(payload, 0);
+        Buffer.BlockCopy(nonce, 0, payload, PortableMagic.Length, nonce.Length);
+        Buffer.BlockCopy(tag, 0, payload, PortableMagic.Length + nonce.Length, tag.Length);
+        Buffer.BlockCopy(cipher, 0, payload, PortableMagic.Length + nonce.Length + tag.Length, cipher.Length);
         return payload;
     }
 
     private static byte[] UnprotectPortable(byte[] data)
+    {
+        if (!IsPortablePayload(data))
+        {
+            throw new CryptographicException("Secure token payload is invalid.");
+        }
+
+        var key = DerivePortableKey();
+        var offset = PortableMagic.Length;
+        var nonce = data.AsSpan(offset, 12);
+        var tag = data.AsSpan(offset + 12, 16);
+        var cipher = data.AsSpan(offset + 12 + 16);
+        var plain = new byte[cipher.Length];
+        using var aes = new AesGcm(key, 16);
+        aes.Decrypt(nonce, cipher, tag, plain);
+        return plain;
+    }
+
+    private static byte[] UnprotectLegacyPortable(byte[] data)
     {
         if (data.Length < 1 + 12 + 16 || data[0] != 1)
         {

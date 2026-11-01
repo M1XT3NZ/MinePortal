@@ -16,8 +16,6 @@ public sealed class CmlibMicrosoftAuthenticationService(
 {
     private const string AccountsSecureKey = "je-accounts";
     private const string AccountRegistrySecureKey = "account-registry";
-    private const string DeveloperClientIdEnvironmentVariable = "MINEPORTAL_MICROSOFT_CLIENT_ID";
-
     private readonly SemaphoreSlim _gate = new(1, 1);
     private Account? _currentAccount;
     private List<Account> _accounts = [];
@@ -560,12 +558,7 @@ public sealed class CmlibMicrosoftAuthenticationService(
             return _msalApplicationTask;
         }
 
-        var clientId = Constants.ProductionMicrosoftClientId.Trim();
-
-        if (string.IsNullOrWhiteSpace(clientId))
-        {
-            clientId = Environment.GetEnvironmentVariable(DeveloperClientIdEnvironmentVariable)?.Trim() ?? string.Empty;
-        }
+        var clientId = Constants.ResolveMicrosoftClientId();
 
         if (string.IsNullOrWhiteSpace(clientId))
         {

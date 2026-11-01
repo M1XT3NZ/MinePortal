@@ -11,10 +11,10 @@
           Margin="{StaticResource PagePadding}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <StackPanel Spacing="4">
-                <TextBlock Text="Downloads"
+                <TextBlock Text="{DynamicResource Downloads.Title}"
                            Classes="brand"
                            FontSize="{StaticResource FontSizeTitle}" />
-                <TextBlock Text="Active installs and recent history."
+                <TextBlock Text="{DynamicResource Downloads.Subtitle}"
                            Classes="secondary"
                            FontSize="13" />
             </StackPanel>
@@ -42,11 +42,11 @@
                         VerticalAlignment="Center"
                         MaxWidth="400"
                         IsVisible="{Binding ShowGlobalEmpty}">
-                <TextBlock Text="Nothing here yet"
+                <TextBlock Text="{DynamicResource Downloads.EmptyTitle}"
                            FontSize="17"
                            FontWeight="SemiBold"
                            HorizontalAlignment="Center" />
-                <TextBlock Text="Installs, updates, and repairs show up while they run, then move into History."
+                <TextBlock Text="{DynamicResource Downloads.EmptyMessage}"
                            Classes="secondary"
                            TextAlignment="Center"
                            TextWrapping="Wrap" />
@@ -56,12 +56,12 @@
                   ColumnSpacing="28"
                   IsVisible="{Binding !ShowGlobalEmpty}">
                 <Grid RowDefinitions="Auto,*">
-                    <TextBlock Text="In progress"
+                    <TextBlock Text="{DynamicResource Downloads.InProgress}"
                                FontSize="{StaticResource FontSizeHeading}"
                                FontWeight="SemiBold"
                                Margin="0,0,0,12" />
                     <Panel Grid.Row="1">
-                        <TextBlock Text="No active downloads."
+                        <TextBlock Text="{DynamicResource Downloads.NoActive}"
                                    Classes="muted"
                                    IsVisible="{Binding !HasActiveDownloads}" />
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
@@ -93,7 +93,7 @@
                                                                             Command="{Binding $parent[views:InitializableUserControl].((vm:DownloadsViewModel)DataContext).CancelCommand}"
                                                                             CommandParameter="{Binding}"
                                                                             Classes="ghost"
-                                                                            Content="Cancel"
+                                                                            Content="{DynamicResource Common.Cancel}"
                                                                             IsVisible="{Binding CanCancel}"
                                                                             Padding="8,4" />
                                                                 </Grid>
@@ -123,18 +123,18 @@
                         Padding="24,0,0,0">
                     <Grid RowDefinitions="Auto,*">
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-                            <TextBlock Text="History"
+                            <TextBlock Text="{DynamicResource Downloads.History}"
                                        FontSize="{StaticResource FontSizeHeading}"
                                        FontWeight="SemiBold" />
                             <Button Grid.Column="1"
                                     Classes="ghost"
-                                    Content="Clear"
+                                    Content="{DynamicResource Downloads.Clear}"
                                     Command="{Binding ClearHistoryCommand}"
                                     IsVisible="{Binding HasHistory}"
                                     Padding="8,4" />
                         </Grid>
                         <Panel Grid.Row="1">
-                            <TextBlock Text="Finished work will list here."
+                            <TextBlock Text="{DynamicResource Downloads.HistoryEmpty}"
                                        Classes="muted"
                                        IsVisible="{Binding !HasHistory}" />
                             <ScrollViewer HorizontalScrollBarVisibility="Disabled"

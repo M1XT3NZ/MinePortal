@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MinePortal.ViewModels.Pages;
 
 namespace MinePortal.Views.Pages;
 
@@ -40,11 +42,59 @@ public partial class InstanceDetailView : InitializableUserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (sender is not InstanceDetailViewModel viewModel)
+        {
+            return;
+        }
+
         if (e.PropertyName is nameof(InstanceDetailViewModel.OverviewHtml)
-                or nameof(InstanceDetailViewModel.OverviewDocumentPath)
-            && sender is InstanceDetailViewModel viewModel)
+            or nameof(InstanceDetailViewModel.OverviewDocumentPath))
         {
             Dispatcher.UIThread.Post(() => NavigateOverview(viewModel.OverviewHtml));
+        }
+
+        if (e.PropertyName is nameof(InstanceDetailViewModel.IsScreenshotLightboxOpen)
+            && viewModel.IsScreenshotLightboxOpen)
+        {
+            Dispatcher.UIThread.Post(
+                () => ScreenshotLightboxOverlay.Focus(),
+                DispatcherPriority.Loaded);
+        }
+    }
+
+    private void OnScreenshotLightboxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not InstanceDetailViewModel viewModel || !viewModel.IsScreenshotLightboxOpen)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Escape:
+                if (viewModel.CloseScreenshotLightboxCommand.CanExecute(null))
+                {
+                    viewModel.CloseScreenshotLightboxCommand.Execute(null);
+                    e.Handled = true;
+                }
+
+                break;
+            case Key.Left:
+                if (viewModel.LightboxPreviousCommand.CanExecute(null))
+                {
+                    viewModel.LightboxPreviousCommand.Execute(null);
+                    e.Handled = true;
+                }
+
+                break;
+            case Key.Right:
+                if (viewModel.LightboxNextCommand.CanExecute(null))
+                {
+                    viewModel.LightboxNextCommand.Execute(null);
+                    e.Handled = true;
+                }
+
+                break;
         }
     }
 

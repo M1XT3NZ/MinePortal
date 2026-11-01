@@ -27,12 +27,12 @@
                            FontSize="13" />
                 <Button Grid.Column="1"
                         Classes="ghost"
-                        Content="Open Settings"
+                        Content="{DynamicResource Common.OpenSettings}"
                         Command="{Binding OpenUpdateSettingsCommand}"
                         Foreground="White" />
                 <Button Grid.Column="2"
                         Classes="ghost"
-                        Content="Dismiss"
+                        Content="{DynamicResource Common.Dismiss}"
                         Command="{Binding DismissUpdateBannerCommand}"
                         Foreground="White" />
             </Grid>
@@ -97,14 +97,14 @@
                                  VerticalAlignment="Center" />
                     <Button Command="{Binding AddInstanceCommand}"
                             Classes="secondary"
-                            Content="_New"
-                            ToolTip.Tip="Create a Vanilla or custom instance"
-                            AutomationProperties.Name="New instance"
+                            Content="{Binding AddInstanceLabel}"
+                            ToolTip.Tip="{Binding NewInstanceTooltip}"
+                            AutomationProperties.Name="{Binding NewInstanceTooltip}"
                             AutomationProperties.AccessKey="N" />
                     <Button Command="{Binding ToggleThemeCommand}"
                             Classes="ghost"
                             Content="{Binding ThemeButtonLabel}"
-                            AutomationProperties.Name="Toggle theme" />
+                            AutomationProperties.Name="{Binding ThemeButtonLabel}" />
                     <Button Command="{Binding GoToAccountsCommand}"
                             Classes="ghost"
                             Padding="6,4"
@@ -160,7 +160,7 @@
                     <ProgressBar Width="140"
                                  Height="2"
                                  IsIndeterminate="True" />
-                    <TextBlock Text="Opening…"
+                    <TextBlock Text="{Binding OpeningLabel}"
                                Classes="muted"
                                HorizontalAlignment="Center"
                                FontSize="13" />

@@ -1,6 +1,6 @@
 # MinePortal
 
-Cross-platform Minecraft launcher built with .NET 9 and Avalonia. Home-centric library, CurseForge/Modrinth Discover, downloads queue, Microsoft multi-account auth, pack update/repair, Prism import/export, and a plugin host.
+Cross-platform Minecraft launcher built with .NET 9 and Avalonia. Home-centric library, CurseForge/Modrinth Discover, downloads queue, Microsoft multi-account auth, pack update/repair, and Prism import/export.
 
 Licensed under the [MIT License](LICENSE).
 
@@ -28,10 +28,39 @@ Developers and CI can override the bundled key with `MINEPORTAL_CURSEFORGE_API_K
 | Variable | Purpose |
 |----------|---------|
 | `MINEPORTAL_CURSEFORGE_API_KEY` | Optional override of the bundled CurseForge app key (developers/CI) |
-| `MINEPORTAL_MICROSOFT_CLIENT_ID` | Optional override for Microsoft OAuth client id |
+| `MINEPORTAL_MSAL_CLIENT_ID` | Optional override of the production Microsoft OAuth client id (local dev / CI) |
+| `MINEPORTAL_MICROSOFT_CLIENT_ID` | Legacy alias for `MINEPORTAL_MSAL_CLIENT_ID` |
+| `MINEPORTAL_FORCE_PORTABLE_TOKEN_STORE` | Set to `1` to store MSAL/account secrets with portable AES-GCM instead of Windows DPAPI (CI, portable installs, non-Windows) |
+| `MINEPORTAL_LIVE_MSAL` | Set to `1` to run live-gated MSAL WebView tests (Windows manual OAuth); default CI leaves this unset |
 | `MINEPORTAL_DATA_DIR` | Override app data root (default `%AppData%\MinePortal`) |
 | `MINEPORTAL_DEVTOOLS` | Enable Avalonia DevTools when set |
 | `MINEPORTAL_STARTUP_TRACE` | Write cold-start timing trace |
+| `MINEPORTAL_SIGNING_CERT_PATH` | Path to a `.pfx` for Authenticode signing (win-x64 publish scripts) |
+| `MINEPORTAL_SIGNING_CERT_PASSWORD` | Optional password for the signing certificate |
+
+## Cutting a release
+
+1. Set `MinePortal/MinePortal.csproj` `Version` to the release number and commit on `main`.
+2. Tag and push: `git tag v0.1.2 && git push origin v0.1.2`
+3. The [Release workflow](.github/workflows/release.yml) (tags matching `v*`) publishes a self-contained **win-x64** zip, updates [`updates/latest.json`](updates/latest.json) with `version` and `sha256`, opens a GitHub Release with the zip, and pushes the manifest bump to `main`.
+
+Optional Authenticode signing: add repository secrets `MINEPORTAL_SIGNING_CERT_PATH` (base64-encoded `.pfx` on GitHub-hosted runners) and `MINEPORTAL_SIGNING_CERT_PASSWORD` if needed. Without those secrets the release is published unsigned.
+
+Local package (same output as CI):
+
+```powershell
+$env:MINEPORTAL_SIGNING_CERT_PATH = 'C:\path\to\cert.pfx'  # optional
+$env:MINEPORTAL_SIGNING_CERT_PASSWORD = '...'                # optional
+pwsh scripts/publish-update-package.ps1 -Version 0.1.2 -Sign # omit -Sign if unsigned
+gh release create v0.1.2 artifacts/MinePortal-0.1.2-win-x64.zip --title "MinePortal 0.1.2"
+git add updates/latest.json && git commit -m "chore: bump updates/latest.json for v0.1.2"
+```
+
+Multi-RID artifacts (win/linux/mac, optional signing on Windows):
+
+```powershell
+pwsh scripts/publish-multi-rid.ps1 -Version 0.1.2 -Sign
+```
 
 ## Update feed
 
@@ -56,22 +85,18 @@ Override the feed URL in Settings if you host elsewhere (GitHub Pages raw URL wo
 
 Bug reports and questions: [GitHub Discussions](https://github.com/M1XT3NZ/MinePortal/discussions).
 
-## Plugins
-
-Drop assemblies implementing `IMinePortalPlugin` into the `plugins/` folder under the app data root. Plugins load at startup and can be reloaded, enabled, or disabled from Settings (logs appear there too).
-
-**Sandbox model:** plugins run in-process with host privileges inside a collectible `AssemblyLoadContext`. Enable/disable and unload isolate lifecycle only — this is not an OS security sandbox.
-
-### Authoring a plugin
-
-1. Create a `net9.0` class library that references MinePortal (for `IMinePortalPlugin` / `IPluginHost`).
-2. Implement `IMinePortalPlugin` (`Id`, `Name`, `Version`, `InitializeAsync`).
-3. Build and copy the plugin DLL (and any of its own dependencies that are not already in the launcher) into the app data `plugins/` folder.
-4. Restart MinePortal or use Settings → Plugins → Reload.
-
-A working example lives at [`plugins/SamplePlugin`](plugins/SamplePlugin).
-
 ## Docs
+
+### User guides
+
+- [Install](docs/user/install.md)
+- [Microsoft sign-in](docs/user/microsoft-login.md)
+- [Prism / MultiMC import & export](docs/user/prism-import-export.md)
+- [Launcher self-update](docs/user/self-update.md)
+
+### Engineering
 
 - Engineering handoff: [MINEPORTAL_HANDOFF.md](MINEPORTAL_HANDOFF.md)
 - Full deferred backlog: [MINEPORTAL_BACKLOG.md](MINEPORTAL_BACKLOG.md)
+
+CI runs full build, coverage-gated tests, and an unsigned publish dry-run on **windows-latest**; **ubuntu-latest** and **macos-latest** compile and run headless tests (WinExe/WebView UI is not exercised there).

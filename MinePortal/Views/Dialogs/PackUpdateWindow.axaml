@@ -9,12 +9,12 @@
         MinHeight="420"
         CanResize="True"
         WindowStartupLocation="CenterOwner"
-        Title="Update pack"
+        Title="{DynamicResource Dialog.PackUpdate.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
         Icon="/Assets/mineportal-mark.ico">
     <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
         <StackPanel Spacing="6">
-            <TextBlock Text="Update available"
+            <TextBlock Text="{DynamicResource Dialog.PackUpdate.Heading}"
                        FontSize="{StaticResource FontSizeTitle}"
                        FontWeight="SemiBold" />
             <TextBlock Text="{Binding Heading}"
@@ -27,7 +27,7 @@
         </StackPanel>
 
         <TextBlock Grid.Row="1"
-                   Text="Patch notes"
+                   Text="{DynamicResource Dialog.PackUpdate.PatchNotes}"
                    FontWeight="SemiBold"
                    FontSize="13" />
 
@@ -55,11 +55,11 @@
                     Spacing="8">
             <Button Classes="secondary"
                     Click="Cancel_OnClick"
-                    Content="Cancel"
+                    Content="{DynamicResource Common.Cancel}"
                     MinWidth="96" />
             <Button Classes="primary"
                     Click="Confirm_OnClick"
-                    Content="Install update"
+                    Content="{DynamicResource Dialog.PackUpdate.InstallUpdate}"
                     MinWidth="128"
                     FontWeight="SemiBold" />
         </StackPanel>

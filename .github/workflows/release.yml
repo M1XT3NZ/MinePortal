@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Resolve version from tag
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          if ($tag -notmatch '^v(.+)$') {
+            throw "Release tag must match v* (for example v0.1.2)."
+          }
+          "VERSION=$($Matches[1])" >> $env:GITHUB_ENV
+
+      - name: Prepare code signing certificate
+        if: ${{ secrets.MINEPORTAL_SIGNING_CERT_PATH != '' }}
+        shell: pwsh
+        env:
+          MINEPORTAL_SIGNING_CERT_B64: ${{ secrets.MINEPORTAL_SIGNING_CERT_PATH }}
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP 'mineportal-sign.pfx'
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:MINEPORTAL_SIGNING_CERT_B64))
+          "MINEPORTAL_SIGNING_CERT_PATH=$path" >> $env:GITHUB_ENV
+
+      - name: Build win-x64 update package
+        shell: pwsh
+        env:
+          MINEPORTAL_SIGNING_CERT_PATH: ${{ env.MINEPORTAL_SIGNING_CERT_PATH }}
+          MINEPORTAL_SIGNING_CERT_PASSWORD: ${{ secrets.MINEPORTAL_SIGNING_CERT_PASSWORD }}
+        run: |
+          $publishArgs = @('-Version', $env:VERSION)
+          if (-not [string]::IsNullOrWhiteSpace($env:MINEPORTAL_SIGNING_CERT_PATH) -and (Test-Path $env:MINEPORTAL_SIGNING_CERT_PATH)) {
+            $publishArgs += '-Sign'
+          }
+          & "${{ github.workspace }}\scripts\publish-update-package.ps1" @publishArgs
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/MinePortal-${{ env.VERSION }}-win-x64.zip
+          generate_release_notes: true
+
+      - name: Bump updates/latest.json on main
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates/latest.json
+          if (git diff --staged --quiet) {
+            Write-Host "updates/latest.json unchanged; skipping commit."
+            exit 0
+          }
+          git commit -m "chore: bump updates/latest.json for v$env:VERSION"
+          git push origin HEAD:main

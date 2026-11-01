@@ -23,7 +23,29 @@ public sealed class AccountsViewModelTests
         Assert.False(viewModel.HasError);
     }
 
-    private static AccountsViewModel CreateViewModel(Account account)
+    [Fact]
+    public async Task Initialize_WhenSignedOut_ShowsNotSignedInLabels()
+    {
+        var viewModel = CreateViewModel(null);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.Null(viewModel.CurrentAccount);
+        Assert.Equal("Not signed in", viewModel.Username);
+        Assert.Contains("No Microsoft account", viewModel.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.False(viewModel.HasAccount);
+    }
+
+    [Fact]
+    public async Task LoginCommand_CanExecuteWhenNotBusy()
+    {
+        var viewModel = CreateViewModel(null);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.False(viewModel.IsBusy);
+        Assert.True(viewModel.LoginCommand.CanExecute(null));
+    }
+
+    private static AccountsViewModel CreateViewModel(Account? account)
     {
         var authentication = CreateProxy<IAuthenticationService>((method, _) =>
         {
@@ -39,7 +61,7 @@ public sealed class AccountsViewModelTests
             {
                 nameof(IAuthenticationService.GetCurrentAccountAsync) => Task.FromResult<Account?>(account),
                 nameof(IAuthenticationService.GetAccountsAsync) =>
-                    Task.FromResult<IReadOnlyList<Account>>([account]),
+                    Task.FromResult<IReadOnlyList<Account>>(account is null ? [] : [account]),
                 $"get_{nameof(IAuthenticationService.CurrentAccount)}" => account,
                 _ => throw new NotSupportedException(method.Name)
             };

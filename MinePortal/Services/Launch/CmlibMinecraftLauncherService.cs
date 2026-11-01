@@ -27,6 +27,7 @@ public sealed class CmlibMinecraftLauncherService(
         var launcher = await CreateLauncherAsync(cancellationToken);
         var versions = await launcher.GetAllVersionsAsync(cancellationToken);
 
+        var settings = await settingsService.LoadAsync(cancellationToken);
         return versions
             .Select(version => new MinePortalMinecraftVersion(
                 version.Name,
@@ -34,6 +35,7 @@ public sealed class CmlibMinecraftLauncherService(
                 version.ReleaseTime,
                 IsVersionInstalled(launcher.MinecraftPath, version.Name),
                 version.Name == versions.LatestReleaseName))
+            .Where(version => ShouldShowVersion(version, settings))
             .ToList();
     }
 
@@ -764,7 +766,8 @@ public sealed class CmlibMinecraftLauncherService(
             0,
             $"Installing {loaderName} loader profile.");
 
-        using var response = await httpClient.GetAsync(profileUri, cancellationToken);
+        using var timeout = HttpRequestTimeouts.CreateLinked(cancellationToken, HttpRequestTimeouts.MinecraftMetadata);
+        using var response = await httpClient.GetAsync(profileUri, timeout.Token);
         var profileJson = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -1339,9 +1342,8 @@ public sealed class CmlibMinecraftLauncherService(
         return File.Exists(path.GetVersionJsonPath(versionId));
     }
 
-    private static MinecraftReleaseType MapReleaseType(string? type)
-    {
-        return type?.ToLowerInvariant() switch
+    internal static MinecraftReleaseType MapReleaseType(string? type) =>
+        type?.ToLowerInvariant() switch
         {
             "release" => MinecraftReleaseType.Release,
             "snapshot" => MinecraftReleaseType.Snapshot,
@@ -1350,7 +1352,11 @@ public sealed class CmlibMinecraftLauncherService(
             "old_alpha" => MinecraftReleaseType.OldAlpha,
             _ => MinecraftReleaseType.Release
         };
-    }
+
+    internal static bool ShouldShowVersion(MinecraftVersion version, LauncherSettings settings) =>
+        (settings.ShowSnapshotVersions || version.Type != MinecraftReleaseType.Snapshot)
+        && (settings.ShowHistoricalVersions
+            || version.Type is not (MinecraftReleaseType.OldBeta or MinecraftReleaseType.OldAlpha));
 
     private static MSession CreateSession(Account? account)
     {

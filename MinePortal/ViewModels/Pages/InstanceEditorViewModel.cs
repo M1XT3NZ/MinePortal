@@ -1389,6 +1389,14 @@ public sealed partial class InstanceEditorViewModel(
                         ?? throw new InvalidOperationException("A mod loader version is required."),
                         cancellationToken);
                 StatusMessage = $"Created {savedInstance.Name}.";
+
+                var createSettings = _settings ?? await settingsService.LoadAsync(cancellationToken);
+                if (createSettings.OpenFolderAfterCreate
+                    && !string.IsNullOrWhiteSpace(savedInstance.GameDirectory)
+                    && Directory.Exists(savedInstance.GameDirectory))
+                {
+                    OpenPath(savedInstance.GameDirectory);
+                }
             }
             else
             {
@@ -1576,9 +1584,9 @@ public sealed partial class InstanceEditorViewModel(
             MinimumRamMb = settings.MinimumRamMb;
             MaximumRamMb = settings.MaximumRamMb;
             JavaExecutablePath = settings.JavaExecutablePath;
-            JvmArguments = string.Empty;
-            ScreenWidth = 1280;
-            ScreenHeight = 720;
+            JvmArguments = settings.DefaultJvmArguments ?? string.Empty;
+            ScreenWidth = settings.DefaultScreenWidth > 0 ? settings.DefaultScreenWidth : 1280;
+            ScreenHeight = settings.DefaultScreenHeight > 0 ? settings.DefaultScreenHeight : 720;
             LastPlayedLabel = "Not launched yet";
             _originalConfiguration = BuildConfiguration();
         }

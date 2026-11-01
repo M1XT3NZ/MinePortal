@@ -7,19 +7,19 @@
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Title="Delete instance"
+        Title="{DynamicResource Dialog.DeleteInstance.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
         Icon="/Assets/mineportal-mark.ico">
     <Border Classes="card" Margin="16">
         <StackPanel Spacing="14">
-            <TextBlock Text="Delete pack?"
+            <TextBlock Text="{DynamicResource Dialog.DeleteInstance.Heading}"
                        Classes="title"
                        FontWeight="SemiBold" />
-            <TextBlock Text="{Binding InstanceName, StringFormat='Permanently remove {0} from Home?' }"
+            <TextBlock Text="{Binding RemoveQuestion}"
                        TextWrapping="Wrap"
                        FontWeight="SemiBold"
                        Classes="body" />
-            <TextBlock Text="This deletes the pack from your library and removes its managed game files (mods, worlds, configs, and other instance data under MinePortal). This cannot be undone."
+            <TextBlock Text="{DynamicResource Dialog.DeleteInstance.Warning}"
                        Classes="secondary body"
                        TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal"
@@ -27,10 +27,10 @@
                         Spacing="{StaticResource ToolbarSpacing}">
                 <Button Classes="secondary"
                         Click="Cancel_OnClick"
-                        Content="Cancel" />
+                        Content="{DynamicResource Common.Cancel}" />
                 <Button Classes="danger"
                         Click="Delete_OnClick"
-                        Content="Delete pack and files"
+                        Content="{DynamicResource Dialog.DeleteInstance.Confirm}"
                         FontWeight="SemiBold" />
             </StackPanel>
         </StackPanel>

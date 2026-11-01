@@ -77,6 +77,23 @@ public sealed class InstanceManagedFilesPrunerTests : IDisposable
         Assert.Equal("mods/a.jar", InstanceManagedFilesPruner.NormalizeRelativePath(@"\mods\a.jar"));
     }
 
+    [Fact]
+    public void PruneRemovedSnapshotFiles_RespectsCancellation()
+    {
+        var file = Path.Combine(_tempDirectory, "mods", "gone.jar");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "gone");
+        using var cancellationSource = new CancellationTokenSource();
+        cancellationSource.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            InstanceManagedFilesPruner.PruneRemovedSnapshotFiles(
+                _tempDirectory,
+                ["mods/gone.jar"],
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                cancellationSource.Token));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDirectory))

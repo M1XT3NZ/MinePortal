@@ -27,15 +27,3 @@ public sealed record InstanceScreenshot(
 }
 
 public sealed record InstanceServerEntry(string Name, string Address, bool HiddenAddress = false);
-
-public sealed record LoadedPluginInfo(
-    string Id,
-    string Name,
-    string Version,
-    string AssemblyPath,
-    string Status,
-    string? ErrorMessage = null,
-    bool IsEnabled = true)
-{
-    public string EnableToggleLabel => IsEnabled ? "Disable" : "Enable";
-}

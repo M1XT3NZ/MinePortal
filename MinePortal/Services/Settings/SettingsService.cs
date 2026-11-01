@@ -51,9 +51,8 @@ public sealed class SettingsService(
         }
     }
 
-    private static LauncherSettings Clone(LauncherSettings settings)
-    {
-        return new LauncherSettings
+    private static LauncherSettings Clone(LauncherSettings settings) =>
+        new()
         {
             SchemaVersion = settings.SchemaVersion,
             ActiveAccountId = settings.ActiveAccountId,
@@ -64,20 +63,35 @@ public sealed class SettingsService(
             Theme = settings.Theme,
             Language = settings.Language,
             EnableAutomaticUpdates = settings.EnableAutomaticUpdates,
+            AutoApplyUpdates = settings.AutoApplyUpdates,
             UpdateManifestUrl = settings.UpdateManifestUrl,
-            CloseLauncherAfterGameStarts = settings.CloseLauncherAfterGameStarts
+            CloseLauncherAfterGameStarts = settings.CloseLauncherAfterGameStarts,
+            MinimizeLauncherWhilePlaying = settings.MinimizeLauncherWhilePlaying,
+            OpenFolderAfterCreate = settings.OpenFolderAfterCreate,
+            DefaultJvmArguments = settings.DefaultJvmArguments,
+            DefaultScreenWidth = settings.DefaultScreenWidth,
+            DefaultScreenHeight = settings.DefaultScreenHeight,
+            ShowSnapshotVersions = settings.ShowSnapshotVersions,
+            ShowHistoricalVersions = settings.ShowHistoricalVersions,
+            DiscoverProvider = settings.DiscoverProvider,
+            DiscoverSearchQuery = settings.DiscoverSearchQuery,
+            DiscoverCategory = settings.DiscoverCategory,
+            DiscoverMinecraftVersion = settings.DiscoverMinecraftVersion,
+            DiscoverModLoader = settings.DiscoverModLoader,
+            PackUpdateChannel = settings.PackUpdateChannel,
+            PinnedInstanceIds = [..settings.PinnedInstanceIds ?? []],
+            InstanceSortOrder = [..settings.InstanceSortOrder ?? []],
+            HomeSortMode = settings.HomeSortMode
         };
-    }
 
-    private LauncherSettings CreateDefaultSettings()
-    {
-        return new LauncherSettings
+    private LauncherSettings CreateDefaultSettings() =>
+        new()
         {
             SchemaVersion = 1,
             MinecraftDirectory = appDataPaths.MinecraftDirectory,
-            Theme = "Dark"
+            Theme = "Dark",
+            Language = "English"
         };
-    }
 
     private LauncherSettings Normalize(LauncherSettings settings)
     {
@@ -103,9 +117,27 @@ public sealed class SettingsService(
             settings.Theme = "Dark";
         }
 
-        if (string.IsNullOrWhiteSpace(settings.Language))
+        settings.Language = LocalizationLoader.Normalize(settings.Language);
+        settings.DefaultJvmArguments ??= string.Empty;
+        settings.UpdateManifestUrl = string.IsNullOrWhiteSpace(settings.UpdateManifestUrl)
+            ? Constants.DefaultUpdateManifestUrl
+            : settings.UpdateManifestUrl.Trim();
+
+        if (settings.DefaultScreenWidth < 854)
         {
-            settings.Language = "English";
+            settings.DefaultScreenWidth = 1280;
+        }
+
+        if (settings.DefaultScreenHeight < 480)
+        {
+            settings.DefaultScreenHeight = 720;
+        }
+
+        settings.PinnedInstanceIds ??= [];
+        settings.InstanceSortOrder ??= [];
+        if (string.IsNullOrWhiteSpace(settings.HomeSortMode))
+        {
+            settings.HomeSortMode = "LastPlayed";
         }
 
         return settings;

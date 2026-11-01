@@ -18,7 +18,41 @@ public sealed class MainWindowViewModelTests
         Assert.Contains(viewModel.NavigationItems, item => item.Title == "Home");
     }
 
-    private static MainWindowViewModel CreateViewModel()
+    [Fact]
+    public async Task Initialize_ExposesPrimaryNavigationDestinations()
+    {
+        var viewModel = CreateViewModel();
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.Equal(4, viewModel.NavigationItems.Count);
+        Assert.Contains(viewModel.NavigationItems, item => item.Title == "Home");
+        Assert.Contains(viewModel.NavigationItems, item => item.Title == "Browse");
+        Assert.Contains(viewModel.NavigationItems, item => item.Title == "Downloads");
+        Assert.Contains(viewModel.NavigationItems, item => item.Title == "Settings");
+    }
+
+    [Fact]
+    public async Task Initialize_WithLightTheme_ResolvesThemeLabel()
+    {
+        var viewModel = CreateViewModel(theme: "Light");
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        Assert.Equal("Light", viewModel.ThemeLabel);
+    }
+
+    [Fact]
+    public async Task LanguageChange_RefreshesSignedOutAccountLabel()
+    {
+        var viewModel = CreateViewModel(language: "Deutsch");
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        LocalizationLoader.Apply("Deutsch");
+
+        Assert.Equal("Sign in", viewModel.AccountDisplayName);
+        Assert.False(string.IsNullOrWhiteSpace(viewModel.NavigationItems[0].Title));
+    }
+
+    private static MainWindowViewModel CreateViewModel(string theme = "Dark", string language = "English")
     {
         var navigation = CreateProxy<INavigationService>((method, _) =>
         {
@@ -58,7 +92,8 @@ public sealed class MainWindowViewModelTests
         {
             nameof(ISettingsService.LoadAsync) => Task.FromResult(new LauncherSettings
             {
-                Theme = "Dark",
+                Theme = theme,
+                Language = language,
                 EnableAutomaticUpdates = true
             }),
             nameof(ISettingsService.SaveAsync) => Task.CompletedTask,

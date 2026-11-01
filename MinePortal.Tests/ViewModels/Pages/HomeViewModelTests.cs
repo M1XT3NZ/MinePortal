@@ -58,6 +58,40 @@ public sealed class HomeViewModelTests
         Assert.True(instances[0].HasUpdate);
     }
 
+    [Fact]
+    public async Task Play_WhenCloseLauncherAfterGameStarts_ShutsDownLauncherWindow()
+    {
+        var windowCalls = new List<string>();
+        var settings = new LauncherSettings { CloseLauncherAfterGameStarts = true };
+        var viewModel = CreateViewModel(
+            confirmDeletion: true,
+            () => { },
+            launcherSettings: settings,
+            onLauncherWindowCall: windowCalls.Add);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        await viewModel.InstanceTiles[0].PlayCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Shutdown"], windowCalls);
+    }
+
+    [Fact]
+    public async Task Play_WhenMinimizeWhilePlaying_MinimizesLauncherWindow()
+    {
+        var windowCalls = new List<string>();
+        var settings = new LauncherSettings { MinimizeLauncherWhilePlaying = true };
+        var viewModel = CreateViewModel(
+            confirmDeletion: true,
+            () => { },
+            launcherSettings: settings,
+            onLauncherWindowCall: windowCalls.Add);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+
+        await viewModel.InstanceTiles[0].PlayCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Minimize"], windowCalls);
+    }
+
     private static MinecraftInstance MarkHasUpdate(List<MinecraftInstance> instances, MinecraftInstance source)
     {
         var updated = source with { HasUpdate = true };
@@ -74,9 +108,12 @@ public sealed class HomeViewModelTests
         bool confirmDeletion,
         Action onDelete,
         List<MinecraftInstance>? seedInstances = null,
-        Func<MethodInfo, object?[]?, object?>? curseForgeHandler = null)
+        Func<MethodInfo, object?[]?, object?>? curseForgeHandler = null,
+        LauncherSettings? launcherSettings = null,
+        Action<string>? onLauncherWindowCall = null)
     {
         var instances = seedInstances ?? [CreateInstance()];
+        var settings = launcherSettings ?? new LauncherSettings();
 
         var instanceService = CreateProxy<IInstanceService>((method, args) => method.Name switch
         {
@@ -115,7 +152,7 @@ public sealed class HomeViewModelTests
             _ => throw new NotSupportedException(method.Name)
         });
 
-        var launcherService = CreateProxy<ILauncherService>((method, _) =>
+        var launcherService = CreateProxy<ILauncherService>((method, args) =>
         {
             if (method.Name is $"add_{nameof(ILauncherService.LaunchProcessExited)}"
                 or $"remove_{nameof(ILauncherService.LaunchProcessExited)}")
@@ -123,7 +160,11 @@ public sealed class HomeViewModelTests
                 return null;
             }
 
-            throw new NotSupportedException(method.Name);
+            return method.Name switch
+            {
+                nameof(ILauncherService.LaunchAsync) => Task.CompletedTask,
+                _ => throw new NotSupportedException(method.Name)
+            };
         });
 
         var curseForge = curseForgeHandler is null
@@ -138,10 +179,18 @@ public sealed class HomeViewModelTests
 
         var settingsService = CreateProxy<ISettingsService>((method, _) => method.Name switch
         {
-            nameof(ISettingsService.LoadAsync) => Task.FromResult(new LauncherSettings()),
+            nameof(ISettingsService.LoadAsync) => Task.FromResult(settings),
             nameof(ISettingsService.SaveAsync) => Task.CompletedTask,
             _ => throw new NotSupportedException(method.Name)
         });
+
+        var launcherWindowService = onLauncherWindowCall is null
+            ? Unused<ILauncherWindowService>()
+            : CreateProxy<ILauncherWindowService>((method, _) =>
+            {
+                onLauncherWindowCall(method.Name);
+                return null;
+            });
 
         return new HomeViewModel(
             instanceService,
@@ -158,7 +207,8 @@ public sealed class HomeViewModelTests
             new Lazy<IModLoaderPreparationService>(Unused<IModLoaderPreparationService>),
             confirmationService,
             remoteImageService,
-            iconCache);
+            iconCache,
+            launcherWindowService);
 
         Task DeleteAsync()
         {

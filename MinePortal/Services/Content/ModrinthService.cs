@@ -80,7 +80,7 @@ public sealed class ModrinthService(
         }
 
         using var request = CreateRequest(HttpMethod.Get, uri);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var payload = await response.Content.ReadFromJsonAsync<ModrinthSearchResponse>(JsonOptions, cancellationToken)
                       ?? new ModrinthSearchResponse();
@@ -133,7 +133,7 @@ public sealed class ModrinthService(
         }
 
         using var request = CreateRequest(HttpMethod.Get, uri);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var payload = await response.Content.ReadFromJsonAsync<ModrinthSearchResponse>(JsonOptions, cancellationToken)
                       ?? new ModrinthSearchResponse();
@@ -174,7 +174,7 @@ public sealed class ModrinthService(
         }
 
         using var request = CreateRequest(HttpMethod.Get, uri);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var versions = await response.Content.ReadFromJsonAsync<List<ModrinthVersion>>(JsonOptions, cancellationToken)
                        ?? [];
@@ -271,7 +271,7 @@ public sealed class ModrinthService(
         }
 
         using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}/project/{Uri.EscapeDataString(projectId)}/version");
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var versions = await response.Content.ReadFromJsonAsync<List<ModrinthVersion>>(JsonOptions, cancellationToken)
                        ?? [];
@@ -325,7 +325,7 @@ public sealed class ModrinthService(
 
         try
         {
-            using var response = await httpClient.GetAsync(
+            using var response = await GetMarketplaceAsync(
                 $"{BaseUrl}/version/{Uri.EscapeDataString(versionId.Trim())}",
                 cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -383,7 +383,7 @@ public sealed class ModrinthService(
         }
 
         using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}/project/{Uri.EscapeDataString(projectId.Trim())}");
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<ModrinthProject>(JsonOptions, cancellationToken);
     }
@@ -679,7 +679,7 @@ public sealed class ModrinthService(
         using var request = CreateRequest(
             HttpMethod.Get,
             $"{BaseUrl}/project/{Uri.EscapeDataString(projectId.Trim())}/version");
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var versions = await response.Content.ReadFromJsonAsync<List<ModrinthVersion>>(JsonOptions, cancellationToken)
                        ?? [];
@@ -770,7 +770,7 @@ public sealed class ModrinthService(
     private async Task<ModrinthVersion> GetVersionAsync(string versionId, CancellationToken cancellationToken)
     {
         using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}/version/{Uri.EscapeDataString(versionId)}");
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<ModrinthVersion>(JsonOptions, cancellationToken)
                ?? throw new InvalidOperationException("Modrinth version metadata was empty.");
@@ -785,7 +785,7 @@ public sealed class ModrinthService(
         using var request = CreateRequest(
             HttpMethod.Get,
             $"{BaseUrl}/project/{Uri.EscapeDataString(projectId.Trim())}/version");
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await SendMarketplaceAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var versions = await response.Content.ReadFromJsonAsync<List<ModrinthVersion>>(JsonOptions, cancellationToken)
                        ?? [];
@@ -1379,7 +1379,7 @@ public sealed class ModrinthService(
         try
         {
             using var request = CreateRequest(HttpMethod.Get, $"{BaseUrl}/tag/category");
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendMarketplaceAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
             var tags = await response.Content.ReadFromJsonAsync<List<ModrinthCategoryTag>>(JsonOptions, cancellationToken)
                        ?? [];
@@ -1540,6 +1540,22 @@ public sealed class ModrinthService(
         var request = new HttpRequestMessage(method, url);
         request.Headers.TryAddWithoutValidation("User-Agent", "MinePortal/0.1.0");
         return request;
+    }
+
+    private async Task<HttpResponseMessage> SendMarketplaceAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = HttpRequestTimeouts.CreateLinked(cancellationToken, HttpRequestTimeouts.MarketplaceApi);
+        return await httpClient.SendAsync(request, timeout.Token);
+    }
+
+    private async Task<HttpResponseMessage> GetMarketplaceAsync(
+        string requestUri,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = HttpRequestTimeouts.CreateLinked(cancellationToken, HttpRequestTimeouts.MarketplaceApi);
+        return await httpClient.GetAsync(requestUri, timeout.Token);
     }
 
     private sealed class ModrinthSearchResponse

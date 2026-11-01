@@ -11,10 +11,10 @@
           Margin="{StaticResource PagePadding}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <StackPanel Spacing="4">
-                <TextBlock Text="Account"
+                <TextBlock Text="{DynamicResource Accounts.Title}"
                            Classes="brand"
                            FontSize="{StaticResource FontSizeTitle}" />
-                <TextBlock Text="Microsoft sign-in for online Minecraft launches."
+                <TextBlock Text="{DynamicResource Accounts.Subtitle}"
                            Classes="secondary"
                            FontSize="13" />
             </StackPanel>
@@ -45,23 +45,23 @@
                 <!-- Signed out -->
                 <StackPanel Spacing="14"
                             IsVisible="{Binding !HasAccount}">
-                    <TextBlock Text="Not signed in"
+                    <TextBlock Text="{DynamicResource Accounts.NotSignedIn}"
                                FontSize="18"
                                FontWeight="SemiBold" />
-                    <TextBlock Text="Sign in with Microsoft to launch online. Offline play still works without an account."
+                    <TextBlock Text="{DynamicResource Accounts.SignInHint}"
                                Classes="secondary"
                                FontSize="13"
                                TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button Command="{Binding LoginCommand}"
                                 Classes="primary"
-                                Content="Sign in with Microsoft"
+                                Content="{DynamicResource Nav.SignInMicrosoft}"
                                 MinHeight="40"
                                 AutomationProperties.Name="Sign in with Microsoft" />
                         <Button Command="{Binding OpenSupportCommand}"
                                 Classes="ghost"
-                                Content="Get help"
-                                ToolTip.Tip="Open Support on GitHub Discussions" />
+                                Content="{DynamicResource Accounts.GetHelp}"
+                                ToolTip.Tip="{DynamicResource Accounts.GetHelpTooltip}" />
                     </StackPanel>
                 </StackPanel>
 
@@ -117,12 +117,12 @@
                                 AutomationProperties.Name="Refresh or re-authenticate" />
                         <Button Command="{Binding SwitchAccountCommand}"
                                 Classes="secondary"
-                                Content="Add account"
+                                Content="{DynamicResource Accounts.AddAccount}"
                                 MinHeight="36"
-                                ToolTip.Tip="Sign in with another Microsoft account" />
+                                ToolTip.Tip="{DynamicResource Accounts.AddAccountTooltip}" />
                         <Button Command="{Binding LogoutCommand}"
                                 Classes="ghost"
-                                Content="Sign out"
+                                Content="{DynamicResource Accounts.SignOut}"
                                 MinHeight="36" />
                     </StackPanel>
                 </StackPanel>
@@ -134,7 +134,7 @@
                             BorderThickness="0,1,0,0"
                             Padding="0,16,0,0">
                         <StackPanel Spacing="10">
-                            <TextBlock Text="Saved accounts"
+                            <TextBlock Text="{DynamicResource Accounts.SavedAccounts}"
                                        FontSize="{StaticResource FontSizeHeading}"
                                        FontWeight="SemiBold" />
                             <ItemsControl ItemsSource="{Binding Accounts}">
@@ -145,20 +145,20 @@
                                               Margin="0,0,0,8">
                                             <StackPanel Spacing="2" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Username}" FontWeight="SemiBold" />
-                                                <TextBlock Text="Active"
+                                                <TextBlock Text="{DynamicResource Accounts.Active}"
                                                            Classes="muted"
                                                            FontSize="11"
                                                            IsVisible="{Binding IsActive}" />
                                             </StackPanel>
                                             <Button Grid.Column="1"
-                                                    Content="Use"
+                                                    Content="{DynamicResource Accounts.Use}"
                                                     Classes="ghost"
                                                     Command="{Binding $parent[views:InitializableUserControl].((vm:AccountsViewModel)DataContext).SetActiveAccountCommand}"
                                                     CommandParameter="{Binding}"
                                                     IsVisible="{Binding !IsActive}"
                                                     Padding="10,5" />
                                             <Button Grid.Column="3"
-                                                    Content="Remove"
+                                                    Content="{DynamicResource Accounts.Remove}"
                                                     Classes="ghost"
                                                     Command="{Binding $parent[views:InitializableUserControl].((vm:AccountsViewModel)DataContext).RemoveAccountCommand}"
                                                     CommandParameter="{Binding}"

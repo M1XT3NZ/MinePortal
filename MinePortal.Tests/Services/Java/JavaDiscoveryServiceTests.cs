@@ -160,8 +160,6 @@ public sealed class JavaDiscoveryServiceTests : IDisposable
 
         public string DownloadHistoryFilePath => Path.Combine(ConfigDirectory, "download-history.json");
 
-        public string PluginsDirectory => Path.Combine(RootDirectory, "plugins");
-
         public string IconsDirectory => Path.Combine(RootDirectory, "cache", "icons");
     }
 }

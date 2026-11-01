@@ -1,12 +1,14 @@
 using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using MinePortal.Helpers;
 
 namespace MinePortal.ViewModels.Pages;
 
 public sealed partial class DownloadsViewModel(IDownloadService downloadService) : PageViewModelBase("Downloads"), IInitializableViewModel, IDisposable
 {
     private bool _isSubscribed;
+    private bool _subscribedToLanguageChanges;
     private bool _disposed;
     private bool _downloadFailureBaselineSet;
     private readonly HashSet<string> _reportedDownloadFailureIds = new(StringComparer.Ordinal);
@@ -26,12 +28,19 @@ public sealed partial class DownloadsViewModel(IDownloadService downloadService)
     public bool ShowGlobalEmpty => !HasActiveDownloads && !HasHistory;
 
     public string ActiveQueueSummary => HasActiveDownloads
-        ? $"{Queue.Count} active · {GroupedQueue.Count} group{(GroupedQueue.Count == 1 ? string.Empty : "s")}"
-        : "Queue is idle";
+        ? GroupedQueue.Count == 1
+            ? LocalizationLoader.Format("Downloads.QueueActiveOneGroup", "{0} active · 1 group", Queue.Count)
+            : LocalizationLoader.Format(
+                "Downloads.QueueActiveManyGroups",
+                "{0} active · {1} groups",
+                Queue.Count,
+                GroupedQueue.Count)
+        : LocalizationLoader.Get("Downloads.QueueIdle", "Queue is idle");
 
     [RelayCommand]
     private async Task InitializeAsync()
     {
+        EnsureLanguageSubscription();
         if (!_isSubscribed)
         {
             downloadService.QueueChanged += OnQueueChanged;
@@ -69,6 +78,8 @@ public sealed partial class DownloadsViewModel(IDownloadService downloadService)
         }
 
         _disposed = true;
+        LocalizationLoader.LanguageChanged -= OnLanguageChanged;
+        _subscribedToLanguageChanges = false;
         if (_isSubscribed)
         {
             downloadService.QueueChanged -= OnQueueChanged;
@@ -164,4 +175,20 @@ public sealed partial class DownloadsViewModel(IDownloadService downloadService)
         "Assets" => 4,
         _ => 5
     };
+
+    private void EnsureLanguageSubscription()
+    {
+        if (_subscribedToLanguageChanges)
+        {
+            return;
+        }
+
+        _subscribedToLanguageChanges = true;
+        LocalizationLoader.LanguageChanged += OnLanguageChanged;
+        RefreshLocalizedChrome();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedChrome();
+
+    private void RefreshLocalizedChrome() => OnPropertyChanged(nameof(ActiveQueueSummary));
 }

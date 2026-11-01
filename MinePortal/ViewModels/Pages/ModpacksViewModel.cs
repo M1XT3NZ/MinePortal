@@ -14,6 +14,7 @@ public sealed partial class ModpacksViewModel(
     INavigationService navigationService,
     IMinecraftService minecraftService) : PageViewModelBase("Browse"), IInitializableViewModel, IDisposable
 {
+    private bool _subscribedToLanguageChanges;
     private const int PageSize = 25;
     private const int SearchDebounceMilliseconds = 350;
     private const string AnyFilter = "Any";
@@ -39,6 +40,7 @@ public sealed partial class ModpacksViewModel(
     private CancellationTokenSource? _installCancellationSource;
     private CancellationTokenSource? _searchDebounceCancellationSource;
     private CancellationTokenSource? _searchCancellationSource;
+    private CancellationTokenSource? _artworkCancellationSource;
     private readonly SemaphoreSlim _artworkGate = new(3, 3);
     private bool _disposed;
     private int _resultOffset;
@@ -65,7 +67,9 @@ public sealed partial class ModpacksViewModel(
     private ModpackCardViewModel? _selectedModpack;
 
     [ObservableProperty]
-    private string _statusMessage = "Browse CurseForge and Modrinth modpacks.";
+    private string _statusMessage = LocalizationLoader.Get(
+        "Browse.StatusDefault",
+        "Browse CurseForge and Modrinth modpacks.");
 
     [ObservableProperty]
     private bool _isBusy;
@@ -103,11 +107,13 @@ public sealed partial class ModpacksViewModel(
     public bool HasSelectedModpack => SelectedModpack is not null;
 
     public string ResultCountLabel => Modpacks.Count == 1
-        ? "1 modpack"
-        : $"{Modpacks.Count} modpacks";
+        ? LocalizationLoader.Get("Browse.ResultCountOne", "1 modpack")
+        : LocalizationLoader.Format("Browse.ResultCountFormat", "{0} modpacks", Modpacks.Count);
 
     public string ProviderSubtitle =>
-        "Search CurseForge or Modrinth, then install a pack into Home.";
+        LocalizationLoader.Get(
+            "Browse.Subtitle",
+            "Search CurseForge or Modrinth, then install a pack into Home.");
 
     public string ActiveFiltersSummary
     {
@@ -136,13 +142,16 @@ public sealed partial class ModpacksViewModel(
         }
     }
 
-    public string LoadingResultsLabel => $"Searching {SelectedProvider}…";
+    public string LoadingResultsLabel =>
+        LocalizationLoader.Format("Browse.SearchingProvider", "Searching {0}…", SelectedProvider);
 
-    public string ViewOnProviderLabel => $"View on {SelectedProvider}";
+    public string ViewOnProviderLabel =>
+        LocalizationLoader.Format("Browse.ViewOnProvider", "View on {0}", SelectedProvider);
 
     [RelayCommand]
     private async Task InitializeAsync()
     {
+        EnsureLanguageSubscription();
         await RestoreDiscoverStateAsync();
         await PopulateMinecraftVersionsAsync();
         await RefreshCategoriesForProviderAsync();
@@ -242,6 +251,7 @@ public sealed partial class ModpacksViewModel(
         _searchDebounceCancellationSource?.Cancel();
         _searchDebounceCancellationSource?.Dispose();
         _searchDebounceCancellationSource = debounceSource;
+        CancelInFlightArtwork();
         _ = DebounceSearchAsync(debounceSource);
     }
 
@@ -301,6 +311,7 @@ public sealed partial class ModpacksViewModel(
             _resultOffset = 0;
             CanLoadMore = false;
             StatusMessage = $"Searching {SelectedProvider}...";
+            ResetArtworkCancellation(cancellationToken);
             await PersistDiscoverStateAsync();
         }
         else
@@ -344,7 +355,8 @@ public sealed partial class ModpacksViewModel(
             {
                 var card = new ModpackCardViewModel(modpack, remoteImageService);
                 Modpacks.Add(card);
-                _ = LoadCardArtworkAsync(card, cancellationToken);
+                var artworkToken = _artworkCancellationSource?.Token ?? cancellationToken;
+                _ = LoadCardArtworkAsync(card, artworkToken);
             }
 
             _resultOffset += results.Count;
@@ -771,8 +783,46 @@ public sealed partial class ModpacksViewModel(
         OnPropertyChanged(nameof(ShowLoadingResults));
         OnPropertyChanged(nameof(ShowEmptyResults));
         OnPropertyChanged(nameof(ResultCountLabel));
+        OnPropertyChanged(nameof(ProviderSubtitle));
         OnPropertyChanged(nameof(LoadingResultsLabel));
+        OnPropertyChanged(nameof(ViewOnProviderLabel));
         LoadMoreCommand.NotifyCanExecuteChanged();
+    }
+
+    private void EnsureLanguageSubscription()
+    {
+        if (_subscribedToLanguageChanges)
+        {
+            return;
+        }
+
+        _subscribedToLanguageChanges = true;
+        LocalizationLoader.LanguageChanged += OnLanguageChanged;
+        RefreshLocalizedChrome();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedChrome();
+
+    private void RefreshLocalizedChrome()
+    {
+        OnPropertyChanged(nameof(ResultCountLabel));
+        OnPropertyChanged(nameof(ProviderSubtitle));
+        OnPropertyChanged(nameof(LoadingResultsLabel));
+        OnPropertyChanged(nameof(ViewOnProviderLabel));
+        OnPropertyChanged(nameof(ActiveFiltersSummary));
+    }
+
+    private void ResetArtworkCancellation(CancellationToken searchToken)
+    {
+        CancelInFlightArtwork();
+        _artworkCancellationSource = CancellationTokenSource.CreateLinkedTokenSource(searchToken);
+    }
+
+    private void CancelInFlightArtwork()
+    {
+        _artworkCancellationSource?.Cancel();
+        _artworkCancellationSource?.Dispose();
+        _artworkCancellationSource = null;
     }
 
     private async Task LoadCardArtworkAsync(ModpackCardViewModel card, CancellationToken cancellationToken)
@@ -813,7 +863,10 @@ public sealed partial class ModpacksViewModel(
         }
 
         _disposed = true;
+        LocalizationLoader.LanguageChanged -= OnLanguageChanged;
+        _subscribedToLanguageChanges = false;
         CancelSearchDebounce();
+        CancelInFlightArtwork();
         _searchCancellationSource?.Cancel();
         _searchCancellationSource?.Dispose();
         _searchCancellationSource = null;

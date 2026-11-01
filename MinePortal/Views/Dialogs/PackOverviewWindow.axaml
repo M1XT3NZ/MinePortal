@@ -25,7 +25,7 @@
         </StackPanel>
 
         <TextBlock Grid.Row="1"
-                   Text="Overview from the provider page"
+                   Text="{DynamicResource Dialog.PackOverview.OverviewHeading}"
                    FontWeight="SemiBold"
                    FontSize="13" />
 
@@ -43,7 +43,7 @@
                 <ScrollViewer IsVisible="{Binding ShowPlainFallback}"
                               Padding="16">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="WebView is unavailable. Showing a plain-text overview instead."
+                        <TextBlock Text="{DynamicResource Dialog.PackOverview.WebViewFallback}"
                                    Classes="muted"
                                    FontSize="12"
                                    TextWrapping="Wrap" />
@@ -61,12 +61,12 @@
                     Spacing="8">
             <Button Classes="ghost"
                     Click="OpenWebsite_OnClick"
-                    Content="Open in browser"
+                    Content="{DynamicResource Dialog.PackOverview.OpenInBrowser}"
                     IsVisible="{Binding CanOpenWebsite}"
                     MinWidth="120" />
             <Button Classes="primary"
                     Click="Close_OnClick"
-                    Content="Close"
+                    Content="{DynamicResource Common.Close}"
                     MinWidth="96" />
         </StackPanel>
     </Grid>

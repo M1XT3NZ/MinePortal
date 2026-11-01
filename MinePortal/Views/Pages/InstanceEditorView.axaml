@@ -59,9 +59,9 @@
                                  IsIndeterminate="True"
                                  IsVisible="{Binding IsBusy}" />
                     <Button Command="{Binding CancelMaintenanceCommand}"
-                            Content="Cancel operation"
+                            Content="{DynamicResource Editor.CancelOperation}"
                             IsVisible="{Binding CanCancelMaintenance}" />
-                    <Button Command="{Binding CancelCommand}" Content="Back" />
+                    <Button Command="{Binding CancelCommand}" Content="{DynamicResource Editor.Back}" />
                     <Button Command="{Binding SaveCommand}"
                             Classes="primary"
                             Content="{Binding SaveButtonLabel}" />
@@ -84,7 +84,7 @@
               ColumnSpacing="16"
               IsVisible="{Binding IsEditorReady}">
             <StackPanel Spacing="4">
-                <TextBlock Text="INSTANCE"
+                <TextBlock Text="{DynamicResource Editor.SectionInstance}"
                            Classes="muted"
                            FontSize="10"
                            FontWeight="SemiBold"
@@ -97,8 +97,8 @@
                             Padding="12,10"
                             Background="{Binding IsOverviewSection, Converter={StaticResource NavSelectionBrushConverter}}">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Overview" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock Text="Identity, stats, maintenance" Classes="muted" FontSize="11" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.Overview}" FontWeight="SemiBold" FontSize="13" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.OverviewHint}" Classes="muted" FontSize="11" />
                         </StackPanel>
                     </Border>
                 </Button>
@@ -110,8 +110,8 @@
                             Padding="12,10"
                             Background="{Binding IsContentSection, Converter={StaticResource NavSelectionBrushConverter}}">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Mods &amp; Content" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock Text="Mods, packs, shaders, worlds" Classes="muted" FontSize="11" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.Content}" FontWeight="SemiBold" FontSize="13" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.ContentHint}" Classes="muted" FontSize="11" />
                         </StackPanel>
                     </Border>
                 </Button>
@@ -123,8 +123,8 @@
                             Padding="12,10"
                             Background="{Binding IsJavaSection, Converter={StaticResource NavSelectionBrushConverter}}">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Java &amp; Performance" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock Text="Memory, runtime, window" Classes="muted" FontSize="11" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.Java}" FontWeight="SemiBold" FontSize="13" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.JavaHint}" Classes="muted" FontSize="11" />
                         </StackPanel>
                     </Border>
                 </Button>
@@ -136,8 +136,8 @@
                             Padding="12,10"
                             Background="{Binding IsVersionSection, Converter={StaticResource NavSelectionBrushConverter}}">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Version &amp; Pack" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock Text="Minecraft and modpack files" Classes="muted" FontSize="11" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.Version}" FontWeight="SemiBold" FontSize="13" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.VersionHint}" Classes="muted" FontSize="11" />
                         </StackPanel>
                     </Border>
                 </Button>
@@ -152,7 +152,7 @@
                     <Border CornerRadius="8"
                             Padding="12,10"
                             Background="Transparent">
-                        <TextBlock Text="Open game folder" FontSize="12" Classes="secondary" />
+                        <TextBlock Text="{DynamicResource Editor.OpenGameFolder}" FontSize="12" Classes="secondary" />
                     </Border>
                 </Button>
             </StackPanel>
@@ -164,11 +164,11 @@
                     <StackPanel Spacing="16" IsVisible="{Binding IsOverviewSection}">
                         <Border Classes="card">
                             <StackPanel Spacing="14">
-                                <TextBlock Text="General" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource Editor.General}" FontSize="18" FontWeight="SemiBold" />
 
                                 <StackPanel Spacing="8"
                                             IsVisible="{Binding CanChooseInstance}">
-                                    <TextBlock Text="Editing instance" Classes="muted" FontSize="12" />
+                                    <TextBlock Text="{DynamicResource Editor.EditingInstance}" Classes="muted" FontSize="12" />
                                     <ComboBox ItemsSource="{Binding EditableInstances}"
                                               SelectedItem="{Binding SelectedEditableInstance}"
                                               MaxDropDownHeight="360"
@@ -194,9 +194,9 @@
                                 </StackPanel>
 
                                 <StackPanel Spacing="6">
-                                    <TextBlock Text="Instance name" Classes="muted" FontSize="12" />
+                                    <TextBlock Text="{DynamicResource Editor.InstanceName}" Classes="muted" FontSize="12" />
                                     <TextBox Text="{Binding InstanceName}"
-                                             PlaceholderText="Survival 1.21"
+                                             PlaceholderText="{DynamicResource Editor.InstanceNamePlaceholder}"
                                              MaxLength="64" />
                                     <TextBlock Text="{Binding NameValidationMessage}"
                                                Classes="error"
@@ -205,7 +205,7 @@
                                                IsVisible="{Binding HasNameError}" />
                                 </StackPanel>
 
-                                <TextBlock Text="The name is only used for display. It does not affect the game directory or saved worlds."
+                                <TextBlock Text="{DynamicResource Editor.NameDisplayHint}"
                                            Classes="muted"
                                            FontSize="11"
                                            TextWrapping="Wrap" />
@@ -215,26 +215,26 @@
                         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
                             <Border Classes="card" Padding="14">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="SIZE ON DISK" Classes="muted" FontSize="10" FontWeight="SemiBold" />
+                                    <TextBlock Text="{DynamicResource Editor.Stat.SizeOnDisk}" Classes="muted" FontSize="10" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding InstanceSizeLabel}" FontSize="20" FontWeight="SemiBold" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="1" Classes="card" Padding="14">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="MODS" Classes="muted" FontSize="10" FontWeight="SemiBold" />
+                                    <TextBlock Text="{DynamicResource Editor.Stat.Mods}" Classes="muted" FontSize="10" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding ModSummaryLabel}" FontSize="20" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding ModDetailLabel}" Classes="muted" FontSize="10" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="2" Classes="card" Padding="14">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="WORLDS" Classes="muted" FontSize="10" FontWeight="SemiBold" />
+                                    <TextBlock Text="{DynamicResource Editor.Stat.Worlds}" Classes="muted" FontSize="10" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding WorldSummaryLabel}" FontSize="20" FontWeight="SemiBold" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="3" Classes="card" Padding="14">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="LAST PLAYED" Classes="muted" FontSize="10" FontWeight="SemiBold" />
+                                    <TextBlock Text="{DynamicResource Editor.Stat.LastPlayed}" Classes="muted" FontSize="10" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding LastPlayedLabel}"
                                                FontSize="13"
                                                FontWeight="SemiBold"
@@ -245,13 +245,13 @@
 
                         <Border Classes="card">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="Game directory" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource Editor.GameDirectory}" FontSize="18" FontWeight="SemiBold" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                     <TextBox Text="{Binding GameDirectory}"
-                                             PlaceholderText="Default instance folder" />
+                                             PlaceholderText="{DynamicResource Editor.GameDirectoryPlaceholder}" />
                                     <Button Grid.Column="1"
                                             Command="{Binding BrowseGameDirectoryCommand}"
-                                            Content="Browse" />
+                                            Content="{DynamicResource Common.Browse}" />
                                 </Grid>
                                 <TextBlock Text="{Binding InstanceLocationLabel}"
                                            Classes="muted"
@@ -260,13 +260,13 @@
                                            TextWrapping="Wrap" />
                                 <WrapPanel>
                                     <Button Command="{Binding OpenGameDirectoryCommand}"
-                                            Content="Open game folder"
+                                            Content="{DynamicResource Editor.OpenGameFolder}"
                                             Margin="0,0,8,8" />
                                     <Button Command="{Binding DuplicateInstanceCommand}"
-                                            Content="Duplicate instance"
+                                            Content="{DynamicResource Editor.DuplicateInstance}"
                                             Margin="0,0,8,8" />
                                     <Button Command="{Binding RepairCommand}"
-                                            Content="Repair pack"
+                                            Content="{DynamicResource Editor.RepairPack}"
                                             IsVisible="{Binding IsModpackInstance}"
                                             Margin="0,0,8,8" />
                                 </WrapPanel>
@@ -276,17 +276,17 @@
                         <Border Classes="card"
                                 IsVisible="{Binding IsEditingExistingInstance}">
                             <StackPanel Spacing="10">
-                                <TextBlock Text="Danger zone"
+                                <TextBlock Text="{DynamicResource Editor.DangerZone}"
                                            FontSize="15"
                                            FontWeight="SemiBold"
                                            Classes="warning" />
-                                <TextBlock Text="Removes the instance from the library. Game files stay on disk and can be deleted manually."
+                                <TextBlock Text="{DynamicResource Editor.DangerZoneHint}"
                                            Classes="muted"
                                            FontSize="12"
                                            TextWrapping="Wrap" />
                                 <Button Command="{Binding DeleteInstanceCommand}"
                                         Classes="danger"
-                                        Content="Delete instance"
+                                        Content="{DynamicResource Editor.DeleteInstance}"
                                         HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
@@ -302,7 +302,7 @@
                                 BorderThickness="1"
                                 Padding="12"
                                 IsVisible="{Binding IsContentDropHintVisible}">
-                            <TextBlock Text="Drop mods, resource packs, shaders, or world zips here"
+                            <TextBlock Text="{DynamicResource Editor.DropHint}"
                                        Classes="secondary"
                                        HorizontalAlignment="Center"
                                        TextWrapping="Wrap" />
@@ -311,8 +311,8 @@
                             <StackPanel Spacing="14">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                     <StackPanel Spacing="3">
-                                        <TextBlock Text="Mods &amp; content" FontSize="18" FontWeight="SemiBold" />
-                                        <TextBlock Text="Enable, disable, or remove files without leaving the launcher. Drag and drop onto this Content tab."
+                                        <TextBlock Text="{DynamicResource Editor.ModsContentTitle}" FontSize="18" FontWeight="SemiBold" />
+                                        <TextBlock Text="{DynamicResource Editor.ModsContentHint}"
                                                    Classes="muted"
                                                    FontSize="12"
                                                    TextWrapping="Wrap" />
@@ -325,19 +325,19 @@
                                                      IsIndeterminate="True"
                                                      IsVisible="{Binding IsContentBusy}" />
                                         <Button Command="{Binding CancelContentCommand}"
-                                                Content="Cancel"
+                                                Content="{DynamicResource Common.Cancel}"
                                                 IsVisible="{Binding CanCancelContent}" />
                                         <Button Command="{Binding ToggleModBrowserCommand}"
                                                 Content="{Binding BrowseCurseForgeButtonLabel}"
                                                 IsVisible="{Binding IsCurseForgeContentBrowserCategory}" />
                                         <Button Command="{Binding CheckContentUpdatesCommand}"
-                                                Content="Check content updates"
+                                                Content="{DynamicResource Editor.CheckContentUpdates}"
                                                 IsVisible="{Binding IsContentAvailable}" />
-                                        <Button Command="{Binding RefreshContentCommand}" Content="Refresh" />
+                                        <Button Command="{Binding RefreshContentCommand}" Content="{DynamicResource Common.Refresh}" />
                                         <Button Command="{Binding AddContentFilesCommand}"
-                                                Content="Add files"
+                                                Content="{DynamicResource Editor.AddFiles}"
                                                 IsVisible="{Binding IsContentAvailable}" />
-                                        <Button Command="{Binding OpenContentFolderCommand}" Content="Open folder" />
+                                        <Button Command="{Binding OpenContentFolderCommand}" Content="{DynamicResource Home.OpenFolder}" />
                                     </StackPanel>
                                 </Grid>
 
@@ -346,7 +346,7 @@
                                     <StackPanel Spacing="10">
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                             <StackPanel Spacing="2">
-                                                <TextBlock Text="Content updates" FontWeight="SemiBold" />
+                                                <TextBlock Text="{DynamicResource Editor.ContentUpdates}" FontWeight="SemiBold" />
                                                 <TextBlock Text="{Binding ContentUpdatesStatusMessage}"
                                                            Classes="muted"
                                                            FontSize="11"
@@ -354,11 +354,11 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                                                 <Button Command="{Binding InstallSelectedContentUpdatesCommand}"
-                                                        Content="Install selected"
+                                                        Content="{DynamicResource Editor.InstallSelected}"
                                                         IsVisible="{Binding HasContentUpdates}" />
                                                 <Button Command="{Binding InstallAllContentUpdatesCommand}"
                                                         Classes="primary"
-                                                        Content="Install all"
+                                                        Content="{DynamicResource Editor.InstallAll}"
                                                         IsVisible="{Binding HasContentUpdates}" />
                                             </StackPanel>
                                         </Grid>
@@ -412,7 +412,7 @@
                                                      PlaceholderText="{Binding CurseForgeSearchPlaceholder}" />
                                             <Button Grid.Column="1"
                                                     Command="{Binding SearchModsCommand}"
-                                                    Content="Search" />
+                                                    Content="{DynamicResource Common.Search}" />
                                         </Grid>
                                         <ListBox ItemsSource="{Binding ModSearchResults}"
                                                  SelectedItem="{Binding SelectedContentMod}"
@@ -450,7 +450,7 @@
                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1"
                                         IsVisible="{Binding !IsContentAvailable}">
-                                    <TextBlock Text="Save the instance first, then come back here to manage mods, resource packs, shaders, and worlds."
+                                    <TextBlock Text="{DynamicResource Editor.SaveFirstHint}"
                                                Classes="secondary"
                                                FontSize="12"
                                                TextWrapping="Wrap" />
@@ -465,7 +465,7 @@
                                                     Classes="segment"
                                                     Classes.selected="{Binding IsModsCategory}">
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <TextBlock Text="Mods" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{DynamicResource InstanceDetail.Category.Mods}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding EnabledModCount}"
                                                                Classes="muted"
@@ -478,7 +478,7 @@
                                                     Classes="segment"
                                                     Classes.selected="{Binding IsResourcePacksCategory}">
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <TextBlock Text="Resource packs" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{DynamicResource InstanceDetail.Category.ResourcePacks}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding ResourcePackCount}"
                                                                Classes="muted"
@@ -491,7 +491,7 @@
                                                     Classes="segment"
                                                     Classes.selected="{Binding IsShaderPacksCategory}">
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <TextBlock Text="Shaders" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{DynamicResource Editor.Category.Shaders}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding ShaderPackCount}"
                                                                Classes="muted"
@@ -504,7 +504,7 @@
                                                     Classes="segment"
                                                     Classes.selected="{Binding IsWorldsCategory}">
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <TextBlock Text="Worlds" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{DynamicResource InstanceDetail.Category.Worlds}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding WorldCount}"
                                                                Classes="muted"
@@ -600,11 +600,11 @@
                                                                 Content="{Binding ToggleLabel}" />
                                                         <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
                                                                 CommandParameter="{Binding}"
-                                                                Content="Show" />
+                                                                Content="{DynamicResource Common.Show}" />
                                                         <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 Classes="danger"
-                                                                Content="Delete" />
+                                                                Content="{DynamicResource Common.Delete}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -652,11 +652,11 @@
                                                                 Content="{Binding ToggleLabel}" />
                                                         <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
                                                                 CommandParameter="{Binding}"
-                                                                Content="Show" />
+                                                                Content="{DynamicResource Common.Show}" />
                                                         <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 Classes="danger"
-                                                                Content="Delete" />
+                                                                Content="{DynamicResource Common.Delete}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -704,11 +704,11 @@
                                                                 Content="{Binding ToggleLabel}" />
                                                         <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
                                                                 CommandParameter="{Binding}"
-                                                                Content="Show" />
+                                                                Content="{DynamicResource Common.Show}" />
                                                         <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 Classes="danger"
-                                                                Content="Delete" />
+                                                                Content="{DynamicResource Common.Delete}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -752,11 +752,11 @@
                                                                    Margin="0,0,4,0" />
                                                         <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
                                                                 CommandParameter="{Binding}"
-                                                                Content="Show" />
+                                                                Content="{DynamicResource Common.Show}" />
                                                         <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 Classes="danger"
-                                                                Content="Delete" />
+                                                                Content="{DynamicResource Common.Delete}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -771,14 +771,14 @@
                     <StackPanel Spacing="16" IsVisible="{Binding IsJavaSection}">
                         <Border Classes="card">
                             <StackPanel Spacing="14">
-                                <TextBlock Text="Memory" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource Editor.Memory}" FontSize="18" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding MemoryHintLabel}"
                                            Classes="muted"
                                            FontSize="12"
                                            TextWrapping="Wrap" />
 
                                 <StackPanel Spacing="8">
-                                    <TextBlock Text="Quick presets" Classes="muted" FontSize="12" />
+                                    <TextBlock Text="{DynamicResource Editor.QuickPresets}" Classes="muted" FontSize="12" />
                                     <ItemsControl ItemsSource="{Binding MemoryPresets}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -798,14 +798,14 @@
 
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                     <StackPanel Spacing="6">
-                                        <TextBlock Text="Minimum RAM (MB)" Classes="muted" FontSize="12" />
+                                        <TextBlock Text="{DynamicResource Editor.MinRam}" Classes="muted" FontSize="12" />
                                         <NumericUpDown Value="{Binding MinimumRamMb}"
                                                        Minimum="512"
                                                        Maximum="65536"
                                                        Increment="512" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Spacing="6">
-                                        <TextBlock Text="Maximum RAM (MB)" Classes="muted" FontSize="12" />
+                                        <TextBlock Text="{DynamicResource Editor.MaxRam}" Classes="muted" FontSize="12" />
                                         <NumericUpDown Value="{Binding MaximumRamMb}"
                                                        Minimum="1024"
                                                        Maximum="65536"
@@ -826,8 +826,8 @@
 
                         <Border Classes="card">
                             <StackPanel Spacing="14">
-                                <TextBlock Text="Java runtime" FontSize="18" FontWeight="SemiBold" />
-                                <TextBlock Text="Leave this on the launcher default unless a pack needs a specific Java version."
+                                <TextBlock Text="{DynamicResource Editor.JavaRuntime}" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource Editor.JavaDefaultHint}"
                                            Classes="muted"
                                            FontSize="12"
                                            TextWrapping="Wrap" />
@@ -853,10 +853,10 @@
                                 </ComboBox>
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                     <TextBox Text="{Binding JavaExecutablePath}"
-                                             PlaceholderText="Use the global Java setting" />
+                                             PlaceholderText="{DynamicResource Editor.JavaPathPlaceholder}" />
                                     <Button Grid.Column="1"
                                             Command="{Binding BrowseJavaExecutableCommand}"
-                                            Content="Browse" />
+                                            Content="{DynamicResource Common.Browse}" />
                                 </Grid>
                                 <StackPanel Spacing="8" IsVisible="{Binding HasJavaCompatibilityWarning}">
                                     <TextBlock Text="{Binding JavaCompatibilityMessage}"
@@ -865,7 +865,7 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource ErrorBrush}" />
                                     <Button Command="{Binding InstallMatchingJavaCommand}"
-                                            Content="Install matching Java"
+                                            Content="{DynamicResource Editor.InstallMatchingJava}"
                                             HorizontalAlignment="Left" />
                                 </StackPanel>
                                 <TextBlock Text="{Binding JavaCompatibilityMessage}"
@@ -878,16 +878,16 @@
 
                         <Border Classes="card">
                             <StackPanel Spacing="14">
-                                <TextBlock Text="Launch options" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource Editor.LaunchOptions}" FontSize="18" FontWeight="SemiBold" />
 
-                                <TextBlock Text="JVM arguments" Classes="muted" FontSize="12" />
+                                <TextBlock Text="{DynamicResource Editor.JvmArguments}" Classes="muted" FontSize="12" />
                                 <TextBox Text="{Binding JvmArguments}"
-                                         PlaceholderText="-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions"
+                                         PlaceholderText="{DynamicResource Editor.JvmArgumentsPlaceholder}"
                                          AcceptsReturn="True"
                                          Height="72"
                                          TextWrapping="Wrap" />
 
-                                <TextBlock Text="Game window" Classes="muted" FontSize="12" />
+                                <TextBlock Text="{DynamicResource Editor.GameWindow}" Classes="muted" FontSize="12" />
                                 <WrapPanel>
                                     <Button Command="{Binding ApplyWindowPresetCommand}"
                                             CommandParameter="1280x720"
@@ -904,14 +904,14 @@
                                 </WrapPanel>
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                     <StackPanel Spacing="6">
-                                        <TextBlock Text="Window width" Classes="muted" FontSize="12" />
+                                        <TextBlock Text="{DynamicResource Editor.WindowWidth}" Classes="muted" FontSize="12" />
                                         <NumericUpDown Value="{Binding ScreenWidth}"
                                                        Minimum="854"
                                                        Maximum="7680"
                                                        Increment="16" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Spacing="6">
-                                        <TextBlock Text="Window height" Classes="muted" FontSize="12" />
+                                        <TextBlock Text="{DynamicResource Editor.WindowHeight}" Classes="muted" FontSize="12" />
                                         <NumericUpDown Value="{Binding ScreenHeight}"
                                                        Minimum="480"
                                                        Maximum="4320"
@@ -926,7 +926,7 @@
                     <StackPanel Spacing="16" IsVisible="{Binding IsVersionSection}">
                         <Border Classes="card">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="Minecraft version" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource Editor.MinecraftVersion}" FontSize="18" FontWeight="SemiBold" />
 
                                 <ComboBox ItemsSource="{Binding AvailableVersions}"
                                           SelectedItem="{Binding SelectedMinecraftVersion}"
@@ -949,12 +949,12 @@
                                 <TextBox Text="{Binding MinecraftVersionDisplayLabel}"
                                          IsReadOnly="True"
                                          IsVisible="{Binding IsMinecraftVersionLocked}" />
-                                <TextBlock Text="Minecraft version is locked for CurseForge modpacks. Choose a modpack file below to upgrade or downgrade the pack."
+                                <TextBlock Text="{DynamicResource Editor.MinecraftVersionLockedHint}"
                                            Classes="muted"
                                            FontSize="12"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding IsMinecraftVersionLocked}" />
-                                <TextBlock Text="Changing the Minecraft version of an existing instance does not reinstall game files until the next launch."
+                                <TextBlock Text="{DynamicResource Editor.MinecraftVersionChangeHint}"
                                            Classes="muted"
                                            FontSize="11"
                                            TextWrapping="Wrap"
@@ -964,7 +964,7 @@
 
                         <Border Classes="card" IsVisible="{Binding IsLoaderEditable}">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="Mod loader" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource Editor.ModLoader}" FontSize="18" FontWeight="SemiBold" />
 
                                 <ComboBox ItemsSource="{Binding LoaderKindChoices}"
                                           SelectedItem="{Binding SelectedLoaderKindChoice}"
@@ -990,11 +990,11 @@
                                                             Orientation="Horizontal"
                                                             Spacing="6"
                                                             Margin="12,0,0,0">
-                                                    <TextBlock Text="Recommended"
+                                                    <TextBlock Text="{DynamicResource Editor.Recommended}"
                                                                Classes="muted"
                                                                FontSize="11"
                                                                IsVisible="{Binding Recommended}" />
-                                                    <TextBlock Text="Latest"
+                                                    <TextBlock Text="{DynamicResource Editor.Latest}"
                                                                Classes="muted"
                                                                FontSize="11"
                                                                IsVisible="{Binding Latest}" />
@@ -1004,12 +1004,12 @@
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
 
-                                <TextBlock Text="Open this tab to load loader versions for the selected Minecraft release."
+                                <TextBlock Text="{DynamicResource Editor.LoaderVersionsHint}"
                                            Classes="muted"
                                            FontSize="11"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding RequiresLoaderVersion}" />
-                                <TextBlock Text="Saving installs the selected loader. Progress appears on Downloads."
+                                <TextBlock Text="{DynamicResource Editor.LoaderInstallHint}"
                                            Classes="muted"
                                            FontSize="11"
                                            TextWrapping="Wrap"
@@ -1019,7 +1019,7 @@
 
                         <Border Classes="card" IsVisible="{Binding IsModpackInstance}">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="Modpack file" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource Editor.ModpackFile}" FontSize="18" FontWeight="SemiBold" />
 
                                 <Border Padding="12"
                                         CornerRadius="8"
@@ -1054,7 +1054,7 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <TextBlock Text="Saving applies the selected file. MinePortal backs up managed files before upgrading or downgrading a pack."
+                                    <TextBlock Text="{DynamicResource Editor.ModpackSaveHint}"
                                                Classes="muted"
                                                FontSize="11"
                                                TextWrapping="Wrap" />
@@ -1062,10 +1062,10 @@
 
                                 <WrapPanel Margin="0,4,0,0">
                                     <Button Command="{Binding RepairCommand}"
-                                            Content="Repair pack"
+                                            Content="{DynamicResource Editor.RepairPack}"
                                             Margin="0,0,8,8" />
                                     <Button Command="{Binding OpenGameDirectoryCommand}"
-                                            Content="Open game folder"
+                                            Content="{DynamicResource Editor.OpenGameFolder}"
                                             Margin="0,0,8,8" />
                                 </WrapPanel>
                             </StackPanel>

@@ -47,7 +47,7 @@ public sealed class InstanceImportExportServiceTests : IDisposable
         var imported = await importExport.ImportAsync(archivePath);
 
         Assert.NotEqual(source.Id, imported.Id);
-        Assert.Equal(source.Name, imported.Name);
+        Assert.Equal("Exported Pack (2)", imported.Name);
         Assert.Equal(source.MinecraftVersion, imported.MinecraftVersion);
         Assert.Equal(source.CurseForgeProjectId, imported.CurseForgeProjectId);
         Assert.Equal(string.Empty, imported.JavaExecutablePath);
@@ -423,6 +423,287 @@ public sealed class InstanceImportExportServiceTests : IDisposable
         Assert.Equal(@"C:\Java\bin\java.exe", imported.JavaExecutablePath);
     }
 
+    [Theory]
+    [InlineData("JavaPathOverride", @"D:\jdk\bin\java.exe")]
+    [InlineData("JavaExecutable", @"E:\runtime\bin\java.exe")]
+    [InlineData("Java", @"F:\jre\bin\java.exe")]
+    public async Task ImportFromPrismFolder_ReadsAlternateJavaPathKeys(string key, string javaPath)
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var folder = Path.Combine(_tempDirectory, $"java-{key}");
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "instance.cfg"),
+            $"""
+            [General]
+            name=Java Key Test
+            {key}={javaPath}
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.20.1" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal(javaPath, imported.JavaExecutablePath);
+    }
+
+    [Fact]
+    public async Task ImportFromPrismFolder_DeduplicatesNameWithSequentialSuffix()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        foreach (var name in new[] { "Pack", "Pack (2)" })
+        {
+            await instanceService.RegisterImportedInstanceAsync(
+                new MinecraftInstance(
+                    Guid.NewGuid().ToString("N"),
+                    name,
+                    InstanceType.Vanilla,
+                    "1.20.1",
+                    null,
+                    null,
+                    null,
+                    0,
+                    true,
+                    false)
+                {
+                    GameDirectory = Path.Combine(_tempDirectory, name.Replace(' ', '-'))
+                });
+        }
+
+        var importExport = CreateImportExport(instanceService, paths);
+        var folder = Path.Combine(_tempDirectory, "dedupe-third");
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "instance.cfg"), "name=Pack");
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.20.1" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal("Pack (3)", imported.Name);
+    }
+
+    [Fact]
+    public async Task ImportFromPrismFolder_MapsPrismManagedCurseForgeMetadata()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var folder = Path.Combine(_tempDirectory, "prism-managed-cf");
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "instance.cfg"),
+            """
+            [General]
+            name=Managed CF Pack
+            ManagedPackType=flame
+            ManagedPackID=424242
+            ManagedPackVersionID=9001
+            ManagedPackName=managed-cf-slug
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.20.1" },
+                { "uid": "net.fabricmc.fabric-loader", "version": "0.16.9" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal(InstanceType.CurseForge, imported.Type);
+        Assert.Equal(424242, imported.CurseForgeProjectId);
+        Assert.Equal(9001, imported.CurseForgeFileId);
+        Assert.Equal("managed-cf-slug", imported.CurseForgeSlug);
+    }
+
+    [Fact]
+    public async Task ImportFromPrismFolder_MapsPrismManagedModrinthMetadata()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var folder = Path.Combine(_tempDirectory, "prism-managed-mr");
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "instance.cfg"),
+            """
+            [General]
+            name=Managed MR Pack
+            ManagedPackType=modrinth
+            ManagedPackID=abc123project
+            ManagedPackVersionID=ver456
+            ManagedPackName=managed-mr-slug
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.21.1" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal(InstanceType.Modrinth, imported.Type);
+        Assert.Equal("abc123project", imported.ModrinthProjectId);
+        Assert.Equal("ver456", imported.ModrinthVersionId);
+        Assert.Equal("managed-mr-slug", imported.ModrinthSlug);
+    }
+
+    [Fact]
+    public async Task ExportThenImportPrismFolder_RoundTripsCurseForgeMetadata()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        var importExport = CreateImportExport(instanceService, paths);
+
+        var gameDirectory = Path.Combine(_tempDirectory, "cf-roundtrip-game");
+        Directory.CreateDirectory(Path.Combine(gameDirectory, "mods"));
+        await File.WriteAllTextAsync(Path.Combine(gameDirectory, "mods", "pack.jar"), "mod");
+
+        var source = await instanceService.RegisterImportedInstanceAsync(
+            new MinecraftInstance(
+                "cf-roundtrip-id",
+                "CF Roundtrip",
+                InstanceType.CurseForge,
+                "1.20.1",
+                "fabric-loader-0.16.9",
+                null,
+                null,
+                0,
+                true,
+                false)
+            {
+                GameDirectory = gameDirectory,
+                CurseForgeProjectId = 777,
+                CurseForgeFileId = 888,
+                CurseForgeSlug = "cf-roundtrip",
+                IconUrl = "https://cdn.example.com/cf.png"
+            });
+
+        var prismFolder = Path.Combine(_tempDirectory, "cf-prism-export");
+        await importExport.ExportToPrismFolderAsync(source, prismFolder);
+
+        var reimported = await importExport.ImportFromPrismFolderAsync(prismFolder);
+
+        Assert.Equal(InstanceType.CurseForge, reimported.Type);
+        Assert.Equal(777, reimported.CurseForgeProjectId);
+        Assert.Equal(888, reimported.CurseForgeFileId);
+        Assert.Equal("cf-roundtrip", reimported.CurseForgeSlug);
+        Assert.Equal("https://cdn.example.com/cf.png", reimported.IconUrl);
+    }
+
+    [Fact]
+    public async Task ImportFromPrismFolder_BackfillsIconFromIconUrlWhenNoIconFile()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var cachedIconPath = Path.Combine(paths.IconsDirectory, "cached-from-url.png");
+        Directory.CreateDirectory(paths.IconsDirectory);
+        await File.WriteAllBytesAsync(cachedIconPath, [0x01, 0x02, 0x03]);
+
+        var iconCache = new TestIconCacheService(_ => cachedIconPath);
+        var importExport = CreateImportExport(
+            new InstanceService(new JsonFileStore(), paths),
+            paths,
+            iconCache);
+
+        var folder = Path.Combine(_tempDirectory, "icon-url-only");
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "instance.cfg"),
+            """
+            [General]
+            name=Icon Url Pack
+            MinePortalIconUrl=https://cdn.example.com/icon.png
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.20.1" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal(cachedIconPath, imported.IconPath);
+    }
+
+    [Fact]
+    public async Task ImportFromPrismFolder_CleansUpAndThrowsOnPartialSharedCopyFailure()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        var importExport = CreateImportExport(instanceService, paths);
+
+        var prismRoot = Path.Combine(_tempDirectory, "prism-partial-fail");
+        var instanceFolder = Path.Combine(prismRoot, "instances", "Blocked Shared");
+        Directory.CreateDirectory(Path.Combine(instanceFolder, "minecraft", "mods"));
+        Directory.CreateDirectory(Path.Combine(prismRoot, "libraries", "blocked"));
+        await File.WriteAllTextAsync(Path.Combine(instanceFolder, "minecraft", "mods", "a.jar"), "mod");
+        await File.WriteAllTextAsync(Path.Combine(prismRoot, "libraries", "blocked", "lib.jar"), "shared-src");
+        await File.WriteAllTextAsync(
+            Path.Combine(instanceFolder, "instance.cfg"),
+            """
+            [General]
+            name=Blocked Shared
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(instanceFolder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.20.1" }
+              ]
+            }
+            """);
+
+        var blockedTarget = Path.Combine(paths.MinecraftDirectory, "libraries", "blocked", "lib.jar");
+        Directory.CreateDirectory(Path.GetDirectoryName(blockedTarget)!);
+        await File.WriteAllTextAsync(blockedTarget, "existing-dest");
+        File.SetAttributes(blockedTarget, FileAttributes.ReadOnly);
+
+        try
+        {
+            var exception = await Assert.ThrowsAsync<InvalidDataException>(
+                () => importExport.ImportFromPrismFolderAsync(instanceFolder));
+            Assert.Contains("Partial Prism shared-asset copy failed", exception.Message, StringComparison.Ordinal);
+            Assert.Empty(await instanceService.GetInstancesAsync());
+            Assert.False(Directory.EnumerateDirectories(paths.InstancesDirectory).Any());
+        }
+        finally
+        {
+            File.SetAttributes(blockedTarget, FileAttributes.Normal);
+        }
+    }
+
     [Fact]
     public async Task ImportFromPrismFolder_AcceptsDotMinecraftGameDirectory()
     {
@@ -739,8 +1020,13 @@ public sealed class InstanceImportExportServiceTests : IDisposable
 
     private static InstanceImportExportService CreateImportExport(
         IInstanceService instanceService,
-        TestAppDataPaths paths) =>
-        new(instanceService, paths, new TestSettingsService(paths.MinecraftDirectory));
+        TestAppDataPaths paths,
+        IInstanceIconCacheService? iconCacheService = null) =>
+        new(
+            instanceService,
+            paths,
+            new TestSettingsService(paths.MinecraftDirectory),
+            iconCacheService ?? new NoOpIconCacheService());
 
     private static async Task CreatePrismInstanceAsync(string folderPath, string name, string minecraftVersion)
     {
@@ -796,8 +1082,24 @@ public sealed class InstanceImportExportServiceTests : IDisposable
 
         public string DownloadHistoryFilePath { get; } = Path.Combine(rootDirectory, "config", "download-history.json");
 
-        public string PluginsDirectory { get; } = Path.Combine(rootDirectory, "plugins");
-
         public string IconsDirectory { get; } = Path.Combine(rootDirectory, "cache", "icons");
+    }
+
+    private sealed class NoOpIconCacheService : IInstanceIconCacheService
+    {
+        public Task<string?> EnsureCachedAsync(
+            string instanceId,
+            string? iconUrl,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>(null);
+    }
+
+    private sealed class TestIconCacheService(Func<string, string?> resolve) : IInstanceIconCacheService
+    {
+        public Task<string?> EnsureCachedAsync(
+            string instanceId,
+            string? iconUrl,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(resolve(instanceId));
     }
 }

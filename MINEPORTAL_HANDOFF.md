@@ -82,9 +82,9 @@ dotnet test MinePortal.sln -warnaserror
 - Multi-account Microsoft auth with silent restore for settings `ActiveAccountId`; per-account sign-out/remove.
 - Per-instance launch logs and dismissible crash UI.
 
-### Screenshots, servers, self-update, plugins
+### Screenshots, servers, self-update
 
-Instance screenshots (thumbnail gallery on Detail) and `servers.dat`; launcher self-update reads GitHub-hosted [`updates/latest.json`](updates/latest.json) by default (`Constants.DefaultUpdateManifestUrl`); Support opens GitHub Discussions; plugin host under `plugins/`.
+Instance screenshots (thumbnail gallery on Detail) and `servers.dat`; launcher self-update reads GitHub-hosted [`updates/latest.json`](updates/latest.json) by default (`Constants.DefaultUpdateManifestUrl`); Support opens GitHub Discussions.
 Home supports pin / sort, bulk pack update check/install; instance editor content updates for managed mods; Discover debounce + live CF/MR categories; pack update channel (Release/Beta/Alpha).
 
 ### Cancellation / navigation
@@ -102,12 +102,4 @@ Close running MinePortal.exe if outputs are locked.
 
 ## Next priorities
 
-See [MINEPORTAL_BACKLOG.md](MINEPORTAL_BACKLOG.md) for deferred inventory (i18n, Prism polish, packaging/signing, deeper tests, OS plugin sandbox).
-
-## Deferred work
-
-Focused tests when touching the area (also listed in the backlog):
-
-- Launch-log path generation edge cases.
-- Cancellation state transitions and partial-file cleanup.
-- Loader metadata mapping completeness checks.
+Backlog inventory cleared — see [MINEPORTAL_BACKLOG.md](MINEPORTAL_BACKLOG.md) (maintenance only; plugins remain abandoned). User guides: [docs/user/](docs/user/).

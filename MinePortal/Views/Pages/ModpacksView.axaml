@@ -11,7 +11,7 @@
           Margin="{StaticResource PagePadding}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <StackPanel Spacing="4">
-                <TextBlock Text="Browse"
+                <TextBlock Text="{DynamicResource Browse.Title}"
                            Classes="brand"
                            FontSize="{StaticResource FontSizeTitle}" />
                 <TextBlock Text="{Binding ProviderSubtitle}"
@@ -43,25 +43,25 @@
                 <Grid ColumnDefinitions="160,*,Auto"
                       ColumnSpacing="12">
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Source"
+                        <TextBlock Text="{DynamicResource Browse.Source}"
                                    Classes="muted"
                                    FontSize="{StaticResource FontSizeLabel}" />
                         <ComboBox ItemsSource="{Binding Providers}"
                                   SelectedItem="{Binding SelectedProvider}"
                                   MinHeight="36"
                                   HorizontalAlignment="Stretch"
-                                  ToolTip.Tip="Choose CurseForge or Modrinth as the pack catalog"
+                                  ToolTip.Tip="{DynamicResource Browse.SourceTooltip}"
                                   AutomationProperties.Name="Browse provider"
                                   AutomationProperties.HelpText="Catalog to search" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Spacing="4">
-                        <TextBlock Text="Search"
+                        <TextBlock Text="{DynamicResource Common.Search}"
                                    Classes="muted"
                                    FontSize="{StaticResource FontSizeLabel}" />
                         <TextBox x:Name="SearchQueryBox"
                                  Text="{Binding SearchQuery}"
-                                 PlaceholderText="Pack name or keyword"
+                                 PlaceholderText="{DynamicResource Browse.SearchPlaceholder}"
                                  MinHeight="36"
                                  KeyDown="OnSearchQueryKeyDown"
                                  AutomationProperties.Name="Search modpacks"
@@ -74,53 +74,53 @@
                             MinHeight="36"
                             MinWidth="96"
                             VerticalAlignment="Bottom"
-                            Content="Search"
+                            Content="{DynamicResource Common.Search}"
                             AutomationProperties.Name="Search"
                             AutomationProperties.AccessKey="S" />
                 </Grid>
 
                 <!-- Secondary: narrow the results -->
                 <StackPanel Spacing="6">
-                    <TextBlock Text="Narrow results"
+                    <TextBlock Text="{DynamicResource Browse.NarrowResults}"
                                Classes="muted"
                                FontSize="{StaticResource FontSizeLabel}" />
                     <Grid ColumnDefinitions="*,*,*"
                           ColumnSpacing="12">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Category"
+                            <TextBlock Text="{DynamicResource Browse.Category}"
                                        Classes="secondary"
                                        FontSize="11" />
                             <ComboBox ItemsSource="{Binding Categories}"
                                       SelectedItem="{Binding SelectedCategory}"
                                       MinHeight="36"
                                       HorizontalAlignment="Stretch"
-                                      ToolTip.Tip="Only show packs in this style or theme (Adventure, Tech, …)"
+                                      ToolTip.Tip="{DynamicResource Browse.CategoryTooltip}"
                                       AutomationProperties.Name="Category filter"
                                       AutomationProperties.HelpText="Pack style or theme" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Minecraft version"
+                            <TextBlock Text="{DynamicResource Browse.MinecraftVersion}"
                                        Classes="secondary"
                                        FontSize="11" />
                             <ComboBox ItemsSource="{Binding MinecraftVersions}"
                                       SelectedItem="{Binding SelectedMinecraftVersion}"
                                       MinHeight="36"
                                       HorizontalAlignment="Stretch"
-                                      ToolTip.Tip="Only show packs built for this Minecraft version. Any = all versions."
+                                      ToolTip.Tip="{DynamicResource Browse.MinecraftVersionTooltip}"
                                       AutomationProperties.Name="Minecraft version filter"
                                       AutomationProperties.HelpText="Required Minecraft version" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Spacing="4">
-                            <TextBlock Text="Mod loader"
+                            <TextBlock Text="{DynamicResource Browse.ModLoader}"
                                        Classes="secondary"
                                        FontSize="11" />
                             <ComboBox ItemsSource="{Binding ModLoaders}"
                                       SelectedItem="{Binding SelectedModLoader}"
                                       MinHeight="36"
                                       HorizontalAlignment="Stretch"
-                                      ToolTip.Tip="Only show packs for Fabric, Forge, NeoForge, or Quilt. Any = all loaders."
+                                      ToolTip.Tip="{DynamicResource Browse.ModLoaderTooltip}"
                                       AutomationProperties.Name="Mod loader filter"
                                       AutomationProperties.HelpText="Required mod loader" />
                         </StackPanel>
@@ -140,7 +140,7 @@
                         BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Results"
+                            <TextBlock Text="{DynamicResource Browse.Results}"
                                        FontSize="{StaticResource FontSizeHeading}"
                                        FontWeight="SemiBold" />
                             <TextBlock Text="{Binding ActiveFiltersSummary}"
@@ -240,11 +240,11 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 IsVisible="{Binding ShowEmptyResults}">
-                        <TextBlock Text="No packs matched"
+                        <TextBlock Text="{DynamicResource Browse.NoResultsTitle}"
                                    FontSize="17"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
-                        <TextBlock Text="Clear a filter or try another search term."
+                        <TextBlock Text="{DynamicResource Browse.NoResultsMessage}"
                                    Classes="secondary"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
@@ -264,7 +264,7 @@
                                      HorizontalAlignment="Center"
                                      IsVisible="{Binding IsLoadingMore}" />
                         <Button Command="{Binding LoadMoreCommand}"
-                                Content="Load more packs"
+                                Content="{DynamicResource Browse.LoadMore}"
                                 HorizontalAlignment="Stretch"
                                 Classes="ghost"
                                 IsVisible="{Binding !IsLoadingMore}" />
@@ -280,7 +280,7 @@
                     <ScrollViewer IsVisible="{Binding HasSelectedModpack}"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="16">
-                            <TextBlock Text="Selected pack"
+                            <TextBlock Text="{DynamicResource Browse.SelectedPack}"
                                        Classes="muted"
                                        FontSize="{StaticResource FontSizeLabel}" />
 
@@ -341,20 +341,20 @@
                             <StackPanel Spacing="8">
                                 <Button Command="{Binding InstallCommand}"
                                         Classes="primary"
-                                        Content="Install to Home"
+                                        Content="{DynamicResource Browse.InstallToHome}"
                                         HorizontalAlignment="Stretch"
                                         MinHeight="40"
-                                        ToolTip.Tip="Download this pack and add it to your library"
+                                        ToolTip.Tip="{DynamicResource Browse.InstallToHomeTooltip}"
                                         AutomationProperties.Name="Install pack" />
                                 <Button Command="{Binding ShowOverviewCommand}"
                                         Classes="ghost"
-                                        Content="Read full overview"
+                                        Content="{DynamicResource Browse.ReadFullOverview}"
                                         HorizontalAlignment="Stretch"
                                         MinHeight="36"
-                                        ToolTip.Tip="Open the pack description"
+                                        ToolTip.Tip="{DynamicResource Browse.ReadOverviewTooltip}"
                                         AutomationProperties.Name="Read overview" />
                                 <Button Command="{Binding CancelInstallCommand}"
-                                        Content="Cancel installation"
+                                        Content="{DynamicResource Browse.CancelInstallation}"
                                         HorizontalAlignment="Stretch"
                                         IsVisible="{Binding CanCancelInstall}" />
                                 <Button Command="{Binding OpenInBrowserCommand}"
@@ -374,11 +374,11 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 IsVisible="{Binding !HasSelectedModpack}">
-                        <TextBlock Text="Pick a pack"
+                        <TextBlock Text="{DynamicResource Browse.PickPackTitle}"
                                    FontSize="16"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
-                        <TextBlock Text="Select a result on the left to install it."
+                        <TextBlock Text="{DynamicResource Browse.PickPackMessage}"
                                    Classes="secondary"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"

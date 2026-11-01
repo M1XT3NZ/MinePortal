@@ -215,8 +215,6 @@ public sealed class InstanceEditorViewModelTests : IDisposable
 
         public string DownloadHistoryFilePath { get; } = Path.Combine(rootDirectory, "config", "download-history.json");
 
-        public string PluginsDirectory { get; } = Path.Combine(rootDirectory, "plugins");
-
         public string IconsDirectory { get; } = Path.Combine(rootDirectory, "cache", "icons");
     }
 }

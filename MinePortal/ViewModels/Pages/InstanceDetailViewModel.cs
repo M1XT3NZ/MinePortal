@@ -61,11 +61,13 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
     private readonly IInstanceScreenshotService _instanceScreenshotService;
     private readonly IInstanceServerListService _instanceServerListService;
     private readonly IAppDataPaths _appDataPaths;
+    private readonly ILauncherWindowService _launcherWindowService;
     private string? _instanceId;
     private bool _isSubscribedToLaunchEvents;
     private bool _contentLoaded;
     private bool _screenshotsLoaded;
     private bool _serversLoaded;
+    private bool _restoreWindowOnGameExit;
     private bool _disposed;
     private CancellationTokenSource? _maintenanceCancellationSource;
     private CancellationTokenSource? _detailCancellationSource;
@@ -81,7 +83,7 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
     private IImage? _artwork;
 
     [ObservableProperty]
-    private string _statusMessage = "Loading...";
+    private string _statusMessage = LocalizationLoader.Get("InstanceDetail.Loading", "Loading...");
 
     [ObservableProperty]
     private bool _isBusy;
@@ -138,13 +140,13 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
     private bool _hasCrashReport;
 
     [ObservableProperty]
-    private string _crashTitle = "Minecraft closed unexpectedly.";
+    private string _crashTitle = LocalizationLoader.Get("Home.CrashTitleDefault", "Minecraft closed unexpectedly.");
 
     [ObservableProperty]
     private string _crashMessage = string.Empty;
 
     [ObservableProperty]
-    private string _crashLogPath = "No launch log yet.";
+    private string _crashLogPath = LocalizationLoader.Get("Home.NoLaunchLog", "No launch log yet.");
 
     [ObservableProperty]
     private bool _canInstallCompatibleJava;
@@ -176,7 +178,8 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         IInstanceContentService instanceContentService,
         IInstanceScreenshotService instanceScreenshotService,
         IInstanceServerListService instanceServerListService,
-        IAppDataPaths appDataPaths)
+        IAppDataPaths appDataPaths,
+        ILauncherWindowService launcherWindowService)
         : base("Instance")
     {
         PageTitle = "Instance";
@@ -195,6 +198,17 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         _instanceScreenshotService = instanceScreenshotService;
         _instanceServerListService = instanceServerListService;
         _appDataPaths = appDataPaths;
+        _launcherWindowService = launcherWindowService;
+        LocalizationLoader.LanguageChanged += OnLanguageChanged;
+        RefreshLocalizedChrome();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedChrome();
+
+    private void RefreshLocalizedChrome()
+    {
+        OnPropertyChanged(nameof(ContentCategoryTitle));
+        OnPropertyChanged(nameof(ContentEmptyMessage));
     }
 
     public void OpenForInstance(string instanceId)
@@ -259,20 +273,20 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
 
     public string ContentCategoryTitle => SelectedContentCategory switch
     {
-        InstanceContentCategory.Mods => "Mods",
-        InstanceContentCategory.ResourcePacks => "Resource packs",
-        InstanceContentCategory.ShaderPacks => "Shader packs",
-        InstanceContentCategory.Worlds => "Worlds",
-        _ => "Content"
+        InstanceContentCategory.Mods => LocalizationLoader.Get("InstanceDetail.Category.Mods", "Mods"),
+        InstanceContentCategory.ResourcePacks => LocalizationLoader.Get("InstanceDetail.Category.ResourcePacks", "Resource packs"),
+        InstanceContentCategory.ShaderPacks => LocalizationLoader.Get("InstanceDetail.Category.ShaderPacks", "Shader packs"),
+        InstanceContentCategory.Worlds => LocalizationLoader.Get("InstanceDetail.Category.Worlds", "Worlds"),
+        _ => LocalizationLoader.Get("InstanceDetail.Category.Content", "Content")
     };
 
     public string ContentEmptyMessage => SelectedContentCategory switch
     {
-        InstanceContentCategory.Mods => "No mods found in this instance.",
-        InstanceContentCategory.ResourcePacks => "No resource packs found in this instance.",
-        InstanceContentCategory.ShaderPacks => "No shader packs found in this instance.",
-        InstanceContentCategory.Worlds => "No worlds found in this instance.",
-        _ => "No items found."
+        InstanceContentCategory.Mods => LocalizationLoader.Get("InstanceDetail.Empty.Mods", "No mods found in this instance."),
+        InstanceContentCategory.ResourcePacks => LocalizationLoader.Get("InstanceDetail.Empty.ResourcePacks", "No resource packs found in this instance."),
+        InstanceContentCategory.ShaderPacks => LocalizationLoader.Get("InstanceDetail.Empty.ShaderPacks", "No shader packs found in this instance."),
+        InstanceContentCategory.Worlds => LocalizationLoader.Get("InstanceDetail.Empty.Worlds", "No worlds found in this instance."),
+        _ => LocalizationLoader.Get("InstanceDetail.Empty.Content", "No items found.")
     };
 
     public int CurrentCategoryItemCount => SelectedContentCategory switch
@@ -355,7 +369,7 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             }
 
             PageTitle = Instance.Name;
-            StatusMessage = "Ready.";
+            StatusMessage = LocalizationLoader.Get("InstanceDetail.Ready", "Ready.");
             SelectedTab = InstanceDetailTab.Overview;
             _ = LoadArtworkAsync();
             await LoadOverviewAsync();
@@ -479,8 +493,10 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             CanInstallCompatibleJava = false;
             CompatibleJavaVersionId = null;
             StatusMessage = $"Launching {Instance.Name}...";
-            await _launcherService.LaunchAsync(Instance, await _settingsService.LoadAsync());
+            var settings = await _settingsService.LoadAsync();
+            await _launcherService.LaunchAsync(Instance, settings);
             StatusMessage = $"{Instance.Name} process started.";
+            ApplyPostLaunchWindowBehavior(settings);
         }
         catch (JavaCompatibilityException exception)
         {
@@ -499,8 +515,24 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             CrashTitle = "Launch failed.";
             CrashMessage = exception.Message;
             var log = await _launchLogService.GetLatestLogAsync(Instance);
-            CrashLogPath = log?.Path ?? "No launch log yet.";
+            CrashLogPath = log?.Path ?? LocalizationLoader.Get("Home.NoLaunchLog", "No launch log yet.");
             HasCrashReport = true;
+        }
+    }
+
+    private void ApplyPostLaunchWindowBehavior(LauncherSettings settings)
+    {
+        _restoreWindowOnGameExit = false;
+        if (settings.CloseLauncherAfterGameStarts)
+        {
+            _launcherWindowService.Shutdown();
+            return;
+        }
+
+        if (settings.MinimizeLauncherWhilePlaying)
+        {
+            _restoreWindowOnGameExit = true;
+            _launcherWindowService.Minimize();
         }
     }
 
@@ -846,6 +878,7 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         }
 
         _disposed = true;
+        LocalizationLoader.LanguageChanged -= OnLanguageChanged;
         UnsubscribeFromLaunchEvents();
         // Keep repair/update running after navigate-away; cancel from Downloads.
         // EndMaintenance disposes the CTS when the task finishes.
@@ -1197,6 +1230,8 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         LightboxImage = null;
         OnPropertyChanged(nameof(CanNavigateLightboxPrevious));
         OnPropertyChanged(nameof(CanNavigateLightboxNext));
+        LightboxPreviousCommand.NotifyCanExecuteChanged();
+        LightboxNextCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand(CanExecute = nameof(CanNavigateLightboxPrevious))]
@@ -1570,6 +1605,12 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             if (_disposed || Instance?.Id != result.InstanceId)
             {
                 return;
+            }
+
+            if (_restoreWindowOnGameExit)
+            {
+                _restoreWindowOnGameExit = false;
+                _launcherWindowService.Restore();
             }
 
             CrashLogPath = result.LogPath;

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Helpers;
@@ -62,10 +63,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         NavigationItems =
         [
-            new("Home", "Home", typeof(HomeViewModel), Navigate),
-            new("Browse", "Browse", typeof(ModpacksViewModel), Navigate),
-            new("Downloads", "Down", typeof(DownloadsViewModel), Navigate),
-            new("Settings", "Set", typeof(SettingsViewModel), Navigate)
+            new(LocalizationLoader.Get("Nav.Home", "Home"), "Home", typeof(HomeViewModel), Navigate),
+            new(LocalizationLoader.Get("Nav.Browse", "Browse"), "Browse", typeof(ModpacksViewModel), Navigate),
+            new(LocalizationLoader.Get("Nav.Downloads", "Downloads"), "Down", typeof(DownloadsViewModel), Navigate),
+            new(LocalizationLoader.Get("Nav.Settings", "Settings"), "Set", typeof(SettingsViewModel), Navigate)
         ];
 
         _navigationService.CurrentViewModelChanged += (_, viewModel) =>
@@ -75,15 +76,38 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         };
 
         _authenticationService.CurrentAccountChanged += (_, account) => CurrentAccount = account;
+        LocalizationLoader.LanguageChanged += OnLanguageChanged;
 
         // Home is intentionally not created here — CompleteStartup runs after the window paints.
         UpdateNavigationSelection(typeof(HomeViewModel));
+        RefreshLocalizedChrome();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedChrome();
+
+    private void RefreshLocalizedChrome()
+    {
+        if (NavigationItems.Count >= 4)
+        {
+            NavigationItems[0].Title = LocalizationLoader.Get("Nav.Home", "Home");
+            NavigationItems[1].Title = LocalizationLoader.Get("Nav.Browse", "Browse");
+            NavigationItems[2].Title = LocalizationLoader.Get("Nav.Downloads", "Downloads");
+            NavigationItems[3].Title = LocalizationLoader.Get("Nav.Settings", "Settings");
+        }
+
+        OnPropertyChanged(nameof(PageDescription));
+        OnPropertyChanged(nameof(AccountDisplayName));
+        OnPropertyChanged(nameof(AccountButtonTooltip));
+        OnPropertyChanged(nameof(ThemeButtonLabel));
+        OnPropertyChanged(nameof(AddInstanceLabel));
+        OnPropertyChanged(nameof(NewInstanceTooltip));
+        OnPropertyChanged(nameof(OpeningLabel));
     }
 
     public ObservableCollection<NavigationItemViewModel> NavigationItems { get; }
 
     public string AccountDisplayName => CurrentAccount is null
-        ? "Sign in"
+        ? LocalizationLoader.Get("Nav.SignIn", "Sign in")
         : CurrentAccount.NeedsReauthentication
             ? $"{CurrentAccount.Username} · renew"
             : CurrentAccount.Username;
@@ -91,19 +115,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public string AccountInitials => CreateInitials(CurrentAccount?.Username ?? "?");
 
     public string AccountButtonTooltip => CurrentAccount is null
-        ? "Sign in with Microsoft"
-        : "Open account";
+        ? LocalizationLoader.Get("Nav.SignInMicrosoft", "Sign in with Microsoft")
+        : LocalizationLoader.Get("Nav.OpenAccount", "Open account");
 
     public string PageDescription => CurrentViewModel switch
     {
-        HomeViewModel => "Pick a pack and press Play.",
-        InstanceDetailViewModel => "Play this pack or change its mods and settings.",
-        ModpacksViewModel => "Search CurseForge or Modrinth and install a pack.",
-        DownloadsViewModel => "See installs and updates that are in progress.",
-        AccountsViewModel => "Sign in with Microsoft to play online.",
-        SettingsViewModel => "Memory, Java, folders, and appearance.",
-        InstanceEditorViewModel => "Name, version, mods, Java, and advanced options.",
-        _ => "Install packs, play Minecraft, and manage your library."
+        HomeViewModel => LocalizationLoader.Get("Shell.Page.Home", "Pick a pack and press Play."),
+        InstanceDetailViewModel => LocalizationLoader.Get("Shell.Page.Detail", "Play this pack or change its mods and settings."),
+        ModpacksViewModel => LocalizationLoader.Get("Shell.Page.Browse", "Search CurseForge or Modrinth and install a pack."),
+        DownloadsViewModel => LocalizationLoader.Get("Shell.Page.Downloads", "See installs and updates that are in progress."),
+        AccountsViewModel => LocalizationLoader.Get("Shell.Page.Accounts", "Sign in with Microsoft to play online."),
+        SettingsViewModel => LocalizationLoader.Get("Shell.Page.Settings", "Memory, Java, folders, and appearance."),
+        InstanceEditorViewModel => LocalizationLoader.Get("Shell.Page.Editor", "Name, version, mods, Java, and advanced options."),
+        _ => LocalizationLoader.Get("Shell.Page.Default", "Install packs, play Minecraft, and manage your library.")
     };
 
     public bool HasAccountHead => AccountHead is not null;
@@ -112,9 +136,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public string SidebarToggleLabel => IsSidebarCollapsed ? "Expand menu" : "Collapse menu";
 
-    public string AddInstanceLabel => IsSidebarCollapsed ? "+" : "Create instance";
+    public string AddInstanceLabel => IsSidebarCollapsed
+        ? "+"
+        : LocalizationLoader.Get("Shell.NewInstance", "New");
 
-    public string ThemeButtonLabel => ThemeLabel == "Dark" ? "Light mode" : "Dark mode";
+    public string NewInstanceTooltip =>
+        LocalizationLoader.Get("Shell.NewInstanceTooltip", "Create a Vanilla or custom instance");
+
+    public string OpeningLabel => LocalizationLoader.Get("Shell.Opening", "Opening…");
+
+    public string ThemeButtonLabel => ThemeLabel == "Dark"
+        ? LocalizationLoader.Get("Shell.Theme.LightMode", "Light mode")
+        : LocalizationLoader.Get("Shell.Theme.DarkMode", "Dark mode");
 
     public bool IsSidebarExpanded => !IsSidebarCollapsed;
 
@@ -147,10 +180,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         IsStarting = false;
 
-        if (InitializeCommand.CanExecute(null))
-        {
-            InitializeCommand.Execute(null);
-        }
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (InitializeCommand.CanExecute(null))
+                {
+                    InitializeCommand.Execute(null);
+                }
+            },
+            DispatcherPriority.ApplicationIdle);
     }
 
     partial void OnCurrentAccountChanged(Account? value)

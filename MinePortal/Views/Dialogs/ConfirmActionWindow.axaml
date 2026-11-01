@@ -7,7 +7,7 @@
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Title="Confirm"
+        Title="{DynamicResource Dialog.Confirm.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
         Icon="/Assets/mineportal-mark.ico">
     <Border Classes="card" Margin="16">
@@ -25,7 +25,7 @@
                         Margin="0,6,0,0">
                 <Button Classes="secondary"
                         Click="Cancel_OnClick"
-                        Content="Cancel" />
+                        Content="{DynamicResource Common.Cancel}" />
                 <Button x:Name="ConfirmButton"
                         Classes="danger"
                         Click="Confirm_OnClick"

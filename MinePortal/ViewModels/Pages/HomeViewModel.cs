@@ -25,16 +25,18 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private readonly IConfirmationDialogService _confirmationDialogService;
     private readonly IRemoteImageService _remoteImageService;
     private readonly IInstanceIconCacheService _iconCacheService;
+    private readonly ILauncherWindowService _launcherWindowService;
     private bool _isSubscribedToAccount;
     private bool _isSubscribedToLaunchEvents;
     private bool _suppressHomeSortPersist;
     private bool _iconBackfillStarted;
+    private bool _restoreWindowOnGameExit;
     private bool _disposed;
     private CancellationTokenSource? _maintenanceCancellationSource;
     private MinecraftInstance? _diagnosticsInstance;
 
     [ObservableProperty]
-    private string _statusMessage = "Ready";
+    private string _statusMessage = LocalizationLoader.Get("Home.Ready", "Ready");
 
     [ObservableProperty]
     private bool _isLoading = true;
@@ -52,13 +54,13 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private bool _hasCrashReport;
 
     [ObservableProperty]
-    private string _crashTitle = "Minecraft closed unexpectedly.";
+    private string _crashTitle = LocalizationLoader.Get("Home.CrashTitleDefault", "Minecraft closed unexpectedly.");
 
     [ObservableProperty]
-    private string _crashMessage = "Open the launch log or copy the likely error section for troubleshooting.";
+    private string _crashMessage = LocalizationLoader.Get("Home.CrashMessageDefault", "Open the launch log or copy the likely error section for troubleshooting.");
 
     [ObservableProperty]
-    private string _crashLogPath = "No launch log yet.";
+    private string _crashLogPath = LocalizationLoader.Get("Home.NoLaunchLog", "No launch log yet.");
 
     [ObservableProperty]
     private bool _canInstallCompatibleJava;
@@ -84,7 +86,8 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         Lazy<IModLoaderPreparationService> modLoaderPreparationService,
         IConfirmationDialogService confirmationDialogService,
         IRemoteImageService remoteImageService,
-        IInstanceIconCacheService iconCacheService)
+        IInstanceIconCacheService iconCacheService,
+        ILauncherWindowService launcherWindowService)
         : base("Home")
     {
         _instanceService = instanceService;
@@ -102,6 +105,22 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         _confirmationDialogService = confirmationDialogService;
         _remoteImageService = remoteImageService;
         _iconCacheService = iconCacheService;
+        _launcherWindowService = launcherWindowService;
+        LocalizationLoader.LanguageChanged += OnLanguageChanged;
+        RefreshLocalizedChrome();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLocalizedChrome();
+
+    private void RefreshLocalizedChrome()
+    {
+        OnPropertyChanged(nameof(AccountDisplayName));
+        OnPropertyChanged(nameof(AccountDetail));
+        OnPropertyChanged(nameof(InstanceCountLabel));
+        OnPropertyChanged(nameof(ExportButtonLabel));
+        OnPropertyChanged(nameof(ExportButtonTooltip));
+        OnPropertyChanged(nameof(InstallAllUpdatesLabel));
+        OnPropertyChanged(nameof(ShowStatusMessage));
     }
 
     public string? PendingSelectedInstanceId { get; set; }
@@ -114,31 +133,35 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     public bool ShowEmptyInstances => !IsLoading && !HasInstances;
 
-    public string AccountDisplayName => CurrentAccount?.Username ?? "Not signed in";
+    public string AccountDisplayName => CurrentAccount?.Username
+        ?? LocalizationLoader.Get("Accounts.NotSignedIn", "Not signed in");
 
-    public string AccountDetail => CurrentAccount?.Email ?? "Sign in with Microsoft to launch online.";
+    public string AccountDetail => CurrentAccount?.Email
+        ?? LocalizationLoader.Get("Accounts.SignInHint", "Sign in with Microsoft to launch online.");
 
     public bool IsAccountSignedIn => CurrentAccount is not null;
 
     public string InstanceCountLabel => InstanceTiles.Count == 1
-        ? "1 instance"
-        : $"{InstanceTiles.Count} instances";
+        ? LocalizationLoader.Get("Home.InstanceCountOne", "1 instance")
+        : LocalizationLoader.Format("Home.InstanceCountFormat", "{0} instances", InstanceTiles.Count);
 
     public bool CanExportSelected => SelectedTile is not null && !IsBusy;
 
     public string ExportButtonLabel => SelectedTile is null
-        ? "Export"
-        : $"Export · {TruncateLabel(SelectedTile.Name, 18)}";
+        ? LocalizationLoader.Get("Home.Export", "Export")
+        : LocalizationLoader.Format("Home.ExportWithName", "Export · {0}", TruncateLabel(SelectedTile.Name, 18));
 
     public string ExportButtonTooltip => SelectedTile is null
-        ? "Select a pack card first, then export it"
-        : $"Export {SelectedTile.Name}";
+        ? LocalizationLoader.Get("Home.ExportSelectFirst", "Select a pack card first, then export it")
+        : LocalizationLoader.Format("Home.ExportNamed", "Export {0}", SelectedTile.Name);
 
     public bool ShowStatusMessage =>
         IsBusy
         || IsLoading
-        || (!string.Equals(StatusMessage, "Ready", StringComparison.Ordinal)
-            && !StatusMessage.StartsWith("Create an instance", StringComparison.OrdinalIgnoreCase));
+        || (!string.Equals(StatusMessage, LocalizationLoader.Get("Home.Ready", "Ready"), StringComparison.Ordinal)
+            && !StatusMessage.StartsWith(
+                LocalizationLoader.Get("Home.CreateInstanceHint", "Create an instance to get started."),
+                StringComparison.OrdinalIgnoreCase));
 
     public bool CanCancelMaintenance => IsBusy
                                         && _maintenanceCancellationSource is { IsCancellationRequested: false };
@@ -154,7 +177,9 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         get
         {
             var count = InstanceTiles.Count(tile => tile.CanInstallUpdate);
-            return count <= 0 ? "Install updates" : $"Install updates ({count})";
+            return count <= 0
+                ? LocalizationLoader.Get("Home.InstallAllUpdates", "Install updates")
+                : LocalizationLoader.Format("Home.InstallAllUpdatesCount", "Install updates ({0})", count);
         }
     }
 
@@ -177,7 +202,9 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             var selectedInstanceId = PendingSelectedInstanceId;
             PendingSelectedInstanceId = null;
             await RefreshInstancesAsync(selectedInstanceId);
-            StatusMessage = HasInstances ? "Ready" : "Create an instance to get started.";
+            StatusMessage = HasInstances
+                ? LocalizationLoader.Get("Home.Ready", "Ready")
+                : LocalizationLoader.Get("Home.CreateInstanceHint", "Create an instance to get started.");
         }
         finally
         {
@@ -763,16 +790,27 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         await ReorderTileAsync(tile, delta: 1);
     }
 
-    private async Task ReorderTileAsync(PackTileViewModel tile, int delta)
+    private Task ReorderTileAsync(PackTileViewModel tile, int delta)
     {
         var index = InstanceTiles.IndexOf(tile);
         var target = index + delta;
         if (index < 0 || target < 0 || target >= InstanceTiles.Count)
         {
+            return Task.CompletedTask;
+        }
+
+        return MoveTileToIndexAsync(tile, target);
+    }
+
+    public async Task MoveTileToIndexAsync(PackTileViewModel tile, int targetIndex)
+    {
+        var index = InstanceTiles.IndexOf(tile);
+        if (index < 0 || targetIndex < 0 || targetIndex >= InstanceTiles.Count || index == targetIndex)
+        {
             return;
         }
 
-        InstanceTiles.Move(index, target);
+        InstanceTiles.Move(index, targetIndex);
         try
         {
             var settings = await _settingsService.LoadAsync();
@@ -881,10 +919,12 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             HasCrashReport = false;
             CanInstallCompatibleJava = false;
             CompatibleJavaVersionId = null;
-            CrashLogPath = "No launch log yet.";
+            CrashLogPath = LocalizationLoader.Get("Home.NoLaunchLog", "No launch log yet.");
             StatusMessage = $"Launching {tile.Instance.Name}...";
-            await _launcherService.Value.LaunchAsync(tile.Instance, await _settingsService.LoadAsync());
+            var settings = await _settingsService.LoadAsync();
+            await _launcherService.Value.LaunchAsync(tile.Instance, settings);
             StatusMessage = $"{tile.Instance.Name} process started.";
+            ApplyPostLaunchWindowBehavior(settings);
         }
         catch (JavaCompatibilityException exception)
         {
@@ -904,6 +944,22 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             CrashMessage = exception.Message;
             await RefreshCrashLogAsync(tile.Instance);
             HasCrashReport = true;
+        }
+    }
+
+    private void ApplyPostLaunchWindowBehavior(LauncherSettings settings)
+    {
+        _restoreWindowOnGameExit = false;
+        if (settings.CloseLauncherAfterGameStarts)
+        {
+            _launcherWindowService.Shutdown();
+            return;
+        }
+
+        if (settings.MinimizeLauncherWhilePlaying)
+        {
+            _restoreWindowOnGameExit = true;
+            _launcherWindowService.Minimize();
         }
     }
 
@@ -1286,6 +1342,12 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 return;
             }
 
+            if (_restoreWindowOnGameExit)
+            {
+                _restoreWindowOnGameExit = false;
+                _launcherWindowService.Restore();
+            }
+
             CrashLogPath = result.LogPath;
             if (result.ExitCode == 0)
             {
@@ -1324,6 +1386,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         }
 
         _disposed = true;
+        LocalizationLoader.LanguageChanged -= OnLanguageChanged;
         if (_isSubscribedToLaunchEvents)
         {
             _launcherService.Value.LaunchProcessExited -= OnLaunchProcessExited;
@@ -1344,7 +1407,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
     private async Task RefreshCrashLogAsync(MinecraftInstance instance)
     {
         var log = await _launchLogService.GetLatestLogAsync(instance);
-        CrashLogPath = log?.Path ?? "No launch log yet.";
+        CrashLogPath = log?.Path ?? LocalizationLoader.Get("Home.NoLaunchLog", "No launch log yet.");
     }
 
     private CancellationToken BeginMaintenanceOperation()

@@ -18,10 +18,33 @@ public static class Constants
 
     /// <summary>
     /// Production Azure AD public client id for Minecraft Microsoft login (Xbox Live / Minecraft services).
-    /// This is a public native-client id, not a secret. Override in local/dev builds with
-    /// <c>MINEPORTAL_MICROSOFT_CLIENT_ID</c> when the bundled id is left empty.
+    /// This is a public native-client id, not a secret.
     /// </summary>
     public const string ProductionMicrosoftClientId = "411e4d44-6db4-4184-a6d1-0df8f236cb3b";
+
+    /// <summary>Primary env override for MSAL client id (local dev, CI, alternate app registrations).</summary>
+    public const string MsalClientIdEnvironmentVariable = "MINEPORTAL_MSAL_CLIENT_ID";
+
+    /// <summary>Legacy alias for <see cref="MsalClientIdEnvironmentVariable"/>.</summary>
+    public const string MicrosoftClientIdEnvironmentVariable = "MINEPORTAL_MICROSOFT_CLIENT_ID";
+
+    /// <summary>
+    /// Resolves the Microsoft OAuth public client id: env override when set, otherwise
+    /// <see cref="ProductionMicrosoftClientId"/>.
+    /// </summary>
+    public static string ResolveMicrosoftClientId()
+    {
+        foreach (var variable in new[] { MsalClientIdEnvironmentVariable, MicrosoftClientIdEnvironmentVariable })
+        {
+            var value = Environment.GetEnvironmentVariable(variable)?.Trim();
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value;
+            }
+        }
+
+        return ProductionMicrosoftClientId;
+    }
 
     private static string ResolveApplicationVersion()
     {
