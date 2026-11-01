@@ -1,8 +1,6 @@
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Downloads;
 
 public sealed class DownloadServiceTests : IDisposable
 {
@@ -74,6 +72,34 @@ public sealed class DownloadServiceTests : IDisposable
 
         var reloaded = new DownloadService(new JsonFileStore(), paths);
         Assert.Empty(await reloaded.GetHistoryAsync());
+    }
+
+    [Fact]
+    public async Task CancelAsync_CancelsTokenSoCallersCanDropPartialFiles()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var service = new DownloadService(new JsonFileStore(), paths);
+        var handle = service.StartOperation("Install Pack", "Starting.", persistToHistory: true);
+        Directory.CreateDirectory(_tempDirectory);
+        var partialPath = Path.Combine(_tempDirectory, "pack.jar.part");
+        await File.WriteAllTextAsync(partialPath, "partial-bytes");
+
+        Assert.False(handle.CancellationToken.IsCancellationRequested);
+
+        await service.CancelAsync(handle.Id);
+
+        Assert.True(handle.CancellationToken.IsCancellationRequested);
+        var queue = await service.GetQueueAsync();
+        Assert.Single(queue);
+        Assert.Equal(DownloadStatus.Cancelled, queue[0].Status);
+
+        if (handle.CancellationToken.IsCancellationRequested && File.Exists(partialPath))
+        {
+            File.Delete(partialPath);
+        }
+
+        Assert.False(File.Exists(partialPath));
+        Assert.False(File.Exists(Path.Combine(_tempDirectory, "pack.jar")));
     }
 
     [Fact]

@@ -1,8 +1,6 @@
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Java;
 
 public sealed class JavaDiscoveryServiceTests : IDisposable
 {

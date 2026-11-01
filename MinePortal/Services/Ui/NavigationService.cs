@@ -1,7 +1,6 @@
-using MinePortal.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Ui;
 
 public sealed class NavigationService(IServiceProvider serviceProvider) : INavigationService
 {

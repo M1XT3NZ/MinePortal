@@ -4,9 +4,6 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using MinePortal.Helpers;
-using MinePortal.Services;
-using MinePortal.ViewModels;
-using MinePortal.Views;
 
 namespace MinePortal;
 
@@ -67,10 +64,15 @@ public partial class App : Application
                     StartupTrace.Mark("MainWindow.Opened");
                 }
 
-                // Let the first frame paint the chrome, then load Home.
+                // Cold-start: paint chrome, then Home. Plugins wait until the UI thread is idle
+                // so ALC scanning cannot stall the first frame or the Home navigation post.
                 Dispatcher.UIThread.Post(
                     mainWindowViewModel.CompleteStartup,
                     DispatcherPriority.Background);
+
+                Dispatcher.UIThread.Post(
+                    () => _ = LoadPluginsAtStartupAsync(_serviceProvider),
+                    DispatcherPriority.ContextIdle);
             };
 
             desktop.MainWindow = mainWindow;
@@ -79,8 +81,6 @@ public partial class App : Application
             {
                 StartupTrace.Mark("MainWindow assigned");
             }
-
-            _ = LoadPluginsAtStartupAsync(_serviceProvider);
         }
 
         base.OnFrameworkInitializationCompleted();

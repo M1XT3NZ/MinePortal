@@ -3,9 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Content;
 
 public sealed class ModrinthService(
     HttpClient httpClient,

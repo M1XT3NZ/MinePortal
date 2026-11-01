@@ -1,10 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using MinePortal.Models;
-using MinePortal.Views;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Ui;
 
 public sealed class ConfirmationDialogService : IConfirmationDialogService
 {

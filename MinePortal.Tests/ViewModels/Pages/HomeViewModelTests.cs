@@ -1,10 +1,7 @@
 using System.Reflection;
 using Avalonia.Media;
-using MinePortal.Models;
-using MinePortal.Services;
-using MinePortal.ViewModels;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.ViewModels.Pages;
 
 public sealed class HomeViewModelTests
 {

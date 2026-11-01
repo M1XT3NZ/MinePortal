@@ -16,6 +16,13 @@ public static class Constants
     public const string DefaultUpdateManifestUrl =
         "https://raw.githubusercontent.com/M1XT3NZ/MinePortal/main/updates/latest.json";
 
+    /// <summary>
+    /// Production Azure AD public client id for Minecraft Microsoft login (Xbox Live / Minecraft services).
+    /// This is a public native-client id, not a secret. Override in local/dev builds with
+    /// <c>MINEPORTAL_MICROSOFT_CLIENT_ID</c> when the bundled id is left empty.
+    /// </summary>
+    public const string ProductionMicrosoftClientId = "411e4d44-6db4-4184-a6d1-0df8f236cb3b";
+
     private static string ResolveApplicationVersion()
     {
         var informational = typeof(Constants).Assembly

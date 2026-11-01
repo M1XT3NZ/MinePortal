@@ -1,10 +1,8 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Items;
 
 public sealed partial class PackTileViewModel : ObservableObject
 {

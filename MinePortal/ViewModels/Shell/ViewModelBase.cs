@@ -1,6 +1,6 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Shell;
 
 public abstract class ViewModelBase : ObservableObject
 {

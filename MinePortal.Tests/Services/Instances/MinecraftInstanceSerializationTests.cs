@@ -1,8 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using MinePortal.Models;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Instances;
 
 public sealed class MinecraftInstanceSerializationTests
 {

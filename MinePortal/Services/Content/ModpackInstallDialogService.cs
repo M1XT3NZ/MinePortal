@@ -1,10 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using MinePortal.Models;
-using MinePortal.ViewModels;
-using MinePortal.Views;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Content;
 
 public sealed class ModpackInstallDialogService(IFilePickerService filePickerService)
     : IModpackInstallDialogService

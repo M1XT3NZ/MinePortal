@@ -4,11 +4,10 @@ using CmlLib.Core.Auth.Microsoft.Sessions;
 using Microsoft.Identity.Client;
 using Microsoft.Identity.Client.Extensibility;
 using MinePortal.Helpers;
-using MinePortal.Models;
 using XboxAuthNet.Game;
 using XboxAuthNet.Game.Msal;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Auth;
 
 public sealed class CmlibMicrosoftAuthenticationService(
     IAppDataPaths appDataPaths,
@@ -17,7 +16,6 @@ public sealed class CmlibMicrosoftAuthenticationService(
 {
     private const string AccountsSecureKey = "je-accounts";
     private const string AccountRegistrySecureKey = "account-registry";
-    private const string BundledMicrosoftClientId = "411e4d44-6db4-4184-a6d1-0df8f236cb3b";
     private const string DeveloperClientIdEnvironmentVariable = "MINEPORTAL_MICROSOFT_CLIENT_ID";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -562,7 +560,7 @@ public sealed class CmlibMicrosoftAuthenticationService(
             return _msalApplicationTask;
         }
 
-        var clientId = BundledMicrosoftClientId.Trim();
+        var clientId = Constants.ProductionMicrosoftClientId.Trim();
 
         if (string.IsNullOrWhiteSpace(clientId))
         {

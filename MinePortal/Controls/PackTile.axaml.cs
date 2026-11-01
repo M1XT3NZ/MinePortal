@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using MinePortal.ViewModels;
 
 namespace MinePortal.Controls;
 

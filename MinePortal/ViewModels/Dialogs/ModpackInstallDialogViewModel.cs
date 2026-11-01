@@ -1,10 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Dialogs;
 
 public sealed partial class ModpackInstallDialogViewModel : ViewModelBase
 {

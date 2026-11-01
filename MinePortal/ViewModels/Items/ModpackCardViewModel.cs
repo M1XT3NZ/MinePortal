@@ -1,9 +1,7 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Items;
 
 public sealed partial class ModpackCardViewModel(
     Modpack modpack,

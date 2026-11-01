@@ -1,6 +1,5 @@
-using MinePortal.ViewModels;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Abstractions.Ui;
 
 public interface INavigationService
 {

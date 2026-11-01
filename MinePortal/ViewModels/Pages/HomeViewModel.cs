@@ -5,10 +5,8 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Pages;
 
 public sealed partial class HomeViewModel : PageViewModelBase, IInitializableViewModel, IDisposable
 {
@@ -110,7 +108,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     public ObservableCollection<PackTileViewModel> InstanceTiles { get; } = [];
 
-    public ObservableCollection<string> HomeSortModes { get; } = ["LastPlayed", "Name", "PinnedFirst"];
+    public ObservableCollection<string> HomeSortModes { get; } = ["LastPlayed", "Name", "PinnedFirst", "Manual"];
 
     public bool HasInstances => InstanceTiles.Count > 0;
 
@@ -689,6 +687,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         {
             "Name" => "Name",
             "PinnedFirst" => "PinnedFirst",
+            "Manual" => "Manual",
             _ => "LastPlayed"
         };
 
@@ -698,6 +697,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
         IReadOnlySet<string> pinned)
     {
         var mode = NormalizeHomeSortMode(settings.HomeSortMode);
+        if (mode == "Manual" || (settings.InstanceSortOrder?.Count > 0 && mode == "Manual"))
+        {
+            return OrderByManualSort(instances, settings.InstanceSortOrder ?? []);
+        }
+
         return mode switch
         {
             "Name" => instances
@@ -712,6 +716,80 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 .ThenByDescending(instance => instance.LastPlayed ?? DateTimeOffset.MinValue)
                 .ThenBy(instance => instance.Name, StringComparer.OrdinalIgnoreCase)
         };
+    }
+
+    private static IEnumerable<MinecraftInstance> OrderByManualSort(
+        IReadOnlyList<MinecraftInstance> instances,
+        IReadOnlyList<string> sortOrder)
+    {
+        var byId = instances.ToDictionary(instance => instance.Id, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in sortOrder)
+        {
+            if (byId.TryGetValue(id, out var instance) && seen.Add(instance.Id))
+            {
+                yield return instance;
+            }
+        }
+
+        foreach (var instance in instances.OrderBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            if (seen.Add(instance.Id))
+            {
+                yield return instance;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task MoveTileEarlierAsync(PackTileViewModel? tile)
+    {
+        if (tile is null)
+        {
+            return;
+        }
+
+        await ReorderTileAsync(tile, delta: -1);
+    }
+
+    [RelayCommand]
+    private async Task MoveTileLaterAsync(PackTileViewModel? tile)
+    {
+        if (tile is null)
+        {
+            return;
+        }
+
+        await ReorderTileAsync(tile, delta: 1);
+    }
+
+    private async Task ReorderTileAsync(PackTileViewModel tile, int delta)
+    {
+        var index = InstanceTiles.IndexOf(tile);
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= InstanceTiles.Count)
+        {
+            return;
+        }
+
+        InstanceTiles.Move(index, target);
+        try
+        {
+            var settings = await _settingsService.LoadAsync();
+            settings.HomeSortMode = "Manual";
+            settings.InstanceSortOrder = InstanceTiles.Select(candidate => candidate.Instance.Id).ToList();
+            await _settingsService.SaveAsync(settings);
+            _suppressHomeSortPersist = true;
+            SelectedHomeSortMode = "Manual";
+            _suppressHomeSortPersist = false;
+            StatusMessage = "Pack order updated.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Could not save pack order: {exception.Message}";
+            ReportError(StatusMessage);
+            await RefreshInstancesAsync(tile.Instance.Id);
+        }
     }
 
     private async Task TogglePinAsync(PackTileViewModel tile)

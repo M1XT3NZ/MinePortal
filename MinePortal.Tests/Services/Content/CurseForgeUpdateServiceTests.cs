@@ -3,10 +3,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Content;
 
 public sealed class CurseForgeUpdateServiceTests : IDisposable
 {

@@ -1,4 +1,4 @@
-namespace MinePortal.Models;
+namespace MinePortal.Models.Java;
 
 public sealed record JavaCompatibilityResult(
     bool IsCompatible,

@@ -1,6 +1,6 @@
 using Avalonia.Media;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Abstractions.Ui;
 
 public interface IRemoteImageService
 {

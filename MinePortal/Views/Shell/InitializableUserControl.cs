@@ -1,7 +1,6 @@
 using Avalonia.Controls;
-using MinePortal.ViewModels;
 
-namespace MinePortal.Views;
+namespace MinePortal.Views.Shell;
 
 public class InitializableUserControl : UserControl
 {

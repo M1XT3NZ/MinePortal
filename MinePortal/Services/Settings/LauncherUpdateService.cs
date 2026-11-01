@@ -4,9 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Settings;
 
 public sealed class LauncherUpdateService(
     HttpClient httpClient,
@@ -30,8 +29,10 @@ public sealed class LauncherUpdateService(
 
         try
         {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(HttpRequestTimeouts.UpdateCheck);
             using var request = new HttpRequestMessage(HttpMethod.Get, manifestUrl);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await httpClient.SendAsync(request, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 return new LauncherUpdateCheckResult(

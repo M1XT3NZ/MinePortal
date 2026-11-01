@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Shell;
 
 public sealed partial class NavigationItemViewModel(
     string title,

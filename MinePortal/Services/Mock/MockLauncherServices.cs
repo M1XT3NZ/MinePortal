@@ -1,6 +1,5 @@
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Mock;
 
 public sealed class AuthenticationService : IAuthenticationService
 {

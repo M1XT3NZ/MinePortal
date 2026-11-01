@@ -3,9 +3,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Java;
 
 public sealed partial class JavaDiscoveryService(IAppDataPaths appDataPaths) : IJavaService
 {

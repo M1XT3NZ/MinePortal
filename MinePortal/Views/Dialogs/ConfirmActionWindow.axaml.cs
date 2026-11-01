@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
-namespace MinePortal.Views;
+namespace MinePortal.Views.Dialogs;
 
 public partial class ConfirmActionWindow : Window
 {

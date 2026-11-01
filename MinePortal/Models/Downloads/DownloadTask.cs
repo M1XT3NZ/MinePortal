@@ -1,4 +1,4 @@
-namespace MinePortal.Models;
+namespace MinePortal.Models.Downloads;
 
 public enum DownloadStatus
 {

@@ -1,4 +1,4 @@
-namespace MinePortal.Models;
+namespace MinePortal.Models.Auth;
 
 public sealed record Account(
     string Id,

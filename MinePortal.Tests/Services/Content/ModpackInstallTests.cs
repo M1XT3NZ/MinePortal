@@ -1,9 +1,6 @@
 using System.Reflection;
-using MinePortal.Models;
-using MinePortal.Services;
-using MinePortal.ViewModels;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Content;
 
 public sealed class ModpackInstallTests
 {

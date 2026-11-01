@@ -1,10 +1,8 @@
 using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Pages;
 
 public sealed partial class DownloadsViewModel(IDownloadService downloadService) : PageViewModelBase("Downloads"), IInitializableViewModel, IDisposable
 {

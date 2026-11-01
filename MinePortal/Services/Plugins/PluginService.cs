@@ -1,9 +1,8 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Plugins;
 
 public sealed class PluginService(
     IAppDataPaths appDataPaths,
@@ -14,6 +13,7 @@ public sealed class PluginService(
     private readonly List<string> _logs = [];
     private readonly List<LoadedPluginRuntime> _runtimes = [];
     private readonly object _gate = new();
+    private IPluginSandbox _sandbox = new InProcessPluginSandbox();
 
     public IReadOnlyList<LoadedPluginInfo> LoadedPlugins
     {
@@ -29,6 +29,12 @@ public sealed class PluginService(
     public string PluginsDirectory => appDataPaths.PluginsDirectory;
 
     public IServiceProvider Services => serviceProvider;
+
+    public PluginSandboxMode Environment => _sandbox.Mode;
+
+    public PluginSandboxMode SandboxMode => _sandbox.Mode;
+
+    public string SandboxStatusMessage => _sandbox.StatusMessage;
 
     public IReadOnlyList<string> Logs
     {
@@ -58,9 +64,16 @@ public sealed class PluginService(
         await UnloadPluginsAsync(cancellationToken);
 
         Directory.CreateDirectory(PluginsDirectory);
-        Log("Scanning plugins directory.");
 
         var settings = await settingsService.LoadAsync(cancellationToken);
+        _sandbox = CreateSandbox(settings.PluginSandboxMode);
+        if (!_sandbox.AllowsPluginLoad)
+        {
+            Log(_sandbox.StatusMessage);
+            return;
+        }
+
+        Log("Scanning plugins directory.");
         var disabled = new HashSet<string>(
             settings.DisabledPluginIds ?? [],
             StringComparer.OrdinalIgnoreCase);
@@ -124,7 +137,8 @@ public sealed class PluginService(
                         continue;
                     }
 
-                    await plugin.InitializeAsync(this, cancellationToken);
+                    var host = new PluginHostContext(serviceProvider, Log, _sandbox.Mode);
+                    await plugin.InitializeAsync(host, cancellationToken);
                     var loadContext = alc
                         ?? throw new InvalidOperationException("Plugin load context was unexpectedly released.");
                     AddEntry(new LoadedPluginInfo(
@@ -223,6 +237,23 @@ public sealed class PluginService(
             await LoadPluginsAsync(cancellationToken);
         }
     }
+
+    public async Task SetSandboxModeAsync(
+        PluginSandboxMode mode,
+        CancellationToken cancellationToken = default)
+    {
+        var settings = await settingsService.LoadAsync(cancellationToken);
+        settings.PluginSandboxMode = mode;
+        await settingsService.SaveAsync(settings, cancellationToken);
+        _sandbox = CreateSandbox(mode);
+        Log($"Plugin sandbox set to {mode}.");
+        await LoadPluginsAsync(cancellationToken);
+    }
+
+    private static IPluginSandbox CreateSandbox(PluginSandboxMode mode) =>
+        mode == PluginSandboxMode.IsolatedProcess
+            ? new IsolatedPluginSandbox()
+            : new InProcessPluginSandbox();
 
     private void AddFailure(string assemblyPath, string message)
     {

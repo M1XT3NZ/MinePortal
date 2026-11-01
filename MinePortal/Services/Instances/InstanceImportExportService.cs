@@ -3,9 +3,8 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Instances;
 
 public sealed class InstanceImportExportService(
     IInstanceService instanceService,
@@ -173,11 +172,7 @@ public sealed class InstanceImportExportService(
             var document = await JsonSerializer.DeserializeAsync<InstanceExportDocument>(stream, SerializerOptions, cancellationToken)
                            ?? throw new InvalidDataException("The archive instance.json could not be read.");
 
-            if (document.FormatVersion != InstanceExportDocument.CurrentFormatVersion)
-            {
-                throw new InvalidDataException(
-                    $"Unsupported instance archive format version '{document.FormatVersion}'.");
-            }
+            document.MigrateToCurrent();
 
             if (document.Instance is null
                 || string.IsNullOrWhiteSpace(document.Instance.Name)
@@ -359,9 +354,11 @@ public sealed class InstanceImportExportService(
         var instanceSettings = ParseInstanceCfg(instanceCfgPath);
 
         var instanceName = ResolveInstanceName(instanceSettings, folderPath);
+        instanceName = await EnsureUniqueInstanceNameAsync(instanceName, cancellationToken);
         var minimumRamMb = TryReadMemoryMb(instanceSettings, "MinMem", "MinMemAlloc");
         var maximumRamMb = TryReadMemoryMb(instanceSettings, "MaxMem", "MaxMemAlloc");
         var jvmArguments = instanceSettings.TryGetValue("JvmArgs", out var jvmArgs) ? jvmArgs : string.Empty;
+        var javaExecutablePath = ResolveJavaPathFromCfg(instanceSettings);
         if (TryReadMinePortalInstanceType(instanceSettings, out var minePortalType))
         {
             instanceType = minePortalType;
@@ -375,22 +372,32 @@ public sealed class InstanceImportExportService(
         prismRoot ??= ResolvePrismLauncherRoot(folderPath);
 
         string? importedIconPath = null;
-        await Task.Run(() =>
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            CopyDirectory(sourceGameDirectory, destinationGameDirectory, cancellationToken);
-            if (prismRoot is not null)
+            await Task.Run(() =>
             {
-                ImportSharedPrismAssets(
-                    prismRoot,
-                    managedMinecraftDirectory,
-                    destinationGameDirectory,
-                    syncManagedLayout,
-                    cancellationToken);
-            }
+                cancellationToken.ThrowIfCancellationRequested();
+                CopyDirectory(sourceGameDirectory, destinationGameDirectory, cancellationToken);
+                if (prismRoot is not null)
+                {
+                    ImportSharedPrismAssets(
+                        prismRoot,
+                        managedMinecraftDirectory,
+                        destinationGameDirectory,
+                        syncManagedLayout,
+                        cancellationToken);
+                }
 
-            importedIconPath = TryImportPrismIcon(folderPath, importedId, cancellationToken);
-        }, cancellationToken);
+                importedIconPath = TryImportPrismIcon(folderPath, importedId, cancellationToken);
+            }, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            TryDeleteDirectory(destinationGameDirectory);
+            throw new InvalidDataException(
+                $"Prism import failed while copying game or shared assets: {exception.Message}",
+                exception);
+        }
 
         var imported = new MinecraftInstance(
             importedId,
@@ -405,7 +412,7 @@ public sealed class InstanceImportExportService(
             false)
         {
             GameDirectory = destinationGameDirectory,
-            JavaExecutablePath = string.Empty,
+            JavaExecutablePath = javaExecutablePath,
             JvmArguments = jvmArguments
         };
 
@@ -630,6 +637,12 @@ public sealed class InstanceImportExportService(
         if (!string.IsNullOrWhiteSpace(instance.JvmArguments))
         {
             lines.Add($"JvmArgs={instance.JvmArguments}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(instance.JavaExecutablePath))
+        {
+            lines.Add($"JavaPath={instance.JavaExecutablePath.Trim()}");
+            lines.Add($"OverrideJavaLocation=true");
         }
 
         if (instance.CurseForgeProjectId > 0)
@@ -1012,6 +1025,68 @@ public sealed class InstanceImportExportService(
         return destination;
     }
 
+    private async Task<string> EnsureUniqueInstanceNameAsync(string desiredName, CancellationToken cancellationToken)
+    {
+        var baseName = string.IsNullOrWhiteSpace(desiredName) ? "Imported instance" : desiredName.Trim();
+        var existing = await instanceService.GetInstancesAsync(cancellationToken);
+        var taken = existing
+            .Select(instance => instance.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!taken.Contains(baseName))
+        {
+            return baseName;
+        }
+
+        for (var suffix = 2; suffix < 10_000; suffix++)
+        {
+            var candidate = $"{baseName} ({suffix})";
+            if (!taken.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return $"{baseName} ({Guid.NewGuid():N})";
+    }
+
+    private static string ResolveJavaPathFromCfg(IReadOnlyDictionary<string, string> instanceSettings)
+    {
+        foreach (var key in new[] { "JavaPath", "JavaPathOverride", "JavaExecutable", "Java" })
+        {
+            if (instanceSettings.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        if (instanceSettings.TryGetValue("OverrideJavaLocation", out var overrideFlag)
+            && bool.TryParse(overrideFlag, out var enabled)
+            && enabled
+            && instanceSettings.TryGetValue("JavaPath", out var overridePath)
+            && !string.IsNullOrWhiteSpace(overridePath))
+        {
+            return overridePath.Trim();
+        }
+
+        return string.Empty;
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup after a failed import copy.
+        }
+    }
+
     private static void ImportSharedPrismAssets(
         string prismRoot,
         string managedMinecraftDirectory,
@@ -1019,6 +1094,7 @@ public sealed class InstanceImportExportService(
         bool syncManagedLayout,
         CancellationToken cancellationToken)
     {
+        var failures = new List<string>();
         foreach (var relativeFolder in new[] { "libraries", "versions", "meta" })
         {
             var source = Path.Combine(prismRoot, relativeFolder);
@@ -1027,16 +1103,29 @@ public sealed class InstanceImportExportService(
                 continue;
             }
 
-            if (syncManagedLayout)
+            try
             {
-                MergeCopyDirectory(source, Path.Combine(managedMinecraftDirectory, relativeFolder), cancellationToken);
-            }
+                if (syncManagedLayout)
+                {
+                    MergeCopyDirectory(source, Path.Combine(managedMinecraftDirectory, relativeFolder), cancellationToken);
+                }
 
-            if (!string.IsNullOrWhiteSpace(instanceGameDirectory)
-                && relativeFolder is "libraries" or "versions")
-            {
-                MergeCopyDirectory(source, Path.Combine(instanceGameDirectory, relativeFolder), cancellationToken);
+                if (!string.IsNullOrWhiteSpace(instanceGameDirectory)
+                    && relativeFolder is "libraries" or "versions")
+                {
+                    MergeCopyDirectory(source, Path.Combine(instanceGameDirectory, relativeFolder), cancellationToken);
+                }
             }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failures.Add($"{relativeFolder}: {exception.Message}");
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            throw new IOException(
+                "Partial Prism shared-asset copy failed: " + string.Join("; ", failures));
         }
     }
 

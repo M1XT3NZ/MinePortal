@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Instances;
 
 public sealed class InstanceContentService(IAppDataPaths appDataPaths) : IInstanceContentService
 {

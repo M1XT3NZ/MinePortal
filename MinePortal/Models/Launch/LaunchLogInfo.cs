@@ -1,4 +1,4 @@
-namespace MinePortal.Models;
+namespace MinePortal.Models.Launch;
 
 public sealed record LaunchLogInfo(
     string Path,

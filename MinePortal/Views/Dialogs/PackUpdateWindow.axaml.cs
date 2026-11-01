@@ -1,9 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Views;
+namespace MinePortal.Views.Dialogs;
 
 public partial class PackUpdateWindow : Window
 {

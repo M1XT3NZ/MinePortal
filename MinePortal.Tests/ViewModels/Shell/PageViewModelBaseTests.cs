@@ -1,6 +1,5 @@
-using MinePortal.ViewModels;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.ViewModels.Shell;
 
 public sealed class PageViewModelBaseTests
 {

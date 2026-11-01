@@ -1,6 +1,6 @@
 using MinePortal.Helpers;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Helpers;
 
 public sealed class OverviewHtmlDocumentTests
 {

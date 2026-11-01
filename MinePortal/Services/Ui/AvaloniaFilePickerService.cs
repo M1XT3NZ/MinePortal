@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Ui;
 
 public sealed class AvaloniaFilePickerService : IFilePickerService
 {

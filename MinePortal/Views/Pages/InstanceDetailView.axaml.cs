@@ -3,9 +3,8 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using MinePortal.ViewModels;
 
-namespace MinePortal.Views;
+namespace MinePortal.Views.Pages;
 
 public partial class InstanceDetailView : InitializableUserControl
 {

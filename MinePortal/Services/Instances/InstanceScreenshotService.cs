@@ -4,9 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Media.Imaging;
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Instances;
 
 public sealed class InstanceScreenshotService(IAppDataPaths appDataPaths) : IInstanceScreenshotService
 {

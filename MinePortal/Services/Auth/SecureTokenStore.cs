@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MinePortal.Helpers;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Auth;
 
 public interface ISecureTokenStore
 {
@@ -13,6 +13,11 @@ public interface ISecureTokenStore
     Task DeleteAsync(string key, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// DPAPI-backed token store on Windows, with a portable AES-GCM fallback.
+/// Set <c>MINEPORTAL_FORCE_PORTABLE_TOKEN_STORE=1</c> to skip DPAPI (CI, portable installs,
+/// and non-Windows). That switch is documented by <see cref="ForcePortableProtection"/>.
+/// </summary>
 public sealed class SecureTokenStore(IAppDataPaths appDataPaths) : ISecureTokenStore
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -105,7 +110,11 @@ public sealed class SecureTokenStore(IAppDataPaths appDataPaths) : ISecureTokenS
         return UnprotectPortable(data);
     }
 
-    private static bool ForcePortableProtection() =>
+    /// <summary>
+    /// When true, tokens are protected with the portable AES-GCM scheme instead of Windows DPAPI.
+    /// Enable with environment variable <c>MINEPORTAL_FORCE_PORTABLE_TOKEN_STORE=1</c>.
+    /// </summary>
+    public static bool ForcePortableProtection() =>
         string.Equals(
             Environment.GetEnvironmentVariable("MINEPORTAL_FORCE_PORTABLE_TOKEN_STORE"),
             "1",

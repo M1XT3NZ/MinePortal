@@ -1,9 +1,8 @@
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
-using MinePortal.ViewModels;
 
-namespace MinePortal.Views;
+namespace MinePortal.Views.Pages;
 
 public partial class InstanceEditorView : InitializableUserControl
 {

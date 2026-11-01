@@ -5,10 +5,8 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Pages;
 
 public sealed partial class AccountsViewModel : PageViewModelBase, IInitializableViewModel
 {

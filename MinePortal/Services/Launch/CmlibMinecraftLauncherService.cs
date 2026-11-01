@@ -7,10 +7,9 @@ using CmlLib.Core.FileExtractors;
 using CmlLib.Core.Installers;
 using CmlLib.Core.ProcessBuilder;
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortalMinecraftVersion = MinePortal.Models.MinecraftVersion;
+using MinePortalMinecraftVersion = MinePortal.Models.Launch.MinecraftVersion;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Launch;
 
 public sealed class CmlibMinecraftLauncherService(
     HttpClient httpClient,
@@ -1086,7 +1085,7 @@ public sealed class CmlibMinecraftLauncherService(
         string minecraftDirectory,
         string operationId)
     {
-        var logPath = CreateLaunchLogPath(instance, minecraftDirectory);
+        var logPath = LaunchLogPath.Create(instance.Name, minecraftDirectory);
         var writer = new StreamWriter(logPath, append: false, Encoding.UTF8)
         {
             AutoFlush = true
@@ -1174,26 +1173,6 @@ public sealed class CmlibMinecraftLauncherService(
             $"Writing launch log to {logPath}.");
 
         return logPath;
-    }
-
-    private static string CreateLaunchLogPath(MinecraftInstance instance, string minecraftDirectory)
-    {
-        var logsDirectory = Path.Combine(minecraftDirectory, "logs");
-        Directory.CreateDirectory(logsDirectory);
-
-        var safeName = SanitizeFileName(instance.Name);
-        var timestamp = DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss");
-        return Path.Combine(logsDirectory, $"mineportal-launch-{timestamp}-{safeName}.log");
-    }
-
-    private static string SanitizeFileName(string fileName)
-    {
-        var invalid = Path.GetInvalidFileNameChars().ToHashSet();
-        var sanitized = new string(fileName
-            .Select(character => invalid.Contains(character) ? '-' : character)
-            .ToArray()).Trim('-', ' ');
-
-        return string.IsNullOrWhiteSpace(sanitized) ? "instance" : sanitized;
     }
 
     private static void EnsureLauncherProfilesFile(string minecraftDirectory)

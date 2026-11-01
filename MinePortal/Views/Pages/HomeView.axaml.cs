@@ -1,4 +1,4 @@
-namespace MinePortal.Views;
+namespace MinePortal.Views.Pages;
 
 public partial class HomeView : InitializableUserControl
 {

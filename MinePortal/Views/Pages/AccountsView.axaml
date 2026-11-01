@@ -1,10 +1,10 @@
 <views:InitializableUserControl xmlns="https://github.com/avaloniaui"
                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                                 xmlns:controls="using:MinePortal.Controls"
-                                xmlns:models="using:MinePortal.Models"
-                                xmlns:views="using:MinePortal.Views"
-                                xmlns:vm="using:MinePortal.ViewModels"
-                                x:Class="MinePortal.Views.AccountsView"
+                                xmlns:models="using:MinePortal.Models.Auth"
+                                xmlns:views="using:MinePortal.Views.Shell"
+                                xmlns:vm="using:MinePortal.ViewModels.Pages"
+                                x:Class="MinePortal.Views.Pages.AccountsView"
                                 x:DataType="vm:AccountsViewModel">
     <Grid RowDefinitions="Auto,Auto,*"
           RowSpacing="{StaticResource SectionSpacing}"
@@ -153,14 +153,14 @@
                                             <Button Grid.Column="1"
                                                     Content="Use"
                                                     Classes="ghost"
-                                                    Command="{Binding $parent[views:AccountsView].((vm:AccountsViewModel)DataContext).SetActiveAccountCommand}"
+                                                    Command="{Binding $parent[views:InitializableUserControl].((vm:AccountsViewModel)DataContext).SetActiveAccountCommand}"
                                                     CommandParameter="{Binding}"
                                                     IsVisible="{Binding !IsActive}"
                                                     Padding="10,5" />
                                             <Button Grid.Column="3"
                                                     Content="Remove"
                                                     Classes="ghost"
-                                                    Command="{Binding $parent[views:AccountsView].((vm:AccountsViewModel)DataContext).RemoveAccountCommand}"
+                                                    Command="{Binding $parent[views:InitializableUserControl].((vm:AccountsViewModel)DataContext).RemoveAccountCommand}"
                                                     CommandParameter="{Binding}"
                                                     Padding="10,5" />
                                         </Grid>

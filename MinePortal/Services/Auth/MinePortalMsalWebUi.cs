@@ -2,9 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Microsoft.Identity.Client.Extensibility;
-using MinePortal.Views;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Auth;
 
 public sealed class MinePortalMsalWebUi : ICustomWebUi
 {
@@ -13,6 +12,12 @@ public sealed class MinePortalMsalWebUi : ICustomWebUi
         Uri redirectUri,
         CancellationToken cancellationToken)
     {
+        if (!MsalRedirectMatcher.IsAllowedAuthorizationNavigation(authorizationUri, redirectUri))
+        {
+            throw new InvalidOperationException(
+                "Microsoft login was blocked because the authorization URL is not an HTTPS Microsoft login endpoint.");
+        }
+
         if (Dispatcher.UIThread.CheckAccess())
         {
             return await ShowLoginWindowAsync(authorizationUri, redirectUri, cancellationToken);

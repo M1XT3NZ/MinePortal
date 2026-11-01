@@ -4,10 +4,9 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MinePortal.Models;
-using MinePortal.Services;
+using MinePortal.Helpers;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Shell;
 
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
@@ -255,6 +254,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             settings = await _settingsService.LoadAsync();
             ThemeLabel = ResolveThemeLabel(settings.Theme);
             ApplyTheme(settings.Theme);
+            LocalizationLoader.Apply(settings.Language);
         }
         catch
         {

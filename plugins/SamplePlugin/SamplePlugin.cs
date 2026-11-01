@@ -1,4 +1,4 @@
-using MinePortal.Services;
+using MinePortal.Services.Abstractions.Plugins;
 
 namespace MinePortal.SamplePlugin;
 

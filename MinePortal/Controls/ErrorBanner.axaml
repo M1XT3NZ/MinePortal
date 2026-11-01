@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:MinePortal.ViewModels"
+             xmlns:vm="using:MinePortal.ViewModels.Shell"
              x:Class="MinePortal.Controls.ErrorBanner"
              x:DataType="vm:PageViewModelBase">
     <Border Padding="14,10"

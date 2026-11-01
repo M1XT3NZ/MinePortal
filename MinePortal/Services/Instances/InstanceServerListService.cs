@@ -1,9 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Instances;
 
 /// <summary>
 /// Stores multiplayer servers in mineportal-servers.json and mirrors a best-effort servers.dat on save.

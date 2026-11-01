@@ -1,9 +1,11 @@
 <views:InitializableUserControl xmlns="https://github.com/avaloniaui"
                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                                 xmlns:controls="using:MinePortal.Controls"
-                                xmlns:views="using:MinePortal.Views"
-                                xmlns:vm="using:MinePortal.ViewModels"
-                                x:Class="MinePortal.Views.HomeView"
+                                xmlns:views="using:MinePortal.Views.Shell"
+                                xmlns:vm="using:MinePortal.ViewModels.Pages"
+                                xmlns:items="using:MinePortal.ViewModels.Items"
+                                x:Class="MinePortal.Views.Pages.HomeView"
+                                x:Name="HomeRoot"
                                 x:DataType="vm:HomeViewModel">
     <Grid RowDefinitions="Auto,Auto,*" Margin="28,24" RowSpacing="16">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -129,7 +131,7 @@
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:PackTileViewModel">
+                        <DataTemplate x:DataType="items:PackTileViewModel">
                             <Border Width="232"
                                     Margin="0,0,14,14"
                                     Padding="12"
@@ -230,6 +232,12 @@
                                                     <MenuItem Header="{Binding PinMenuLabel}"
                                                               Command="{Binding TogglePinCommand}"
                                                               IsVisible="{Binding CanTogglePin}" />
+                                                    <MenuItem Header="Move earlier"
+                                                              Command="{Binding #HomeRoot.((vm:HomeViewModel)DataContext).MoveTileEarlierCommand}"
+                                                              CommandParameter="{Binding}" />
+                                                    <MenuItem Header="Move later"
+                                                              Command="{Binding #HomeRoot.((vm:HomeViewModel)DataContext).MoveTileLaterCommand}"
+                                                              CommandParameter="{Binding}" />
                                                     <MenuItem Header="Edit settings"
                                                               Command="{Binding OpenSettingsCommand}" />
                                                     <MenuItem Header="Open folder"

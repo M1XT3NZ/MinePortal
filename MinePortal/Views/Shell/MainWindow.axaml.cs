@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace MinePortal.Views;
+namespace MinePortal.Views.Shell;
 
 public partial class MainWindow : Window
 {

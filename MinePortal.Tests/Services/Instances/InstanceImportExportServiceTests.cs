@@ -1,9 +1,7 @@
 using System.IO.Compression;
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Instances;
 
 public sealed class InstanceImportExportServiceTests : IDisposable
 {
@@ -378,6 +376,54 @@ public sealed class InstanceImportExportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportFromPrismFolder_ReadsJavaPathAndDedupesName()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        await instanceService.RegisterImportedInstanceAsync(
+            new MinecraftInstance(
+                "existing",
+                "Shared Name",
+                InstanceType.Vanilla,
+                "1.20.1",
+                null,
+                null,
+                null,
+                0,
+                true,
+                false)
+            {
+                GameDirectory = Path.Combine(_tempDirectory, "existing-game")
+            });
+
+        var importExport = CreateImportExport(instanceService, paths);
+        var folder = Path.Combine(_tempDirectory, "prism-java");
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "instance.cfg"),
+            """
+            [General]
+            name=Shared Name
+            JavaPath=C:\Java\bin\java.exe
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            """
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.20.1" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal("Shared Name (2)", imported.Name);
+        Assert.Equal(@"C:\Java\bin\java.exe", imported.JavaExecutablePath);
+    }
+
+    [Fact]
     public async Task ImportFromPrismFolder_AcceptsDotMinecraftGameDirectory()
     {
         var paths = new TestAppDataPaths(_tempDirectory);
@@ -490,6 +536,183 @@ public sealed class InstanceImportExportServiceTests : IDisposable
         var imported = await importExport.ImportFromPrismInstancesRootAsync(instancesRoot);
 
         Assert.Equal(2, imported.Count);
+    }
+
+    [Fact]
+    public async Task ExportAsync_WritesFormatVersion2()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        var importExport = CreateImportExport(instanceService, paths);
+        var gameDirectory = Path.Combine(_tempDirectory, "v2-game");
+        Directory.CreateDirectory(Path.Combine(gameDirectory, "mods"));
+        await File.WriteAllTextAsync(Path.Combine(gameDirectory, "mods", "a.jar"), "mod");
+
+        var source = await instanceService.RegisterImportedInstanceAsync(
+            new MinecraftInstance(
+                "v2-id",
+                "V2 Pack",
+                InstanceType.Vanilla,
+                "1.21.1",
+                null,
+                null,
+                null,
+                0,
+                true,
+                false)
+            {
+                GameDirectory = gameDirectory
+            });
+
+        var archivePath = Path.Combine(_tempDirectory, "v2.mineportal.zip");
+        await importExport.ExportAsync(source, archivePath);
+
+        using var archive = ZipFile.OpenRead(archivePath);
+        await using var stream = archive.GetEntry("instance.json")!.Open();
+        using var reader = new StreamReader(stream);
+        var json = await reader.ReadToEndAsync();
+        Assert.Contains("\"formatVersion\": 2", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ImportAsync_MigratesFormatVersion1ToCurrent()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var staging = Path.Combine(_tempDirectory, "v1-stage");
+        Directory.CreateDirectory(Path.Combine(staging, "minecraft", "mods"));
+        await File.WriteAllTextAsync(Path.Combine(staging, "minecraft", "mods", "legacy.jar"), "legacy");
+        await File.WriteAllTextAsync(
+            Path.Combine(staging, "instance.json"),
+            """
+            {
+              "formatVersion": 1,
+              "instance": {
+                "id": "legacy-id",
+                "name": "Legacy Pack",
+                "type": "Vanilla",
+                "minecraftVersion": "1.20.1",
+                "modLoaderVersion": null,
+                "iconPath": null,
+                "lastPlayed": null,
+                "sizeBytes": 0,
+                "isInstalled": true,
+                "hasUpdate": false,
+                "gameDirectory": "ignored"
+              }
+            }
+            """);
+        var archivePath = Path.Combine(_tempDirectory, "legacy.mineportal.zip");
+        ZipFile.CreateFromDirectory(staging, archivePath);
+
+        var imported = await importExport.ImportAsync(archivePath);
+
+        Assert.Equal("Legacy Pack", imported.Name);
+        Assert.Equal("1.20.1", imported.MinecraftVersion);
+        Assert.True(File.Exists(Path.Combine(imported.GameDirectory, "mods", "legacy.jar")));
+    }
+
+    [Fact]
+    public async Task ImportAsync_RejectsUnsupportedFormatVersion()
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var staging = Path.Combine(_tempDirectory, "v99-stage");
+        Directory.CreateDirectory(Path.Combine(staging, "minecraft"));
+        await File.WriteAllTextAsync(
+            Path.Combine(staging, "instance.json"),
+            """
+            {
+              "formatVersion": 99,
+              "instance": {
+                "id": "x",
+                "name": "Future",
+                "type": "Vanilla",
+                "minecraftVersion": "1.21.1",
+                "sizeBytes": 0,
+                "isInstalled": true,
+                "hasUpdate": false
+              }
+            }
+            """);
+        var archivePath = Path.Combine(_tempDirectory, "future.zip");
+        ZipFile.CreateFromDirectory(staging, archivePath);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => importExport.ImportAsync(archivePath));
+    }
+
+    [Theory]
+    [InlineData("net.fabricmc.fabric-loader", "0.16.9", InstanceType.Fabric)]
+    [InlineData("net.minecraftforge", "47.3.0", InstanceType.Forge)]
+    [InlineData("org.quiltmc.quilt-loader", "0.26.0", InstanceType.Quilt)]
+    [InlineData("net.neoforged", "21.1.1", InstanceType.NeoForge)]
+    public async Task ImportFromPrismFolder_MapsLoaderMetadata(
+        string loaderUid,
+        string loaderVersion,
+        InstanceType expectedType)
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var importExport = CreateImportExport(new InstanceService(new JsonFileStore(), paths), paths);
+        var folder = Path.Combine(_tempDirectory, expectedType.ToString());
+        Directory.CreateDirectory(Path.Combine(folder, "minecraft"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "instance.cfg"), $"name={expectedType} Pack");
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "mmc-pack.json"),
+            $$"""
+            {
+              "formatVersion": 1,
+              "components": [
+                { "uid": "net.minecraft", "version": "1.21.1" },
+                { "uid": "{{loaderUid}}", "version": "{{loaderVersion}}" }
+              ]
+            }
+            """);
+
+        var imported = await importExport.ImportFromPrismFolderAsync(folder);
+
+        Assert.Equal(expectedType, imported.Type);
+        Assert.Equal(loaderVersion, imported.ModLoaderVersion);
+        Assert.Equal("1.21.1", imported.MinecraftVersion);
+    }
+
+    [Theory]
+    [InlineData(InstanceType.Fabric, "0.16.9", "net.fabricmc.fabric-loader")]
+    [InlineData(InstanceType.Forge, "47.3.0", "net.minecraftforge")]
+    [InlineData(InstanceType.Quilt, "0.26.0", "org.quiltmc.quilt-loader")]
+    [InlineData(InstanceType.NeoForge, "21.1.1", "net.neoforged")]
+    public async Task ExportToPrismFolder_WritesLoaderMetadata(
+        InstanceType type,
+        string loaderVersion,
+        string expectedUid)
+    {
+        var paths = new TestAppDataPaths(_tempDirectory);
+        var instanceService = new InstanceService(new JsonFileStore(), paths);
+        var importExport = CreateImportExport(instanceService, paths);
+        var gameDirectory = Path.Combine(_tempDirectory, $"{type}-game");
+        Directory.CreateDirectory(gameDirectory);
+
+        var source = await instanceService.RegisterImportedInstanceAsync(
+            new MinecraftInstance(
+                $"{type}-id",
+                $"{type} Export",
+                type,
+                "1.21.1",
+                loaderVersion,
+                null,
+                null,
+                0,
+                true,
+                false)
+            {
+                GameDirectory = gameDirectory
+            });
+
+        var destinationFolder = Path.Combine(_tempDirectory, $"{type}-prism");
+        await importExport.ExportToPrismFolderAsync(source, destinationFolder);
+
+        var mmcPack = await File.ReadAllTextAsync(Path.Combine(destinationFolder, "mmc-pack.json"));
+        Assert.Contains($"\"uid\": \"{expectedUid}\"", mmcPack, StringComparison.Ordinal);
+        Assert.Contains($"\"version\": \"{loaderVersion}\"", mmcPack, StringComparison.Ordinal);
     }
 
     [Fact]

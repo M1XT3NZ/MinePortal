@@ -1,8 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Settings;
 
 public sealed class LauncherUpdateServiceTests
 {

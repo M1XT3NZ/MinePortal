@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Coverage is opt-in: dotnet test -p:CollectCoverage=true -->
+    <CollectCoverage>false</CollectCoverage>
+    <CoverletOutputFormat>cobertura</CoverletOutputFormat>
+  </PropertyGroup>
+</Project>

@@ -27,6 +27,18 @@ The application uses a monochrome, Home-centric Avalonia launcher (dark-first; g
 - Keep asynchronous work cancellable and the UI responsive.
 - Do not redesign working loader handling without a concrete bug.
 
+## Source layout
+
+Code is grouped by domain. Folders and namespaces match:
+
+- `MinePortal/Models/{Domain}` → `MinePortal.Models.{Domain}` (`Instances`, `Content`, `Downloads`, `Auth`, `Java`, `Launch`, `Settings`, `Updates`)
+- `MinePortal/Services/Abstractions/{Domain}` → `MinePortal.Services.Abstractions.{Domain}` (one interface per file)
+- `MinePortal/Services/{Domain}` → `MinePortal.Services.{Domain}` (implementations, including `Mock` and `Ui`)
+- `MinePortal/ViewModels/{Shell,Pages,Dialogs,Items}` → `MinePortal.ViewModels.*`
+- `MinePortal/Views/{Shell,Pages,Dialogs}` → `MinePortal.Views.*`
+
+`MinePortal.Tests` mirrors ViewModels, Services, and Helpers. `GlobalUsings.cs` imports the model, service, and view-model namespaces so DI and most call sites do not need per-file usings.
+
 After meaningful changes, run:
 
 ```bash

@@ -1,13 +1,14 @@
 using System.Collections.Concurrent;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using MinePortal.Helpers;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Ui;
 
 public sealed class RemoteImageService(HttpClient httpClient) : IRemoteImageService, IDisposable
 {
     private const int MaximumImageBytes = 8 * 1024 * 1024;
-    private const int MaxConcurrentDownloads = 6;
+    private const int MaxConcurrentDownloads = 4;
     private readonly ConcurrentDictionary<string, Lazy<Task<IImage?>>> _images =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _downloadGate = new(MaxConcurrentDownloads, MaxConcurrentDownloads);
@@ -104,29 +105,31 @@ public sealed class RemoteImageService(HttpClient httpClient) : IRemoteImageServ
         await _downloadGate.WaitAsync(CancellationToken.None);
         try
         {
+            using var timeout = new CancellationTokenSource();
+            timeout.CancelAfter(HttpRequestTimeouts.RemoteImage);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             using var response = await httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
-                CancellationToken.None);
+                timeout.Token);
             if (!response.IsSuccessStatusCode
                 || response.Content.Headers.ContentLength is > MaximumImageBytes)
             {
                 return null;
             }
 
-            await using var input = await response.Content.ReadAsStreamAsync(CancellationToken.None);
+            await using var input = await response.Content.ReadAsStreamAsync(timeout.Token);
             using var imageData = new MemoryStream();
             var buffer = new byte[64 * 1024];
             int bytesRead;
-            while ((bytesRead = await input.ReadAsync(buffer, CancellationToken.None)) > 0)
+            while ((bytesRead = await input.ReadAsync(buffer, timeout.Token)) > 0)
             {
                 if (imageData.Length + bytesRead > MaximumImageBytes)
                 {
                     return null;
                 }
 
-                await imageData.WriteAsync(buffer.AsMemory(0, bytesRead), CancellationToken.None);
+                await imageData.WriteAsync(buffer.AsMemory(0, bytesRead), timeout.Token);
             }
 
             imageData.Position = 0;

@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:system="clr-namespace:System;assembly=System.Runtime">
+    <system:String x:Key="App.Name">MinePortal</system:String>
+    <system:String x:Key="Nav.Home">Accueil</system:String>
+    <system:String x:Key="Nav.Browse">Parcourir</system:String>
+    <system:String x:Key="Nav.Downloads">Téléchargements</system:String>
+    <system:String x:Key="Nav.Settings">Paramètres</system:String>
+    <system:String x:Key="Common.Save">Enregistrer</system:String>
+    <system:String x:Key="Common.Cancel">Annuler</system:String>
+    <system:String x:Key="Common.Search">Rechercher</system:String>
+    <system:String x:Key="Settings.Title">Paramètres</system:String>
+    <system:String x:Key="Settings.Appearance">Apparence</system:String>
+    <system:String x:Key="Settings.Theme">Thème</system:String>
+    <system:String x:Key="Settings.Language">Langue</system:String>
+    <system:String x:Key="Settings.Plugins">Extensions</system:String>
+    <system:String x:Key="Settings.PluginSandbox">Bac à sable des extensions</system:String>
+</ResourceDictionary>

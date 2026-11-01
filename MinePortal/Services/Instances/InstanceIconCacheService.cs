@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MinePortal.Helpers;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Instances;
 
 public sealed class InstanceIconCacheService(
     HttpClient httpClient,

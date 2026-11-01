@@ -2,9 +2,8 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Launch;
 
 public sealed class LaunchLogService : ILaunchLogService
 {

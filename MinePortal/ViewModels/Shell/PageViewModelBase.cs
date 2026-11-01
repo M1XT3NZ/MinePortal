@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Shell;
 
 public abstract class PageViewModelBase(string title) : ViewModelBase
 {

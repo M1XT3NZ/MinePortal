@@ -1,7 +1,6 @@
 using MinePortal.Helpers;
-using MinePortal.Models;
 
-namespace MinePortal.Services;
+namespace MinePortal.Services.Downloads;
 
 public sealed class DownloadService(
     IJsonFileStore jsonFileStore,

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using MinePortal.Helpers;
 
-namespace MinePortal.Views;
+namespace MinePortal.Views.Dialogs;
 
 public partial class PackOverviewWindow : Window
 {

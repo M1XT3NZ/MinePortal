@@ -1,8 +1,7 @@
 using System.Text;
 using MinePortal.Helpers;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Auth;
 
 public sealed class SecureTokenStoreTests : IDisposable
 {

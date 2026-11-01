@@ -1,10 +1,10 @@
 <views:InitializableUserControl xmlns="https://github.com/avaloniaui"
                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                                 xmlns:controls="using:MinePortal.Controls"
-                                xmlns:models="using:MinePortal.Models"
-                                xmlns:views="using:MinePortal.Views"
-                                xmlns:vm="using:MinePortal.ViewModels"
-                                x:Class="MinePortal.Views.DownloadsView"
+                                xmlns:models="using:MinePortal.Models.Downloads"
+                                xmlns:views="using:MinePortal.Views.Shell"
+                                xmlns:vm="using:MinePortal.ViewModels.Pages"
+                                x:Class="MinePortal.Views.Pages.DownloadsView"
                                 x:DataType="vm:DownloadsViewModel">
     <Grid RowDefinitions="Auto,Auto,*"
           RowSpacing="{StaticResource SectionSpacing}"
@@ -90,7 +90,7 @@
                                                                                FontSize="12"
                                                                                VerticalAlignment="Center" />
                                                                     <Button Grid.Column="2"
-                                                                            Command="{Binding $parent[views:DownloadsView].((vm:DownloadsViewModel)DataContext).CancelCommand}"
+                                                                            Command="{Binding $parent[views:InitializableUserControl].((vm:DownloadsViewModel)DataContext).CancelCommand}"
                                                                             CommandParameter="{Binding}"
                                                                             Classes="ghost"
                                                                             Content="Cancel"

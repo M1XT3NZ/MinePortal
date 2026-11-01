@@ -1,8 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using MinePortal.Services;
 
-namespace MinePortal.Views;
+namespace MinePortal.Views.Dialogs;
 
 public partial class MicrosoftLoginWindow : Window
 {
@@ -57,6 +56,12 @@ public partial class MicrosoftLoginWindow : Window
 
     private void LoginWebView_OnNavigationStarted(object? sender, WebViewNavigationStartingEventArgs args)
     {
+        if (!MsalRedirectMatcher.IsAllowedAuthorizationNavigation(args.Request, _redirectUri))
+        {
+            args.Cancel = true;
+            return;
+        }
+
         if (_redirectUri is null
             || !MsalRedirectMatcher.TryCompleteFromNavigation(args.Request, _redirectUri, out var completed)
             || completed is null)

@@ -1,7 +1,5 @@
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Launch;
 
 public sealed class LaunchLogServiceTests : IDisposable
 {

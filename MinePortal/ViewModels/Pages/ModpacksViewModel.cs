@@ -2,10 +2,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Pages;
 
 public sealed partial class ModpacksViewModel(
     ICurseForgeService curseForgeService,
@@ -41,6 +39,7 @@ public sealed partial class ModpacksViewModel(
     private CancellationTokenSource? _installCancellationSource;
     private CancellationTokenSource? _searchDebounceCancellationSource;
     private CancellationTokenSource? _searchCancellationSource;
+    private readonly SemaphoreSlim _artworkGate = new(3, 3);
     private bool _disposed;
     private int _resultOffset;
     private bool _suppressCategorySearch;
@@ -345,7 +344,7 @@ public sealed partial class ModpacksViewModel(
             {
                 var card = new ModpackCardViewModel(modpack, remoteImageService);
                 Modpacks.Add(card);
-                _ = card.LoadArtworkAsync();
+                _ = LoadCardArtworkAsync(card, cancellationToken);
             }
 
             _resultOffset += results.Count;
@@ -776,6 +775,36 @@ public sealed partial class ModpacksViewModel(
         LoadMoreCommand.NotifyCanExecuteChanged();
     }
 
+    private async Task LoadCardArtworkAsync(ModpackCardViewModel card, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _artworkGate.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            await card.LoadArtworkAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // Artwork is optional; a newer search owns the gate.
+        }
+        finally
+        {
+            _artworkGate.Release();
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -791,5 +820,6 @@ public sealed partial class ModpacksViewModel(
         _installCancellationSource?.Cancel();
         _installCancellationSource?.Dispose();
         _installCancellationSource = null;
+        _artworkGate.Dispose();
     }
 }

@@ -1,7 +1,5 @@
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Auth;
 
 public sealed class AuthenticationUxTests
 {

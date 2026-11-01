@@ -1,7 +1,5 @@
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Instances;
 
 public sealed class InstanceServerListServiceTests : IDisposable
 {

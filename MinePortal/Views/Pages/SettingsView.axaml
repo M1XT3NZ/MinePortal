@@ -1,10 +1,11 @@
 <views:InitializableUserControl xmlns="https://github.com/avaloniaui"
                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                                 xmlns:controls="using:MinePortal.Controls"
-                                xmlns:models="using:MinePortal.Models"
-                                xmlns:views="using:MinePortal.Views"
-                                xmlns:vm="using:MinePortal.ViewModels"
-                                x:Class="MinePortal.Views.SettingsView"
+                                xmlns:models="using:MinePortal.Models.Java"
+                                xmlns:instances="using:MinePortal.Models.Instances"
+                                xmlns:views="using:MinePortal.Views.Shell"
+                                xmlns:vm="using:MinePortal.ViewModels.Pages"
+                                x:Class="MinePortal.Views.Pages.SettingsView"
                                 x:DataType="vm:SettingsViewModel">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="{StaticResource SectionSpacing}"
@@ -192,9 +193,14 @@
                               HorizontalAlignment="Left"
                               MinWidth="160" />
                 </StackPanel>
-                <TextBlock Text="{Binding LanguageAvailabilityNote}"
-                           Classes="muted caption"
-                           TextWrapping="Wrap" />
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Language" Classes="secondary" FontSize="11" />
+                    <ComboBox ItemsSource="{Binding Languages}"
+                              SelectedItem="{Binding SelectedLanguage}"
+                              HorizontalAlignment="Left"
+                              MinWidth="160"
+                              AutomationProperties.Name="Language" />
+                </StackPanel>
             </StackPanel>
 
             <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
@@ -231,13 +237,21 @@
                             Content="Reload"
                             VerticalAlignment="Top" />
                 </Grid>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Plugin sandbox" Classes="secondary" FontSize="11" />
+                    <ComboBox ItemsSource="{Binding PluginSandboxModes}"
+                              SelectedItem="{Binding SelectedPluginSandboxMode}"
+                              HorizontalAlignment="Left"
+                              MinWidth="200"
+                              AutomationProperties.Name="Plugin sandbox" />
+                </StackPanel>
                 <TextBlock Text="{Binding PluginsStatusMessage}"
                            Classes="secondary"
                            FontSize="12"
                            TextWrapping="Wrap" />
                 <ItemsControl ItemsSource="{Binding Plugins}">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="models:LoadedPluginInfo">
+                        <DataTemplate x:DataType="instances:LoadedPluginInfo">
                             <Grid ColumnDefinitions="*,Auto,Auto"
                                   ColumnSpacing="8"
                                   Margin="0,0,0,8">

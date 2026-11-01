@@ -1,4 +1,4 @@
-namespace MinePortal.Models;
+namespace MinePortal.Models.Settings;
 
 public sealed class LauncherSettings
 {
@@ -27,6 +27,8 @@ public sealed class LauncherSettings
     public bool CloseLauncherAfterGameStarts { get; set; }
 
     public List<string> DisabledPluginIds { get; set; } = [];
+
+    public PluginSandboxMode PluginSandboxMode { get; set; } = PluginSandboxMode.InProcess;
 
     public string DiscoverProvider { get; set; } = "CurseForge";
 

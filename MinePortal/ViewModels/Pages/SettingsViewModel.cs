@@ -4,10 +4,8 @@ using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Pages;
 
 public sealed partial class SettingsViewModel(
     ISettingsService settingsService,
@@ -61,10 +59,18 @@ public sealed partial class SettingsViewModel(
     public ObservableCollection<PackUpdateChannel> PackUpdateChannels { get; } =
         [PackUpdateChannel.Release, PackUpdateChannel.Beta, PackUpdateChannel.Alpha];
 
-    // Localization is not implemented yet — keep Settings honest.
-    public ObservableCollection<string> Languages { get; } = ["English"];
+    public ObservableCollection<string> Languages { get; } = new(LocalizationLoader.SupportedLanguages);
 
-    public string LanguageAvailabilityNote => "English only for now. Additional languages will ship with localization.";
+    public ObservableCollection<PluginSandboxMode> PluginSandboxModes { get; } =
+        [PluginSandboxMode.InProcess, PluginSandboxMode.IsolatedProcess];
+
+    [ObservableProperty]
+    private string _selectedLanguage = "English";
+
+    [ObservableProperty]
+    private PluginSandboxMode _selectedPluginSandboxMode = PluginSandboxMode.InProcess;
+
+    private bool _suppressSandboxChange;
 
     public bool HasUpdateReleaseNotes =>
         !string.IsNullOrWhiteSpace(UpdateCheckResult?.ReleaseNotes);
@@ -89,7 +95,19 @@ public sealed partial class SettingsViewModel(
     private async Task InitializeAsync()
     {
         Settings = await settingsService.LoadAsync();
-        Settings.Language = "English";
+        SelectedLanguage = LocalizationLoader.Normalize(Settings.Language);
+        Settings.Language = SelectedLanguage;
+        _suppressSandboxChange = true;
+        try
+        {
+            SelectedPluginSandboxMode = Settings.PluginSandboxMode;
+        }
+        finally
+        {
+            _suppressSandboxChange = false;
+        }
+
+        LocalizationLoader.Apply(SelectedLanguage);
         ApplyTheme(Settings.Theme);
         await RefreshJavaInstallationsAsync();
         await RefreshPluginsAsync();
@@ -347,9 +365,16 @@ public sealed partial class SettingsViewModel(
             Plugins.Add(plugin);
         }
 
-        PluginsStatusMessage = Plugins.Count == 0
-            ? $"No plugins loaded. Drop .dll files into {pluginService.PluginsDirectory}."
-            : $"{Plugins.Count} plugin entr{(Plugins.Count == 1 ? "y" : "ies")}. Plugins run in-process with host privileges; enable/disable only isolates load lifecycle.";
+        if (pluginService.SandboxMode == PluginSandboxMode.IsolatedProcess)
+        {
+            PluginsStatusMessage = pluginService.SandboxStatusMessage;
+        }
+        else
+        {
+            PluginsStatusMessage = Plugins.Count == 0
+                ? $"No plugins loaded. Drop .dll files into {pluginService.PluginsDirectory}."
+                : $"{Plugins.Count} plugin entr{(Plugins.Count == 1 ? "y" : "ies")}. {pluginService.SandboxStatusMessage}";
+        }
 
         var logs = pluginService.Logs;
         PluginLogsText = logs.Count == 0
@@ -469,10 +494,44 @@ public sealed partial class SettingsViewModel(
             Settings.JavaExecutablePath = SelectedJavaInstallation.Path;
         }
 
-        Settings.Language = "English";
+        Settings.Language = LocalizationLoader.Normalize(SelectedLanguage);
+        Settings.PluginSandboxMode = SelectedPluginSandboxMode;
         await settingsService.SaveAsync(Settings);
+        LocalizationLoader.Apply(Settings.Language);
         ApplyTheme(Settings.Theme);
         StatusMessage = "Settings saved.";
+    }
+
+    partial void OnSelectedLanguageChanged(string value)
+    {
+        var normalized = LocalizationLoader.Normalize(value);
+        Settings.Language = normalized;
+        LocalizationLoader.Apply(normalized);
+    }
+
+    partial void OnSelectedPluginSandboxModeChanged(PluginSandboxMode value)
+    {
+        if (_suppressSandboxChange)
+        {
+            return;
+        }
+
+        Settings.PluginSandboxMode = value;
+        _ = ApplySandboxModeAsync(value);
+    }
+
+    private async Task ApplySandboxModeAsync(PluginSandboxMode mode)
+    {
+        try
+        {
+            await pluginService.SetSandboxModeAsync(mode);
+            SyncPluginsFromService();
+        }
+        catch (Exception exception)
+        {
+            PluginsStatusMessage = $"Could not change plugin sandbox: {exception.Message}";
+            ReportError(PluginsStatusMessage);
+        }
     }
 
     partial void OnIsInstallingJavaRuntimeChanged(bool value)

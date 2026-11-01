@@ -1,4 +1,4 @@
-namespace MinePortal.Models;
+namespace MinePortal.Models.Content;
 
 public sealed record ModpackFileVersion(
     int FileId,

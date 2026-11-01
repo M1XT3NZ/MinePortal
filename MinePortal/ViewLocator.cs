@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using MinePortal.ViewModels;
 
 namespace MinePortal;
 
@@ -19,8 +18,14 @@ public class ViewLocator : IDataTemplate
         if (param is null)
             return null;
 
-        var name = param.GetType().FullName!.Replace("ViewModel", "View", StringComparison.Ordinal);
-        var type = Type.GetType(name);
+        var name = param.GetType().FullName!
+            .Replace(".ViewModels.", ".Views.", StringComparison.Ordinal)
+            .Replace("ViewModel", "View", StringComparison.Ordinal);
+
+        var assembly = typeof(ViewLocator).Assembly;
+        var type = Type.GetType(name)
+            ?? Type.GetType($"{name}, {assembly.GetName().Name}")
+            ?? assembly.GetType(name);
 
         if (type != null)
         {

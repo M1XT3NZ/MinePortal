@@ -1,6 +1,5 @@
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Auth;
 
 public sealed class MsalRedirectMatcherTests
 {
@@ -23,6 +22,25 @@ public sealed class MsalRedirectMatcherTests
 
         Assert.False(MsalRedirectMatcher.IsRedirectMatch(actual, expected));
         Assert.False(MsalRedirectMatcher.TryCompleteFromNavigation(actual, expected, out _));
+    }
+
+    [Fact]
+    public void IsAllowedAuthorizationNavigation_AllowsHttpsMicrosoftLoginHosts()
+    {
+        Assert.True(MsalRedirectMatcher.IsAllowedAuthorizationNavigation(
+            new Uri("https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=x")));
+        Assert.True(MsalRedirectMatcher.IsAllowedAuthorizationNavigation(
+            new Uri("https://login.live.com/oauth20_authorize.srf")));
+        Assert.True(MsalRedirectMatcher.IsAllowedAuthorizationNavigation(new Uri("about:blank")));
+    }
+
+    [Fact]
+    public void IsAllowedAuthorizationNavigation_RejectsHttpAndUnknownHosts()
+    {
+        Assert.False(MsalRedirectMatcher.IsAllowedAuthorizationNavigation(
+            new Uri("http://login.microsoftonline.com/oauth2/authorize")));
+        Assert.False(MsalRedirectMatcher.IsAllowedAuthorizationNavigation(
+            new Uri("https://evil.example/oauth2/authorize")));
     }
 
     [Fact]

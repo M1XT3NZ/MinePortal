@@ -7,10 +7,8 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MinePortal.Helpers;
-using MinePortal.Models;
-using MinePortal.Services;
 
-namespace MinePortal.ViewModels;
+namespace MinePortal.ViewModels.Pages;
 
 public enum InstanceDetailTab
 {
@@ -153,6 +151,15 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
 
     [ObservableProperty]
     private string? _compatibleJavaVersionId;
+
+    [ObservableProperty]
+    private bool _isScreenshotLightboxOpen;
+
+    [ObservableProperty]
+    private ScreenshotItemViewModel? _lightboxScreenshot;
+
+    [ObservableProperty]
+    private Avalonia.Media.IImage? _lightboxImage;
 
     public InstanceDetailViewModel(
         IInstanceService instanceService,
@@ -1141,6 +1148,112 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         {
             StatusMessage = $"Could not open screenshot: {exception.Message}";
             ReportError(StatusMessage);
+        }
+    }
+
+    public bool CanNavigateLightboxPrevious
+    {
+        get
+        {
+            if (LightboxScreenshot is null)
+            {
+                return false;
+            }
+
+            return Screenshots.IndexOf(LightboxScreenshot) > 0;
+        }
+    }
+
+    public bool CanNavigateLightboxNext
+    {
+        get
+        {
+            if (LightboxScreenshot is null)
+            {
+                return false;
+            }
+
+            var index = Screenshots.IndexOf(LightboxScreenshot);
+            return index >= 0 && index < Screenshots.Count - 1;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenScreenshotLightboxAsync(ScreenshotItemViewModel? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        await ShowLightboxAsync(item);
+    }
+
+    [RelayCommand]
+    private void CloseScreenshotLightbox()
+    {
+        IsScreenshotLightboxOpen = false;
+        LightboxScreenshot = null;
+        LightboxImage = null;
+        OnPropertyChanged(nameof(CanNavigateLightboxPrevious));
+        OnPropertyChanged(nameof(CanNavigateLightboxNext));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanNavigateLightboxPrevious))]
+    private async Task LightboxPreviousAsync()
+    {
+        if (LightboxScreenshot is null)
+        {
+            return;
+        }
+
+        var index = Screenshots.IndexOf(LightboxScreenshot);
+        if (index <= 0)
+        {
+            return;
+        }
+
+        await ShowLightboxAsync(Screenshots[index - 1]);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanNavigateLightboxNext))]
+    private async Task LightboxNextAsync()
+    {
+        if (LightboxScreenshot is null)
+        {
+            return;
+        }
+
+        var index = Screenshots.IndexOf(LightboxScreenshot);
+        if (index < 0 || index >= Screenshots.Count - 1)
+        {
+            return;
+        }
+
+        await ShowLightboxAsync(Screenshots[index + 1]);
+    }
+
+    private async Task ShowLightboxAsync(ScreenshotItemViewModel item)
+    {
+        LightboxScreenshot = item;
+        IsScreenshotLightboxOpen = true;
+        LightboxImage = item.Thumbnail;
+        OnPropertyChanged(nameof(CanNavigateLightboxPrevious));
+        OnPropertyChanged(nameof(CanNavigateLightboxNext));
+        LightboxPreviousCommand.NotifyCanExecuteChanged();
+        LightboxNextCommand.NotifyCanExecuteChanged();
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(item.Screenshot.Path) && File.Exists(item.Screenshot.Path))
+            {
+                await using var stream = File.OpenRead(item.Screenshot.Path);
+                LightboxImage = new Avalonia.Media.Imaging.Bitmap(stream);
+            }
+        }
+        catch
+        {
+            // Keep thumbnail if full image cannot be decoded.
         }
     }
 

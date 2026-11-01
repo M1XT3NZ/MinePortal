@@ -1,8 +1,7 @@
 using System.Net;
 using MinePortal.Helpers;
-using MinePortal.Services;
 
-namespace MinePortal.Tests;
+namespace MinePortal.Tests.Services.Instances;
 
 public sealed class InstanceIconCacheServiceTests : IDisposable
 {

@@ -1,10 +1,12 @@
 <views:InitializableUserControl xmlns="https://github.com/avaloniaui"
                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                                 xmlns:controls="using:MinePortal.Controls"
-                                xmlns:models="using:MinePortal.Models"
-                                xmlns:views="using:MinePortal.Views"
-                                xmlns:vm="using:MinePortal.ViewModels"
-                                x:Class="MinePortal.Views.InstanceEditorView"
+                                xmlns:models="using:MinePortal.Models.Instances"
+                                xmlns:content="using:MinePortal.Models.Content"
+                                xmlns:launch="using:MinePortal.Models.Launch"
+                                xmlns:views="using:MinePortal.Views.Shell"
+                                xmlns:vm="using:MinePortal.ViewModels.Pages"
+                                x:Class="MinePortal.Views.Pages.InstanceEditorView"
                                 x:DataType="vm:InstanceEditorViewModel">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
         <Border Classes="card"
@@ -416,7 +418,7 @@
                                                  SelectedItem="{Binding SelectedContentMod}"
                                                  MaxHeight="160">
                                             <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="models:ContentMod">
+                                                <DataTemplate x:DataType="content:ContentMod">
                                                     <StackPanel Spacing="2">
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" />
                                                         <TextBlock Text="{Binding Author}" Classes="muted" FontSize="11" />
@@ -429,7 +431,7 @@
                                                   IsVisible="{Binding HasModFiles}"
                                                   HorizontalAlignment="Stretch">
                                             <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="models:ContentModFile">
+                                                <DataTemplate x:DataType="content:ContentModFile">
                                                     <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
                                                 </DataTemplate>
                                             </ComboBox.ItemTemplate>
@@ -932,7 +934,7 @@
                                           HorizontalAlignment="Stretch"
                                           IsVisible="{Binding IsMinecraftVersionEditable}">
                                     <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="models:MinecraftVersion">
+                                        <DataTemplate x:DataType="launch:MinecraftVersion">
                                             <Grid ColumnDefinitions="*,Auto" MinWidth="280">
                                                 <TextBlock Text="{Binding Id}" />
                                                 <TextBlock Grid.Column="1"
@@ -981,7 +983,7 @@
                                           IsVisible="{Binding RequiresLoaderVersion}"
                                           IsEnabled="{Binding CanChooseLoaderVersion}">
                                     <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="models:MinecraftModLoaderIndex">
+                                        <DataTemplate x:DataType="launch:MinecraftModLoaderIndex">
                                             <Grid ColumnDefinitions="*,Auto" MinWidth="280">
                                                 <TextBlock Text="{Binding Name}" />
                                                 <StackPanel Grid.Column="1"
@@ -1035,7 +1037,7 @@
                                               MaxDropDownHeight="360"
                                               HorizontalAlignment="Stretch">
                                         <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="models:ModpackFileVersion">
+                                            <DataTemplate x:DataType="content:ModpackFileVersion">
                                                 <Grid ColumnDefinitions="*,Auto" MinWidth="320">
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding DisplayName}" />

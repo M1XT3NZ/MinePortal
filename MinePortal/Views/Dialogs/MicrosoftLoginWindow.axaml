@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="MinePortal.Views.MicrosoftLoginWindow"
+        x:Class="MinePortal.Views.Dialogs.MicrosoftLoginWindow"
         Title="MinePortal Microsoft Login"
         Width="980"
         Height="720"
