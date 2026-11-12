@@ -11,7 +11,7 @@
         WindowStartupLocation="CenterOwner"
         Title="{DynamicResource Dialog.ModpackInstall.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
-        Icon="/Assets/mineportal-mark.ico">
+        Icon="avares://MinePortal/Assets/mineportal-mark.ico">
     <Grid RowDefinitions="Auto,*,Auto"
           Margin="{StaticResource PagePadding}"
           RowSpacing="{StaticResource SectionSpacing}">

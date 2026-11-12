@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MinePortal.Helpers;
 using MinePortal.ViewModels.Pages;
 
 namespace MinePortal.Views.Pages;
@@ -16,6 +17,7 @@ public partial class InstanceDetailView : InitializableUserControl
     public InstanceDetailView()
     {
         InitializeComponent();
+        WebViewEnvironmentConfigurator.Configure(OverviewWebView);
         OverviewWebView.NavigationStarted += OverviewWebView_OnNavigationStarted;
         OverviewWebView.AdapterCreated += OverviewWebView_OnAdapterCreated;
         DataContextChanged += OnDataContextChanged;

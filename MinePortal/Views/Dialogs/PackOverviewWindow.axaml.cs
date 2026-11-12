@@ -34,6 +34,7 @@ public partial class PackOverviewWindow : Window
             : Summary + "\n\n" + OverviewHtmlDocument.ToPlainText(htmlDocument);
 
         InitializeComponent();
+        WebViewEnvironmentConfigurator.Configure(OverviewWebView);
         DataContext = this;
         Opened += OnOpened;
         OverviewWebView.AdapterCreated += (_, _) => NavigateOverview();

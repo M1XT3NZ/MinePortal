@@ -1,6 +1,7 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MinePortal.Helpers;
 
 namespace MinePortal.ViewModels.Items;
 
@@ -62,6 +63,12 @@ public sealed partial class PackTileViewModel : ObservableObject
 
     public string LastPlayedLabel => Instance.LastPlayed is { } lastPlayed
         ? $"Last played {lastPlayed.LocalDateTime:g}"
+        : string.Empty;
+
+    public bool HasPlayTime => Instance.TotalPlayTimeSeconds > 0;
+
+    public string PlayTimeLabel => HasPlayTime
+        ? PlayTimeFormatter.Format(Instance.TotalPlayTimeSeconds)
         : string.Empty;
 
     public string Initials

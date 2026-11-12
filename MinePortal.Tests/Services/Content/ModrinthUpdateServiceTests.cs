@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MinePortal.Helpers;
@@ -178,6 +179,147 @@ public sealed class ModrinthUpdateServiceTests : IDisposable
         Assert.True(File.Exists(Path.Combine(gameDirectory, "mods", "demo.jar")));
     }
 
+    [Fact]
+    public async Task InstallUpdateAsync_SkipsUnchangedModsAndDeletesRemoved()
+    {
+        var gameDirectory = Path.Combine(_tempDirectory, "incremental");
+        var modsDirectory = Path.Combine(gameDirectory, "mods");
+        Directory.CreateDirectory(modsDirectory);
+
+        var keepBytes = Encoding.UTF8.GetBytes("keep-bytes");
+        var keepHash = Convert.ToHexString(SHA512.HashData(keepBytes));
+        var keepPath = Path.Combine(modsDirectory, "keep.jar");
+        var removePath = Path.Combine(modsDirectory, "remove.jar");
+        await File.WriteAllBytesAsync(keepPath, keepBytes);
+        await File.WriteAllBytesAsync(removePath, Encoding.UTF8.GetBytes("remove-bytes"));
+        var keepTimestamp = File.GetLastWriteTimeUtc(keepPath);
+
+        await File.WriteAllTextAsync(
+            Path.Combine(gameDirectory, "mineportal-modrinth-managed-files.json"),
+            """
+            [ "mods/keep.jar", "mods/remove.jar" ]
+            """);
+
+        var newBytes = Encoding.UTF8.GetBytes("new-jar-bytes");
+        var newHash = Convert.ToHexString(SHA512.HashData(newBytes));
+
+        var instanceService = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        var instance = await instanceService.CreateModrinthInstanceAsync(
+            new MinecraftInstanceConfiguration
+            {
+                Name = "Incremental Pack",
+                MinecraftVersion = "1.21.1",
+                GameDirectory = gameDirectory
+            },
+            "neoforge-21.1.0",
+            "project-inc",
+            "version-old",
+            "incremental-pack");
+
+        var mrpackBytes = CreateMrpackBytes(
+            $$"""
+              {
+                "files": [
+                  {
+                    "path": "mods/keep.jar",
+                    "hashes": { "sha512": "{{keepHash}}" },
+                    "downloads": [ "https://cdn.example/keep.jar" ],
+                    "fileSize": {{keepBytes.Length}}
+                  },
+                  {
+                    "path": "mods/new.jar",
+                    "hashes": { "sha512": "{{newHash}}" },
+                    "downloads": [ "https://cdn.example/new.jar" ],
+                    "fileSize": {{newBytes.Length}}
+                  }
+                ],
+                "dependencies": {
+                  "minecraft": "1.21.1",
+                  "neoforge": "21.1.0"
+                }
+              }
+              """);
+
+        var keepJarDownloads = 0;
+        var handler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.Contains("/project/project-inc/version", StringComparison.Ordinal))
+            {
+                return JsonResponse(new object[]
+                {
+                    new
+                    {
+                        id = "version-new",
+                        name = "Newer",
+                        date_published = DateTimeOffset.UtcNow,
+                        game_versions = new[] { "1.21.1" },
+                        loaders = new[] { "neoforge" },
+                        files = new[]
+                        {
+                            new
+                            {
+                                url = "https://cdn.example/pack.mrpack",
+                                filename = "pack.mrpack",
+                                primary = true
+                            }
+                        }
+                    }
+                });
+            }
+
+            if (path.Contains("/version/version-new", StringComparison.Ordinal))
+            {
+                return JsonResponse(new
+                {
+                    id = "version-new",
+                    name = "Newer",
+                    date_published = DateTimeOffset.UtcNow,
+                    game_versions = new[] { "1.21.1" },
+                    loaders = new[] { "neoforge" },
+                    files = new[]
+                    {
+                        new
+                        {
+                            url = "https://cdn.example/pack.mrpack",
+                            filename = "pack.mrpack",
+                            primary = true
+                        }
+                    }
+                });
+            }
+
+            if (path.EndsWith("/pack.mrpack", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(mrpackBytes)
+                };
+            }
+
+            if (path.EndsWith("/keep.jar", StringComparison.Ordinal))
+            {
+                keepJarDownloads++;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(keepBytes)
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        var service = CreateService(instanceService, handler);
+        var updated = await service.InstallUpdateAsync(instance);
+
+        Assert.Equal("version-new", updated.ModrinthVersionId);
+        Assert.Equal(0, keepJarDownloads);
+        Assert.True(File.Exists(keepPath));
+        Assert.Equal(keepTimestamp, File.GetLastWriteTimeUtc(keepPath));
+        Assert.False(File.Exists(removePath));
+        Assert.True(File.Exists(Path.Combine(modsDirectory, "new.jar")));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDirectory))
@@ -207,7 +349,24 @@ public sealed class ModrinthUpdateServiceTests : IDisposable
         };
     }
 
-    private static byte[] CreateMinimalMrpackBytes()
+    private static byte[] CreateMinimalMrpackBytes() =>
+        CreateMrpackBytes(
+            """
+            {
+              "files": [
+                {
+                  "path": "mods/demo.jar",
+                  "downloads": [ "https://cdn.example/demo.jar" ]
+                }
+              ],
+              "dependencies": {
+                "minecraft": "1.21.1",
+                "neoforge": "21.1.0"
+              }
+            }
+            """);
+
+    private static byte[] CreateMrpackBytes(string indexJson)
     {
         using var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -215,21 +374,7 @@ public sealed class ModrinthUpdateServiceTests : IDisposable
             var indexEntry = archive.CreateEntry("modrinth.index.json");
             using (var writer = new StreamWriter(indexEntry.Open()))
             {
-                writer.Write(
-                    """
-                    {
-                      "files": [
-                        {
-                          "path": "mods/demo.jar",
-                          "downloads": [ "https://cdn.example/demo.jar" ]
-                        }
-                      ],
-                      "dependencies": {
-                        "minecraft": "1.21.1",
-                        "neoforge": "21.1.0"
-                      }
-                    }
-                    """);
+                writer.Write(indexJson);
             }
 
             var overridesEntry = archive.CreateEntry("overrides/options.txt");
@@ -239,8 +384,6 @@ public sealed class ModrinthUpdateServiceTests : IDisposable
             }
         }
 
-        // Second request for demo.jar is handled separately; embed empty jar download by also
-        // returning mrpack for that URL would fail. Repair downloads index files from CDN URLs.
         return stream.ToArray();
     }
 
@@ -248,16 +391,26 @@ public sealed class ModrinthUpdateServiceTests : IDisposable
         : HttpMessageHandler
     {
         private readonly byte[] _demoJar = Encoding.UTF8.GetBytes("jar-bytes");
+        private readonly byte[] _newJar = Encoding.UTF8.GetBytes("new-jar-bytes");
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            if (request.RequestUri!.AbsolutePath.EndsWith("/demo.jar", StringComparison.Ordinal))
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/demo.jar", StringComparison.Ordinal))
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new ByteArrayContent(_demoJar)
+                });
+            }
+
+            if (path.EndsWith("/new.jar", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(_newJar)
                 });
             }
 

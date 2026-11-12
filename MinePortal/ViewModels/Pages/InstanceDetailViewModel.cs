@@ -317,7 +317,19 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
     public bool HasLastPlayed => Instance?.LastPlayed is not null;
 
     public string LastPlayedLabel => Instance?.LastPlayed is { } lastPlayed
-        ? $"Last played {lastPlayed.LocalDateTime:g}"
+        ? LocalizationLoader.Format(
+            "Detail.LastPlayedFormat",
+            "Last played {0:g}",
+            lastPlayed.LocalDateTime)
+        : string.Empty;
+
+    public bool HasPlayTime => Instance is { TotalPlayTimeSeconds: > 0 };
+
+    public string PlayTimeLabel => HasPlayTime
+        ? LocalizationLoader.Format(
+            "Detail.PlayTimeFormat",
+            "Played {0}",
+            PlayTimeFormatter.Format(Instance!.TotalPlayTimeSeconds))
         : string.Empty;
 
     public bool IsOverviewTab => SelectedTab == InstanceDetailTab.Overview;
@@ -1567,6 +1579,8 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         OnPropertyChanged(nameof(LoaderBadge));
         OnPropertyChanged(nameof(LastPlayedLabel));
         OnPropertyChanged(nameof(HasLastPlayed));
+        OnPropertyChanged(nameof(PlayTimeLabel));
+        OnPropertyChanged(nameof(HasPlayTime));
         CheckUpdatesCommand.NotifyCanExecuteChanged();
         InstallUpdateCommand.NotifyCanExecuteChanged();
         RepairCommand.NotifyCanExecuteChanged();
@@ -1598,6 +1612,24 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
         _isSubscribedToLaunchEvents = false;
     }
 
+    private async Task RefreshInstanceAfterPlayAsync(string instanceId)
+    {
+        try
+        {
+            var instances = await _instanceService.GetInstancesAsync();
+            var refreshed = instances.FirstOrDefault(candidate =>
+                string.Equals(candidate.Id, instanceId, StringComparison.OrdinalIgnoreCase));
+            if (refreshed is not null)
+            {
+                Instance = refreshed;
+            }
+        }
+        catch
+        {
+            // Playtime UI refresh is best-effort.
+        }
+    }
+
     private void OnLaunchProcessExited(object? sender, LaunchProcessResult result)
     {
         Dispatcher.UIThread.Post(async () =>
@@ -1614,10 +1646,15 @@ public sealed partial class InstanceDetailViewModel : PageViewModelBase, IInitia
             }
 
             CrashLogPath = result.LogPath;
+            await RefreshInstanceAfterPlayAsync(result.InstanceId);
+
             if (result.ExitCode == 0)
             {
                 HasCrashReport = false;
-                StatusMessage = $"{result.InstanceName} closed.";
+                var playLabel = result.Duration >= PlayTimeFormatter.MinimumRecordedSession
+                    ? $" · session {PlayTimeFormatter.Format((long)Math.Ceiling(result.Duration.TotalSeconds))}"
+                    : string.Empty;
+                StatusMessage = $"{result.InstanceName} closed{playLabel}.";
                 return;
             }
 

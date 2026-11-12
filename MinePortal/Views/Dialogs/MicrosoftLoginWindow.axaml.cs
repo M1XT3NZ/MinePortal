@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using MinePortal.Helpers;
 
 namespace MinePortal.Views.Dialogs;
 
@@ -12,6 +13,7 @@ public partial class MicrosoftLoginWindow : Window
     public MicrosoftLoginWindow()
     {
         InitializeComponent();
+        WebViewEnvironmentConfigurator.Configure(LoginWebView);
     }
 
     public async Task<Uri> AuthenticateAsync(
@@ -39,7 +41,17 @@ public partial class MicrosoftLoginWindow : Window
             _ = ShowDialog(owner);
         }
 
-        LoginWebView.Navigate(authorizationUri);
+        try
+        {
+            LoginWebView.Navigate(authorizationUri);
+        }
+        catch (Exception exception)
+        {
+            _completion.TrySetException(
+                new InvalidOperationException(
+                    "Microsoft sign-in browser could not start. WebView2 may be unavailable.",
+                    exception));
+        }
 
         try
         {

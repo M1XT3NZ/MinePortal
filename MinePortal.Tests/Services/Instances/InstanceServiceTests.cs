@@ -186,6 +186,50 @@ public sealed class InstanceServiceTests : IDisposable
         Assert.False(File.Exists(iconPath));
     }
 
+    [Fact]
+    public async Task MarkInstanceLaunchedAsync_SetsLastPlayed()
+    {
+        var service = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        var created = await service.CreateVanillaInstanceAsync("Play", "1.21.1");
+        var launchedAt = DateTimeOffset.Parse("2026-01-15T12:00:00Z");
+
+        var updated = await service.MarkInstanceLaunchedAsync(created.Id, launchedAt);
+
+        Assert.Equal(launchedAt, updated.LastPlayed);
+        Assert.Equal(0, updated.TotalPlayTimeSeconds);
+    }
+
+    [Fact]
+    public async Task RecordPlaySessionAsync_AccumulatesPlayTimeAndIgnoresShortSessions()
+    {
+        var service = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        var created = await service.CreateVanillaInstanceAsync("Play", "1.21.1");
+        var endedAt = DateTimeOffset.Parse("2026-01-15T13:00:00Z");
+
+        var ignored = await service.RecordPlaySessionAsync(created.Id, TimeSpan.FromSeconds(3), endedAt);
+        Assert.Equal(0, ignored.TotalPlayTimeSeconds);
+        Assert.Equal(endedAt, ignored.LastPlayed);
+
+        var recorded = await service.RecordPlaySessionAsync(created.Id, TimeSpan.FromMinutes(12.5), endedAt.AddMinutes(20));
+        Assert.Equal(750, recorded.TotalPlayTimeSeconds);
+
+        var again = await service.RecordPlaySessionAsync(created.Id, TimeSpan.FromMinutes(5), endedAt.AddHours(1));
+        Assert.Equal(1050, again.TotalPlayTimeSeconds);
+    }
+
+    [Fact]
+    public async Task DuplicateInstanceAsync_ResetsPlayTime()
+    {
+        var service = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        var created = await service.CreateVanillaInstanceAsync("Play", "1.21.1");
+        await service.RecordPlaySessionAsync(created.Id, TimeSpan.FromHours(2), DateTimeOffset.UtcNow);
+
+        var copy = await service.DuplicateInstanceAsync(created.Id);
+
+        Assert.Null(copy.LastPlayed);
+        Assert.Equal(0, copy.TotalPlayTimeSeconds);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDirectory))

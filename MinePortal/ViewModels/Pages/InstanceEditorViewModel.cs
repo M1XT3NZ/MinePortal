@@ -1678,9 +1678,15 @@ public sealed partial class InstanceEditorViewModel(
             JvmArguments = instance.JvmArguments;
             ScreenWidth = instance.ScreenWidth > 0 ? instance.ScreenWidth : 1280;
             ScreenHeight = instance.ScreenHeight > 0 ? instance.ScreenHeight : 720;
-            LastPlayedLabel = instance.LastPlayed is null
-                ? "Never launched"
-                : $"Last played {instance.LastPlayed.Value.ToLocalTime():MMM d, yyyy}";
+            var lastPlayed = instance.LastPlayed is null
+                ? LocalizationLoader.Get("Editor.NeverLaunched", "Never launched")
+                : LocalizationLoader.Format(
+                    "Editor.LastPlayedFormat",
+                    "Last played {0:MMM d, yyyy}",
+                    instance.LastPlayed.Value.ToLocalTime());
+            LastPlayedLabel = instance.TotalPlayTimeSeconds > 0
+                ? $"{lastPlayed} · {LocalizationLoader.Format("Editor.PlayTimeFormat", "Played {0}", PlayTimeFormatter.Format(instance.TotalPlayTimeSeconds))}"
+                : lastPlayed;
             _originalConfiguration = BuildConfiguration();
         }
         finally

@@ -11,7 +11,7 @@
         WindowStartupLocation="CenterOwner"
         Title="{Binding Title}"
         Background="{DynamicResource AppBackgroundBrush}"
-        Icon="/Assets/mineportal-mark.ico">
+        Icon="avares://MinePortal/Assets/mineportal-mark.ico">
     <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
         <StackPanel Spacing="6">
             <TextBlock Text="{Binding PackName}"

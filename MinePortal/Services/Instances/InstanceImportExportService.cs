@@ -205,6 +205,7 @@ public sealed class InstanceImportExportService(
                 Id = importedId,
                 Name = importedName,
                 LastPlayed = null,
+                TotalPlayTimeSeconds = 0,
                 HasUpdate = false,
                 IsInstalled = true,
                 IconPath = null,

@@ -675,7 +675,7 @@ public sealed partial class ModpacksViewModel(
         }
     }
 
-    private bool CanShowOverview() => SelectedModpack is not null && !IsBusy && !IsLoadingOverview;
+    private bool CanShowOverview() => SelectedModpack is not null && !IsLoadingOverview;
 
     partial void OnIsLoadingOverviewChanged(bool value)
     {

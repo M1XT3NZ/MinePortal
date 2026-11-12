@@ -60,7 +60,7 @@
                             Spacing="12"
                             VerticalAlignment="Center">
                     <StackPanel Spacing="6">
-                        <TextBlock Text="{Binding Instance.Name, TargetNullValue={DynamicResource Detail.InstanceNameFallback}}"
+                        <TextBlock Text="{Binding Instance.Name, TargetNullValue={StaticResource Detail.InstanceNameFallback}}"
                                    FontSize="{StaticResource FontSizeTitle}"
                                    FontWeight="Bold"
                                    TextWrapping="Wrap" />
@@ -80,6 +80,12 @@
                                        FontSize="12"
                                        VerticalAlignment="Center"
                                        IsVisible="{Binding HasLastPlayed}" />
+                            <TextBlock Text="{Binding PlayTimeLabel}"
+                                       Classes="muted"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding HasPlayTime}"
+                                       ToolTip.Tip="{DynamicResource Detail.PlayTimeTooltip}" />
                         </StackPanel>
                     </StackPanel>
 

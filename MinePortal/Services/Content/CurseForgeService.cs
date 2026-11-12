@@ -701,7 +701,8 @@ public sealed class CurseForgeService(
                 modsDirectory,
                 apiKey,
                 operationId,
-                cancellationToken);
+                cancellationToken,
+                previousManagedFiles);
             await WriteManagedFilesSnapshotAsync(instance.GameDirectory, managedFiles, cancellationToken);
             PruneManagedModFiles(
                 instance.GameDirectory,
@@ -800,7 +801,8 @@ public sealed class CurseForgeService(
                 modsDirectory,
                 apiKey,
                 operationId,
-                cancellationToken);
+                cancellationToken,
+                previousManagedFiles);
             await WriteManagedFilesSnapshotAsync(instance.GameDirectory, managedFiles, cancellationToken);
             PruneManagedModFiles(
                 instance.GameDirectory,
@@ -1464,18 +1466,48 @@ public sealed class CurseForgeService(
         return archivePath;
     }
 
-    private async Task<CurseForgeManagedFile> DownloadManifestFileAsync(
+    private async Task<(CurseForgeManagedFile ManagedFile, bool Skipped)> DownloadManifestFileAsync(
         CurseForgeManifestFile manifestFile,
         string modsDirectory,
         string apiKey,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CurseForgeManagedFile? existingManagedFile)
     {
-        return await DownloadCurseForgeFileAsync(
+        if (TryReuseExistingManagedFile(modsDirectory, existingManagedFile, manifestFile.ProjectId, manifestFile.FileId) is { } reused)
+        {
+            return (reused, true);
+        }
+
+        var downloaded = await DownloadCurseForgeFileAsync(
             manifestFile.ProjectId,
             manifestFile.FileId,
             modsDirectory,
             apiKey,
             cancellationToken);
+        return (downloaded, false);
+    }
+
+    private static CurseForgeManagedFile? TryReuseExistingManagedFile(
+        string modsDirectory,
+        CurseForgeManagedFile? existingManagedFile,
+        int projectId,
+        int fileId)
+    {
+        if (existingManagedFile is null
+            || existingManagedFile.ProjectId != projectId
+            || existingManagedFile.FileId != fileId
+            || string.IsNullOrWhiteSpace(existingManagedFile.FileName))
+        {
+            return null;
+        }
+
+        var destinationPath = Path.Combine(modsDirectory, existingManagedFile.FileName);
+        if (!File.Exists(destinationPath) || new FileInfo(destinationPath).Length <= 0)
+        {
+            return null;
+        }
+
+        return existingManagedFile;
     }
 
     private async Task<CurseForgeManagedFile> DownloadCurseForgeFileAsync(
@@ -1521,19 +1553,24 @@ public sealed class CurseForgeService(
         string modsDirectory,
         string apiKey,
         string operationId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<CurseForgeManagedFile>? previousManagedFiles = null)
     {
         var completedCount = 0;
+        var skippedCount = 0;
         var failures = new List<string>();
         var managedFiles = new List<CurseForgeManagedFile>();
         var failuresGate = new object();
+        var previousByKey = (previousManagedFiles ?? [])
+            .GroupBy(file => (file.ProjectId, file.FileId))
+            .ToDictionary(group => group.Key, group => group.Last());
 
         downloadReporter.ReportTaskProgress(
             operationId,
             "Download mods",
             0,
             files.Count,
-            $"Downloading {files.Count} required CurseForge files with up to {MaxParallelModDownloads} parallel downloads.");
+            $"Syncing {files.Count} required CurseForge files (unchanged mods are skipped).");
 
         await Parallel.ForEachAsync(
             files,
@@ -1546,10 +1583,20 @@ public sealed class CurseForgeService(
             {
                 try
                 {
-                    var managedFile = await DownloadManifestFileAsync(file, modsDirectory, apiKey, token);
+                    previousByKey.TryGetValue((file.ProjectId, file.FileId), out var existing);
+                    var (managedFile, skipped) = await DownloadManifestFileAsync(
+                        file,
+                        modsDirectory,
+                        apiKey,
+                        token,
+                        existing);
                     lock (failuresGate)
                     {
                         managedFiles.Add(managedFile);
+                        if (skipped)
+                        {
+                            skippedCount++;
+                        }
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -1571,7 +1618,7 @@ public sealed class CurseForgeService(
                         $"Download mods {completed}/{files.Count}",
                         completed,
                         files.Count,
-                        $"Downloaded {completed}/{files.Count} required CurseForge files.");
+                        $"Synced {completed}/{files.Count} required CurseForge files.");
                 }
             });
 
@@ -1580,6 +1627,14 @@ public sealed class CurseForgeService(
             throw new InvalidOperationException(
                 $"Failed to download {failures.Count}/{files.Count} CurseForge files. First failure: {failures[0]}");
         }
+
+        var downloadedCount = files.Count - skippedCount;
+        downloadReporter.ReportTaskProgress(
+            operationId,
+            "Download mods",
+            files.Count,
+            files.Count,
+            $"Synced {files.Count} CurseForge files ({downloadedCount} downloaded, {skippedCount} unchanged).");
 
         return managedFiles
             .OrderBy(file => file.FileName, StringComparer.OrdinalIgnoreCase)

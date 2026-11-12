@@ -52,10 +52,30 @@ jobs:
           }
           & "${{ github.workspace }}\scripts\publish-update-package.ps1" @publishArgs
 
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Windows Setup.exe
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "${env:ProgramFiles}\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe not found after Inno Setup install." }
+          & $iscc "/DAppVersion=$env:VERSION" "${{ github.workspace }}\installer\MinePortal.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = "artifacts\MinePortal-$env:VERSION-win-x64-Setup.exe"
+          if (-not (Test-Path $setup)) { throw "Installer not produced at $setup" }
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/MinePortal-${{ env.VERSION }}-win-x64.zip
+          files: |
+            artifacts/MinePortal-${{ env.VERSION }}-win-x64.zip
+            artifacts/MinePortal-${{ env.VERSION }}-win-x64-Setup.exe
           generate_release_notes: true
 
       - name: Bump updates/latest.json on main

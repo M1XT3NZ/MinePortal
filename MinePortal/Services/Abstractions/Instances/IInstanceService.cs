@@ -40,6 +40,19 @@ public interface IInstanceService
 
     Task<MinecraftInstance> SetInstanceSizeAsync(string instanceId, long sizeBytes, CancellationToken cancellationToken = default);
 
+    /// <summary>Sets <see cref="MinecraftInstance.LastPlayed"/> when a session starts.</summary>
+    Task<MinecraftInstance> MarkInstanceLaunchedAsync(
+        string instanceId,
+        DateTimeOffset launchedAt,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Adds session duration to total play time (and refreshes last played).</summary>
+    Task<MinecraftInstance> RecordPlaySessionAsync(
+        string instanceId,
+        TimeSpan duration,
+        DateTimeOffset endedAt,
+        CancellationToken cancellationToken = default);
+
     Task<MinecraftInstance> UpdateCurseForgeMetadataAsync(
         string instanceId,
         int curseForgeFileId,

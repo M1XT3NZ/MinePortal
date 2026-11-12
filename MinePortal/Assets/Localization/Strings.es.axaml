@@ -128,6 +128,7 @@
     <system:String x:Key="Home.EmptyTitle">Aún no hay packs</system:String>
     <system:String x:Key="Home.EmptyMessage">Explora CurseForge o Modrinth, o crea una instancia Vanilla.</system:String>
     <system:String x:Key="Home.Pinned">Fijado</system:String>
+    <system:String x:Key="Home.PlayTimeTooltip">Tiempo total de juego de este pack</system:String>
     <system:String x:Key="Home.Ready">Listo</system:String>
     <system:String x:Key="Home.UpdateAvailable">Actualización disponible</system:String>
     <system:String x:Key="Home.SelectPackTooltip">Seleccionar este pack (para Importar / exportar)</system:String>
@@ -254,6 +255,12 @@
     <system:String x:Key="Detail.InstanceNameFallback">Instancia</system:String>
     <system:String x:Key="Detail.Play">Jugar</system:String>
     <system:String x:Key="Detail.PlayTooltip">Iniciar Minecraft con este paquete</system:String>
+    <system:String x:Key="Detail.LastPlayedFormat">Última partida {0:g}</system:String>
+    <system:String x:Key="Detail.PlayTimeFormat">Jugado {0}</system:String>
+    <system:String x:Key="Detail.PlayTimeTooltip">Tiempo total de juego de este pack</system:String>
+    <system:String x:Key="Editor.NeverLaunched">Nunca iniciado</system:String>
+    <system:String x:Key="Editor.LastPlayedFormat">Última partida {0:MMM d, yyyy}</system:String>
+    <system:String x:Key="Editor.PlayTimeFormat">Jugado {0}</system:String>
     <system:String x:Key="Detail.InstallUpdate">Instalar actualización</system:String>
     <system:String x:Key="Detail.InstallUpdateTooltip">Descargar y aplicar la última actualización del paquete</system:String>
     <system:String x:Key="Detail.EditPack">Editar paquete</system:String>

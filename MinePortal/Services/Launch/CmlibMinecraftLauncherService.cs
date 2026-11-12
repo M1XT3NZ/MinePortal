@@ -18,7 +18,8 @@ public sealed class CmlibMinecraftLauncherService(
     ICurseForgeService curseForgeService,
     ILauncherDownloadReporter downloadReporter,
     IJavaService javaService,
-    IAppDataPaths appDataPaths) : IMinecraftService, ILauncherService, IJavaRuntimeInstaller, IModLoaderPreparationService, IJavaCompatibilityService
+    IAppDataPaths appDataPaths,
+    IInstanceService instanceService) : IMinecraftService, ILauncherService, IJavaRuntimeInstaller, IModLoaderPreparationService, IJavaCompatibilityService
 {
     public event EventHandler<LaunchProcessResult>? LaunchProcessExited;
 
@@ -302,11 +303,22 @@ public sealed class CmlibMinecraftLauncherService(
                 CreateFileProgress(operationId),
                 CreateByteProgress(operationId),
                 cancellationToken);
+            var launchedAt = DateTimeOffset.Now;
             var launchLogPath = StartProcessWithLogging(
                 process,
                 instance,
                 launcher.MinecraftPath.BasePath,
-                operationId);
+                operationId,
+                launchedAt);
+            try
+            {
+                await instanceService.MarkInstanceLaunchedAsync(instance.Id, launchedAt, CancellationToken.None);
+            }
+            catch
+            {
+                // Launch already succeeded; playtime bookkeeping must not fail the launch.
+            }
+
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} process started. Log: {launchLogPath}");
         }
         catch (OperationCanceledException)
@@ -1086,7 +1098,8 @@ public sealed class CmlibMinecraftLauncherService(
         Process process,
         MinecraftInstance instance,
         string minecraftDirectory,
-        string operationId)
+        string operationId,
+        DateTimeOffset startedAt)
     {
         var logPath = LaunchLogPath.Create(instance.Name, minecraftDirectory);
         var writer = new StreamWriter(logPath, append: false, Encoding.UTF8)
@@ -1109,7 +1122,7 @@ public sealed class CmlibMinecraftLauncherService(
 
         WriteLaunchLogLine($"MinePortal launch log for {instance.Name}");
         WriteLaunchLogLine($"Instance: {instance.Id}");
-        WriteLaunchLogLine($"Started: {DateTimeOffset.Now:O}");
+        WriteLaunchLogLine($"Started: {startedAt:O}");
         WriteLaunchLogLine(string.Empty);
 
         process.StartInfo.UseShellExecute = false;
@@ -1134,6 +1147,13 @@ public sealed class CmlibMinecraftLauncherService(
         process.Exited += (_, _) =>
         {
             var exitCode = process.ExitCode;
+            var endedAt = DateTimeOffset.Now;
+            var duration = endedAt - startedAt;
+            if (duration < TimeSpan.Zero)
+            {
+                duration = TimeSpan.Zero;
+            }
+
             lock (writerGate)
             {
                 if (writerClosed)
@@ -1142,15 +1162,18 @@ public sealed class CmlibMinecraftLauncherService(
                 }
 
                 writer.WriteLine();
-                writer.WriteLine($"Exited: {DateTimeOffset.Now:O}");
+                writer.WriteLine($"Exited: {endedAt:O}");
+                writer.WriteLine($"Duration: {duration}");
                 writer.WriteLine($"Exit code: {exitCode}");
                 writerClosed = true;
                 writer.Dispose();
             }
 
+            _ = PersistPlaySessionAsync(instance.Id, duration, endedAt);
+
             LaunchProcessExited?.Invoke(
                 this,
-                new LaunchProcessResult(instance.Id, instance.Name, exitCode, logPath));
+                new LaunchProcessResult(instance.Id, instance.Name, exitCode, logPath, startedAt, duration));
             process.Dispose();
         };
 
@@ -1176,6 +1199,18 @@ public sealed class CmlibMinecraftLauncherService(
             $"Writing launch log to {logPath}.");
 
         return logPath;
+    }
+
+    private async Task PersistPlaySessionAsync(string instanceId, TimeSpan duration, DateTimeOffset endedAt)
+    {
+        try
+        {
+            await instanceService.RecordPlaySessionAsync(instanceId, duration, endedAt);
+        }
+        catch
+        {
+            // Playtime persistence must not affect process teardown.
+        }
     }
 
     private static void EnsureLauncherProfilesFile(string minecraftDirectory)

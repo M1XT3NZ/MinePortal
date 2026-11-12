@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MinePortal.Helpers;
@@ -1007,23 +1008,41 @@ public sealed class ModrinthService(
                 .ToList();
             var managedPaths = new List<string>(files.Count);
             var completed = 0;
+            var skippedCount = 0;
             var downloadFailures = new List<string>();
+            downloadReporter.ReportTaskProgress(
+                operationId,
+                "Download mods",
+                0,
+                files.Count,
+                $"Syncing {files.Count} Modrinth mod files (unchanged files are skipped).");
+
             foreach (var file in files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var destination = Path.Combine(installRoot, file.Path.Replace('/', Path.DirectorySeparatorChar));
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                var url = file.Downloads.FirstOrDefault();
-                if (string.IsNullOrWhiteSpace(url))
-                {
-                    downloadFailures.Add($"{file.Path}: no download URL");
-                    continue;
-                }
 
                 try
                 {
-                    await DownloadFileAsync(url, destination, operationId, cancellationToken);
-                    managedPaths.Add(NormalizeManagedPath(file.Path));
+                    if (await IsExistingModrinthFileUnchangedAsync(destination, file, cancellationToken))
+                    {
+                        managedPaths.Add(NormalizeManagedPath(file.Path));
+                        skippedCount++;
+                    }
+                    else
+                    {
+                        var url = file.Downloads.FirstOrDefault();
+                        if (string.IsNullOrWhiteSpace(url))
+                        {
+                            downloadFailures.Add($"{file.Path}: no download URL");
+                        }
+                        else
+                        {
+                            await DownloadFileAsync(url, destination, operationId, cancellationToken);
+                            managedPaths.Add(NormalizeManagedPath(file.Path));
+                        }
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -1040,7 +1059,7 @@ public sealed class ModrinthService(
                     "Download mods",
                     completed,
                     files.Count,
-                    $"Downloaded {completed}/{files.Count} mod files.");
+                    $"Synced {completed}/{files.Count} mod files.");
             }
 
             if (downloadFailures.Count > 0)
@@ -1049,6 +1068,13 @@ public sealed class ModrinthService(
                 throw new InvalidOperationException(
                     $"Failed to download {downloadFailures.Count}/{files.Count} Modrinth files. First failure: {downloadFailures[0]}");
             }
+
+            downloadReporter.ReportTaskProgress(
+                operationId,
+                "Download mods",
+                files.Count,
+                files.Count,
+                $"Synced {files.Count} Modrinth files ({files.Count - skippedCount} downloaded, {skippedCount} unchanged).");
 
             await WriteManagedFilesSnapshotAsync(installRoot, managedPaths, cancellationToken);
             var nextManagedPaths = managedPaths
@@ -1189,6 +1215,71 @@ public sealed class ModrinthService(
         var path = Path.Combine(instanceDirectory, ManagedContentSnapshotFileName);
         await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true);
         await JsonSerializer.SerializeAsync(stream, existing, JsonOptions, cancellationToken);
+    }
+
+    private static async Task<bool> IsExistingModrinthFileUnchangedAsync(
+        string destinationPath,
+        ModrinthIndexFile file,
+        CancellationToken cancellationToken)
+    {
+        if (!File.Exists(destinationPath))
+        {
+            return false;
+        }
+
+        var fileInfo = new FileInfo(destinationPath);
+        if (fileInfo.Length <= 0)
+        {
+            return false;
+        }
+
+        if (file.FileSize > 0 && fileInfo.Length != file.FileSize)
+        {
+            return false;
+        }
+
+        if (TryGetPreferredHash(file.Hashes) is not { } expectedHash)
+        {
+            // Without an index hash we cannot safely skip; redownload.
+            return false;
+        }
+
+        await using var stream = new FileStream(
+            destinationPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            128 * 1024,
+            useAsync: true);
+        var actualHash = expectedHash.Algorithm switch
+        {
+            "sha512" => Convert.ToHexString(await SHA512.HashDataAsync(stream, cancellationToken)),
+            "sha1" => Convert.ToHexString(await SHA1.HashDataAsync(stream, cancellationToken)),
+            _ => null
+        };
+
+        return actualHash is not null
+               && string.Equals(actualHash, expectedHash.Value, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static (string Algorithm, string Value)? TryGetPreferredHash(Dictionary<string, string>? hashes)
+    {
+        if (hashes is null || hashes.Count == 0)
+        {
+            return null;
+        }
+
+        if (hashes.TryGetValue("sha512", out var sha512) && !string.IsNullOrWhiteSpace(sha512))
+        {
+            return ("sha512", sha512.Trim());
+        }
+
+        if (hashes.TryGetValue("sha1", out var sha1) && !string.IsNullOrWhiteSpace(sha1))
+        {
+            return ("sha1", sha1.Trim());
+        }
+
+        return null;
     }
 
     private async Task DownloadFileAsync(
@@ -1669,7 +1760,11 @@ public sealed class ModrinthService(
     {
         public string Path { get; set; } = string.Empty;
 
+        public Dictionary<string, string> Hashes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
         public List<string> Downloads { get; set; } = [];
+
+        public long FileSize { get; set; }
     }
 
     private sealed class ModrinthDependencies

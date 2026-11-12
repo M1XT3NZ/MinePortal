@@ -6,7 +6,7 @@
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="MinePortal.Views.Shell.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Icon="/Assets/mineportal-mark.ico"
+        Icon="avares://MinePortal/Assets/mineportal-mark.ico"
         Title="MinePortal"
         Width="1280"
         Height="800"

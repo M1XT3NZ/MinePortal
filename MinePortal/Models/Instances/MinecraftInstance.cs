@@ -55,4 +55,7 @@ public sealed record MinecraftInstance(
 
     /// <summary>Remote artwork URL from CurseForge/Modrinth. Prefer IconPath when present.</summary>
     public string? IconUrl { get; init; }
+
+    /// <summary>Accumulated play time across completed Minecraft sessions.</summary>
+    public long TotalPlayTimeSeconds { get; init; }
 }

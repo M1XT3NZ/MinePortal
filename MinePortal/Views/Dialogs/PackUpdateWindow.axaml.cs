@@ -6,6 +6,8 @@ namespace MinePortal.Views.Dialogs;
 
 public partial class PackUpdateWindow : Window
 {
+    private readonly string? _changelogHtmlDocument;
+
     public PackUpdateWindow()
         : this(new PackUpdatePreview("Pack", "Latest version", null))
     {
@@ -18,10 +20,16 @@ public partial class PackUpdateWindow : Window
         TargetLabel = $"Target: {preview.TargetLabel}";
         ShowEmptyChangelog = string.IsNullOrWhiteSpace(preview.ChangelogHtml);
         EmptyChangelogMessage = "No patch notes were published for this update.";
+        PlainTextChangelog = OverviewHtmlDocument.ToPlainText(preview.ChangelogHtml);
+        _changelogHtmlDocument = ShowEmptyChangelog
+            ? null
+            : OverviewHtmlDocument.Wrap(preview.ChangelogHtml, "Patch notes");
 
         InitializeComponent();
+        WebViewEnvironmentConfigurator.Configure(ChangelogWebView);
         DataContext = this;
         Opened += OnOpened;
+        ChangelogWebView.AdapterCreated += (_, _) => TryNavigateChangelog();
     }
 
     public PackUpdatePreview Preview { get; }
@@ -34,34 +42,41 @@ public partial class PackUpdateWindow : Window
 
     public string EmptyChangelogMessage { get; }
 
-    private void OnOpened(object? sender, EventArgs e)
+    public string PlainTextChangelog { get; }
+
+    public bool ShowPlainFallback { get; private set; }
+
+    public bool ShowWebView => !ShowEmptyChangelog && !ShowPlainFallback;
+
+    private void OnOpened(object? sender, EventArgs e) => TryNavigateChangelog();
+
+    private void TryNavigateChangelog()
     {
-        if (ShowEmptyChangelog)
+        if (ShowEmptyChangelog || string.IsNullOrWhiteSpace(_changelogHtmlDocument))
         {
             return;
         }
 
-        var html = OverviewHtmlDocument.Wrap(Preview.ChangelogHtml, "Patch notes");
         try
         {
-            ChangelogWebView.NavigateToString(html);
+            ChangelogWebView.NavigateToString(_changelogHtmlDocument);
+            if (ShowPlainFallback)
+            {
+                ShowPlainFallback = false;
+                RefreshBindings();
+            }
         }
         catch
         {
-            // Native host may still be warming; AdapterCreated retries below.
+            ShowPlainFallback = true;
+            RefreshBindings();
         }
+    }
 
-        ChangelogWebView.AdapterCreated += (_, _) =>
-        {
-            try
-            {
-                ChangelogWebView.NavigateToString(html);
-            }
-            catch
-            {
-                // Best-effort; empty state already covers missing notes.
-            }
-        };
+    private void RefreshBindings()
+    {
+        DataContext = null;
+        DataContext = this;
     }
 
     private void Cancel_OnClick(object? sender, RoutedEventArgs e) => Close(false);

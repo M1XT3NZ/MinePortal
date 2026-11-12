@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterOwner"
         Title="{DynamicResource Dialog.Confirm.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
-        Icon="/Assets/mineportal-mark.ico">
+        Icon="avares://MinePortal/Assets/mineportal-mark.ico">
     <Border Classes="card" Margin="16">
         <StackPanel Spacing="14">
             <TextBlock Text="{Binding Heading}"

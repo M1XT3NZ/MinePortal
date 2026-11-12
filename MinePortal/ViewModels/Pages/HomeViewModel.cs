@@ -127,7 +127,8 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
 
     public ObservableCollection<PackTileViewModel> InstanceTiles { get; } = [];
 
-    public ObservableCollection<string> HomeSortModes { get; } = ["LastPlayed", "Name", "PinnedFirst", "Manual"];
+    public ObservableCollection<string> HomeSortModes { get; } =
+        ["LastPlayed", "MostPlayed", "Name", "PinnedFirst", "Manual"];
 
     public bool HasInstances => InstanceTiles.Count > 0;
 
@@ -715,6 +716,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             "Name" => "Name",
             "PinnedFirst" => "PinnedFirst",
             "Manual" => "Manual",
+            "MostPlayed" => "MostPlayed",
             _ => "LastPlayed"
         };
 
@@ -736,6 +738,11 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
                 .ThenBy(instance => instance.Name, StringComparer.OrdinalIgnoreCase),
             "PinnedFirst" => instances
                 .OrderByDescending(instance => pinned.Contains(instance.Id))
+                .ThenByDescending(instance => instance.LastPlayed ?? DateTimeOffset.MinValue)
+                .ThenBy(instance => instance.Name, StringComparer.OrdinalIgnoreCase),
+            "MostPlayed" => instances
+                .OrderByDescending(instance => pinned.Contains(instance.Id))
+                .ThenByDescending(instance => instance.TotalPlayTimeSeconds)
                 .ThenByDescending(instance => instance.LastPlayed ?? DateTimeOffset.MinValue)
                 .ThenBy(instance => instance.Name, StringComparer.OrdinalIgnoreCase),
             _ => instances
@@ -1349,10 +1356,22 @@ public sealed partial class HomeViewModel : PageViewModelBase, IInitializableVie
             }
 
             CrashLogPath = result.LogPath;
+            try
+            {
+                await RefreshInstancesAsync(result.InstanceId);
+            }
+            catch
+            {
+                // Library refresh is best-effort after exit.
+            }
+
             if (result.ExitCode == 0)
             {
                 HasCrashReport = false;
-                StatusMessage = $"{result.InstanceName} closed.";
+                var playLabel = result.Duration >= PlayTimeFormatter.MinimumRecordedSession
+                    ? $" · session {PlayTimeFormatter.Format((long)Math.Ceiling(result.Duration.TotalSeconds))}"
+                    : string.Empty;
+                StatusMessage = $"{result.InstanceName} closed{playLabel}.";
                 return;
             }
 

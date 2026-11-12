@@ -285,6 +285,70 @@ public sealed class InstanceService(
         }
     }
 
+    public async Task<MinecraftInstance> MarkInstanceLaunchedAsync(
+        string instanceId,
+        DateTimeOffset launchedAt,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var index = store.Instances.FindIndex(instance => instance.Id == instanceId);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Instance '{instanceId}' was not found.");
+            }
+
+            var updated = store.Instances[index] with
+            {
+                LastPlayed = launchedAt
+            };
+            store.Instances[index] = updated;
+            await SaveStoreAsync(store, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<MinecraftInstance> RecordPlaySessionAsync(
+        string instanceId,
+        TimeSpan duration,
+        DateTimeOffset endedAt,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var store = await LoadStoreAsync(cancellationToken);
+            var index = store.Instances.FindIndex(instance => instance.Id == instanceId);
+            if (index < 0)
+            {
+                throw new InvalidOperationException($"Instance '{instanceId}' was not found.");
+            }
+
+            var existing = store.Instances[index];
+            var addedSeconds = duration < PlayTimeFormatter.MinimumRecordedSession
+                ? 0L
+                : (long)Math.Ceiling(duration.TotalSeconds);
+            var updated = existing with
+            {
+                LastPlayed = endedAt,
+                TotalPlayTimeSeconds = Math.Max(0, existing.TotalPlayTimeSeconds) + addedSeconds
+            };
+            store.Instances[index] = updated;
+            await SaveStoreAsync(store, cancellationToken);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<MinecraftInstance> UpdateCurseForgeMetadataAsync(
         string instanceId,
         int curseForgeFileId,
@@ -476,6 +540,7 @@ public sealed class InstanceService(
                 Id = copyId,
                 Name = $"{source.Name} Copy",
                 LastPlayed = null,
+                TotalPlayTimeSeconds = 0,
                 GameDirectory = Path.Combine(appDataPaths.InstancesDirectory, copyId)
             };
 

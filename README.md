@@ -42,7 +42,7 @@ Developers and CI can override the bundled key with `MINEPORTAL_CURSEFORGE_API_K
 
 1. Set `MinePortal/MinePortal.csproj` `Version` to the release number and commit on `main`.
 2. Tag and push: `git tag v0.1.2 && git push origin v0.1.2`
-3. The [Release workflow](.github/workflows/release.yml) (tags matching `v*`) publishes a self-contained **win-x64** zip, updates [`updates/latest.json`](updates/latest.json) with `version` and `sha256`, opens a GitHub Release with the zip, and pushes the manifest bump to `main`.
+3. The [Release workflow](.github/workflows/release.yml) (tags matching `v*`) publishes a self-contained **win-x64** zip (for in-app updates), builds **`MinePortal-<version>-win-x64-Setup.exe`** (Inno Setup installer), updates [`updates/latest.json`](updates/latest.json) with `version` and `sha256`, opens a GitHub Release with both artifacts, and pushes the manifest bump to `main`. See [installer/README.md](installer/README.md) to build the Setup.exe locally.
 
 Optional Authenticode signing: add repository secrets `MINEPORTAL_SIGNING_CERT_PATH` (base64-encoded `.pfx` on GitHub-hosted runners) and `MINEPORTAL_SIGNING_CERT_PASSWORD` if needed. Without those secrets the release is published unsigned.
 

@@ -211,6 +211,11 @@
                                                                Classes="muted"
                                                                FontSize="11"
                                                                IsVisible="{Binding HasSizeLabel}" />
+                                                    <TextBlock Text="{Binding PlayTimeLabel}"
+                                                               Classes="muted"
+                                                               FontSize="11"
+                                                               IsVisible="{Binding HasPlayTime}"
+                                                               ToolTip.Tip="{DynamicResource Home.PlayTimeTooltip}" />
                                                 </StackPanel>
                                             </StackPanel>
                                         </StackPanel>
