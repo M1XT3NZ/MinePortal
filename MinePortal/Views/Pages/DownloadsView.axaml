@@ -6,104 +6,125 @@
                                 xmlns:vm="using:MinePortal.ViewModels.Pages"
                                 x:Class="MinePortal.Views.Pages.DownloadsView"
                                 x:DataType="vm:DownloadsViewModel">
-    <Grid RowDefinitions="Auto,Auto,*"
-          RowSpacing="{StaticResource SectionSpacing}"
-          Margin="{StaticResource PagePadding}">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <StackPanel Spacing="4">
-                <TextBlock Text="{DynamicResource Downloads.Title}"
-                           Classes="brand"
-                           FontSize="{StaticResource FontSizeTitle}" />
-                <TextBlock Text="{DynamicResource Downloads.Subtitle}"
-                           Classes="secondary"
-                           FontSize="13" />
+    <Grid RowDefinitions="Auto,Auto,*" Margin="{StaticResource PagePadding}">
+
+        <!-- ═══════════ Header + live stats ═══════════ -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" Margin="0,0,0,20">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{DynamicResource Downloads.Eyebrow}" Classes="eyebrow accent" />
+                <TextBlock Text="{DynamicResource Downloads.Title}" Classes="title-large" />
+                <TextBlock Text="{DynamicResource Downloads.Subtitle}" Classes="secondary caption" Margin="0,2,0,0" />
             </StackPanel>
-            <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        Spacing="12"
-                        VerticalAlignment="Center">
-                <TextBlock Text="{Binding CurrentSpeed}"
-                           Classes="muted"
-                           FontSize="12"
-                           VerticalAlignment="Center"
-                           IsVisible="{Binding HasActiveDownloads}" />
-                <TextBlock Text="{Binding ActiveQueueSummary}"
-                           Classes="muted caption"
-                           VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <Border Classes="card compact" MinWidth="200">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge" Classes.portal="{Binding HasActiveDownloads}">
+                            <PathIcon Data="{StaticResource Icon.Download}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Downloads.Stat.Queue}" Classes="eyebrow" />
+                            <TextBlock Text="{Binding ActiveQueueSummary}"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="220" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Classes="card compact" MinWidth="160" IsVisible="{Binding HasActiveDownloads}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge success">
+                            <PathIcon Data="{StaticResource Icon.Lightning}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Downloads.Stat.Speed}" Classes="eyebrow" />
+                            <TextBlock Text="{Binding CurrentSpeed}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
             </StackPanel>
         </Grid>
 
-        <controls:ErrorBanner Grid.Row="1" />
+        <controls:ErrorBanner Grid.Row="1" Margin="0,0,0,14" />
 
         <Panel Grid.Row="2">
-            <StackPanel Spacing="8"
-                        Margin="28"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        MaxWidth="400"
-                        IsVisible="{Binding ShowGlobalEmpty}">
-                <TextBlock Text="{DynamicResource Downloads.EmptyTitle}"
-                           FontSize="17"
-                           FontWeight="SemiBold"
-                           HorizontalAlignment="Center" />
-                <TextBlock Text="{DynamicResource Downloads.EmptyMessage}"
-                           Classes="secondary"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap" />
-            </StackPanel>
+            <controls:EmptyState Title="{DynamicResource Downloads.EmptyTitle}"
+                                 Message="{DynamicResource Downloads.EmptyMessage}"
+                                 Icon="{StaticResource Icon.Download}"
+                                 VerticalAlignment="Top"
+                                 Margin="0,24,0,0"
+                                 MaxWidth="560"
+                                 IsVisible="{Binding ShowGlobalEmpty}" />
 
-            <Grid ColumnDefinitions="1.25*,*"
-                  ColumnSpacing="28"
+            <Grid ColumnDefinitions="1.35*,*"
+                  ColumnSpacing="24"
                   IsVisible="{Binding !ShowGlobalEmpty}">
+
+                <!-- In progress -->
                 <Grid RowDefinitions="Auto,*">
-                    <TextBlock Text="{DynamicResource Downloads.InProgress}"
-                               FontSize="{StaticResource FontSizeHeading}"
-                               FontWeight="SemiBold"
-                               Margin="0,0,0,12" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,12">
+                        <Ellipse Classes="dot accent" IsVisible="{Binding HasActiveDownloads}" />
+                        <TextBlock Text="{DynamicResource Downloads.InProgress}" Classes="heading" />
+                    </StackPanel>
                     <Panel Grid.Row="1">
-                        <TextBlock Text="{DynamicResource Downloads.NoActive}"
-                                   Classes="muted"
-                                   IsVisible="{Binding !HasActiveDownloads}" />
+                        <Border Classes="inset"
+                                Padding="18"
+                                VerticalAlignment="Top"
+                                IsVisible="{Binding !HasActiveDownloads}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{StaticResource Icon.CheckCircle}" Classes="success" />
+                                <TextBlock Text="{DynamicResource Downloads.NoActive}"
+                                           Classes="secondary"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                                       IsVisible="{Binding HasActiveDownloads}">
                             <ItemsControl ItemsSource="{Binding GroupedQueue}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="models:DownloadTaskGroup">
-                                        <StackPanel Spacing="6" Margin="0,0,0,16">
-                                            <TextBlock Text="{Binding HeaderLabel}"
-                                                       Classes="muted"
-                                                       FontSize="11" />
+                                        <StackPanel Spacing="8" Margin="0,0,0,18">
+                                            <TextBlock Text="{Binding HeaderLabel}" Classes="section-label" Margin="2,0,0,0" />
                                             <ItemsControl ItemsSource="{Binding Tasks}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="models:DownloadTask">
-                                                        <Border BorderBrush="{DynamicResource HairlineBrush}"
-                                                                BorderThickness="0,0,0,1"
-                                                                Padding="0,10">
-                                                            <StackPanel Spacing="6">
-                                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-                                                                    <TextBlock Text="{Binding Name}"
-                                                                               FontWeight="SemiBold"
-                                                                               TextWrapping="Wrap" />
-                                                                    <TextBlock Grid.Column="1"
-                                                                               Text="{Binding Status}"
-                                                                               Classes="muted"
-                                                                               FontSize="12"
+                                                        <Border Classes="card compact" Margin="0,0,0,8">
+                                                            <StackPanel Spacing="10">
+                                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                                                                    <Border Classes="icon-badge" Width="32" Height="32">
+                                                                        <PathIcon Data="{StaticResource Icon.Package}" />
+                                                                    </Border>
+                                                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding Name}"
+                                                                                   FontWeight="SemiBold"
+                                                                                   TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Text="{Binding Status}"
+                                                                                   Foreground="{Binding Status, Converter={StaticResource DownloadStatusBrushConverter}}"
+                                                                                   FontSize="{StaticResource FontSizeLabel}"
+                                                                                   FontWeight="SemiBold" />
+                                                                    </StackPanel>
+                                                                    <TextBlock Grid.Column="2"
+                                                                               Text="{Binding Progress, StringFormat={}{0:P0}}"
+                                                                               Classes="heading"
+                                                                               FontSize="15"
                                                                                VerticalAlignment="Center" />
-                                                                    <Button Grid.Column="2"
+                                                                    <Button Grid.Column="3"
+                                                                            Classes="ghost icon small"
                                                                             Command="{Binding $parent[views:InitializableUserControl].((vm:DownloadsViewModel)DataContext).CancelCommand}"
                                                                             CommandParameter="{Binding}"
-                                                                            Classes="ghost"
-                                                                            Content="{DynamicResource Common.Cancel}"
                                                                             IsVisible="{Binding CanCancel}"
-                                                                            Padding="8,4" />
+                                                                            VerticalAlignment="Center"
+                                                                            ToolTip.Tip="{DynamicResource Common.Cancel}"
+                                                                            AutomationProperties.Name="{DynamicResource Common.Cancel}">
+                                                                        <PathIcon Data="{StaticResource Icon.Close}" />
+                                                                    </Button>
                                                                 </Grid>
-                                                                <ProgressBar Maximum="1" Value="{Binding Progress}" Height="4" />
+                                                                <ProgressBar Maximum="1" Value="{Binding Progress}" />
                                                                 <TextBlock Text="{Binding LogMessage}"
-                                                                           Classes="muted"
-                                                                           FontSize="11"
+                                                                           Classes="muted label mono"
                                                                            TextWrapping="Wrap"
                                                                            TextTrimming="CharacterEllipsis"
-                                                                           MaxLines="2" />
+                                                                           MaxLines="2"
+                                                                           IsVisible="{Binding LogMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                             </StackPanel>
                                                         </Border>
                                                     </DataTemplate>
@@ -117,59 +138,72 @@
                     </Panel>
                 </Grid>
 
-                <Border Grid.Column="1"
-                        BorderBrush="{DynamicResource HairlineBrush}"
-                        BorderThickness="1,0,0,0"
-                        Padding="24,0,0,0">
+                <!-- History timeline -->
+                <Border Grid.Column="1" Classes="card" Padding="20,18">
                     <Grid RowDefinitions="Auto,*">
-                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-                            <TextBlock Text="{DynamicResource Downloads.History}"
-                                       FontSize="{StaticResource FontSizeHeading}"
-                                       FontWeight="SemiBold" />
-                            <Button Grid.Column="1"
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,14">
+                            <PathIcon Data="{StaticResource Icon.History}" Classes="secondary" />
+                            <TextBlock Grid.Column="1" Text="{DynamicResource Downloads.History}" Classes="heading" />
+                            <Button Grid.Column="2"
                                     Classes="ghost"
-                                    Content="{DynamicResource Downloads.Clear}"
+                                    Padding="10,4"
+                                    MinHeight="28"
                                     Command="{Binding ClearHistoryCommand}"
-                                    IsVisible="{Binding HasHistory}"
-                                    Padding="8,4" />
+                                    IsVisible="{Binding HasHistory}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource Icon.Delete}" Classes="small" />
+                                    <TextBlock Text="{DynamicResource Downloads.Clear}" />
+                                </StackPanel>
+                            </Button>
                         </Grid>
                         <Panel Grid.Row="1">
                             <TextBlock Text="{DynamicResource Downloads.HistoryEmpty}"
-                                       Classes="muted"
+                                       Classes="muted caption"
                                        IsVisible="{Binding !HasHistory}" />
                             <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                                           IsVisible="{Binding HasHistory}">
                                 <ItemsControl ItemsSource="{Binding History}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="models:DownloadHistoryEntry">
-                                            <Border BorderBrush="{DynamicResource HairlineBrush}"
-                                                    BorderThickness="0,0,0,1"
-                                                    Padding="0,10">
-                                                <StackPanel Spacing="4">
+                                            <Grid ColumnDefinitions="18,*" ColumnSpacing="12">
+                                                <!-- Timeline rail -->
+                                                <Panel>
+                                                    <Border Width="2"
+                                                            HorizontalAlignment="Center"
+                                                            Background="{DynamicResource BorderSubtleBrush}" />
+                                                    <Ellipse Width="10"
+                                                             Height="10"
+                                                             VerticalAlignment="Top"
+                                                             Margin="0,5,0,0"
+                                                             Stroke="{DynamicResource CardBackgroundBrush}"
+                                                             StrokeThickness="2"
+                                                             Fill="{Binding Status, Converter={StaticResource DownloadStatusBrushConverter}}" />
+                                                </Panel>
+                                                <StackPanel Grid.Column="1" Spacing="3" Margin="0,0,0,18">
                                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <TextBlock Text="{Binding Name}"
                                                                    FontWeight="SemiBold"
                                                                    TextWrapping="Wrap" />
                                                         <TextBlock Grid.Column="1"
                                                                    Text="{Binding StatusLabel}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   VerticalAlignment="Center" />
+                                                                   Foreground="{Binding Status, Converter={StaticResource DownloadStatusBrushConverter}}"
+                                                                   FontSize="{StaticResource FontSizeLabel}"
+                                                                   FontWeight="SemiBold"
+                                                                   VerticalAlignment="Top" />
                                                     </Grid>
                                                     <TextBlock Text="{Binding Summary}"
-                                                               Classes="muted"
-                                                               FontSize="11"
+                                                               Classes="secondary label"
                                                                TextWrapping="Wrap"
                                                                TextTrimming="CharacterEllipsis"
                                                                MaxLines="2" />
-                                                    <TextBlock Text="{Binding CompletedAtLabel}"
-                                                               Classes="muted"
-                                                               FontSize="11" />
-                                                    <TextBlock Text="{Binding SizeLabel}"
-                                                               Classes="muted"
-                                                               FontSize="11" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Data="{StaticResource Icon.Clock}" Classes="small muted" />
+                                                        <TextBlock Text="{Binding CompletedAtLabel}" Classes="muted label" />
+                                                        <TextBlock Text="·" Classes="muted label" />
+                                                        <TextBlock Text="{Binding SizeLabel}" Classes="muted label" />
+                                                    </StackPanel>
                                                 </StackPanel>
-                                            </Border>
+                                            </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

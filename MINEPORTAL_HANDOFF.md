@@ -12,7 +12,7 @@ MinePortal is a cross-platform Minecraft launcher built with:
 - MVVM and dependency injection
 - JSON-backed local persistence
 
-The application uses a monochrome, Home-centric Avalonia launcher (dark-first; green only for Ready/online). Shared UI tokens and controls (`PageHeader`, `EmptyState`, `ListRow`, `CrashPanel`, `SegmentedNav`) keep density consistent. The shell owns page titles; Home stays selected when viewing instance detail/editor. Home tiles are the primary surface for launch, manage, and crash recovery. Routine logs stay out of the normal flow; crash diagnostics appear only after a launch failure or non-zero game exit.
+The application uses the "Portal" design language: deep ink surfaces with a violet → indigo → blue accent gradient (Play/primary actions), Inter type, and status colours reserved for state (green ready/online, amber update, red failure). A collapsible icon sidebar hosts navigation, New instance, theme toggle and the account card. Shared pieces: `Styles/Colors.axaml` (theme brushes, incl. Fluent key overrides), `Styles/Tokens.axaml` (type, spacing, radii, shadows), `Styles/Icons.axaml` (`Icon.*` geometries for `PathIcon`), `Styles/Controls.axaml` (button classes `primary`/`play`/`soft`/`ghost`/`glass`/`danger`/`icon`/`nav`/`rail`/`tab`/`segment`, chips, cards, list styles) and controls `Artwork` (image with generated gradient fallback), `SettingRow`, `EmptyState`, `CrashPanel`, `ErrorBanner`. Home shows a blurred-artwork hero for the selected pack above the library grid; Detail reuses the hero treatment. Routine logs stay out of the normal flow; crash diagnostics appear only after a launch failure or non-zero game exit.
 
 ## Architecture rules
 
@@ -56,9 +56,9 @@ dotnet test MinePortal.sln -warnaserror
 ### Application shell and Home
 
 - Shell nav: Home, Browse, Downloads, Settings (Home remains highlighted on detail/editor). Account opens from the header avatar/username.
-- Design tokens in `Styles/Tokens.axaml` (type, spacing, radii); control styles use them.
+- Design tokens in `Styles/Tokens.axaml` (type, spacing, radii, shadows); control styles use them. New UI strings go into all four `Assets/Localization/Strings.*.axaml` files.
 - Home toolbar: Create + Browse packs primary; Import/Export menus (archive, Prism, plain game zip); shared `EmptyState` / `CrashPanel`.
-- Instance detail: `SegmentedNav` tabs (Overview / Content / Screenshots / Servers); list-row chrome; overview WebView.
+- Instance detail: underline tabs (Overview / Content / Screenshots / Servers); row chrome; overview WebView.
 - Instance editor: section rail; empty Vanilla + Forge/NeoForge/Fabric/Quilt; CF/MR content browser; Add files / drag-drop.
 - Discover: CF/MR providers, category facets, Minecraft version / loader filters, infinite-scroll plus Load more.
 - Native `.mineportal.zip`, plain game zip, Prism/MultiMC folder import/export.

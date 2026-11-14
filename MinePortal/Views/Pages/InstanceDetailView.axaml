@@ -8,526 +8,720 @@
                                 x:DataType="vm:InstanceDetailViewModel"
                                 x:Name="DetailRoot">
     <Panel>
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*"
-          RowSpacing="{StaticResource SectionSpacing}"
-          Margin="{StaticResource PagePadding}">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <Button Command="{Binding BackCommand}"
-                    Classes="ghost"
-                    Content="{DynamicResource Detail.Back}"
-                    ToolTip.Tip="{DynamicResource Detail.BackTooltip}"
-                    VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1"
-                       Text="{Binding StatusMessage}"
-                       Classes="muted"
-                       FontSize="12"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" />
-        </Grid>
+        <Grid RowDefinitions="Auto,Auto,Auto,*">
 
-        <Border Grid.Row="1"
-                Padding="0,0,0,20"
-                BorderBrush="{DynamicResource HairlineBrush}"
-                BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="172,*" ColumnSpacing="22">
-                <Border Width="172"
-                        Height="172"
-                        CornerRadius="{StaticResource RadiusCard}"
+            <!-- ═══════════ Hero ═══════════ -->
+            <Panel Height="300" ClipToBounds="True">
+                <controls:Artwork Source="{Binding Artwork}"
+                                  Initials="{Binding Instance.Name, Converter={StaticResource InitialsConverter}}"
+                                  InitialsFontSize="180"
+                                  Stretch="UniformToFill"
+                                  Opacity="0.7"
+                                  RenderTransform="scale(1.3)"
+                                  IsHitTestVisible="False">
+                    <controls:Artwork.Effect>
+                        <BlurEffect Radius="64" />
+                    </controls:Artwork.Effect>
+                </controls:Artwork>
+                <Border Background="{DynamicResource HeroScrimHorizontalBrush}" IsHitTestVisible="False" />
+                <Border Background="{DynamicResource HeroScrimVerticalBrush}" IsHitTestVisible="False" />
+
+                <Grid RowDefinitions="Auto,*" Margin="32,20,32,24">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                        <Button Classes="glass"
+                                Padding="12,6"
+                                Command="{Binding BackCommand}"
+                                ToolTip.Tip="{DynamicResource Detail.BackTooltip}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.ArrowLeft}" />
+                                <TextBlock Text="{DynamicResource Editor.Back}" />
+                            </StackPanel>
+                        </Button>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="10"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <ProgressBar Classes="thin"
+                                         Width="48"
+                                         IsIndeterminate="True"
+                                         IsVisible="{Binding IsBusy}" />
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       Classes="secondary caption"
+                                       MaxWidth="460"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1"
+                          ColumnDefinitions="Auto,*"
+                          ColumnSpacing="28"
+                          VerticalAlignment="Bottom">
+                        <Border Width="152"
+                                Height="152"
+                                CornerRadius="18"
+                                BoxShadow="{StaticResource ShadowRaised}">
+                            <controls:Artwork Source="{Binding Artwork}"
+                                              Initials="{Binding Instance.Name, Converter={StaticResource InitialsConverter}}"
+                                              InitialsFontSize="44"
+                                              CornerRadius="18" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Bottom">
+                            <TextBlock Text="{Binding Instance.Name, TargetNullValue={StaticResource Detail.InstanceNameFallback}}"
+                                       Classes="display"
+                                       TextWrapping="Wrap"
+                                       MaxLines="2"
+                                       TextTrimming="CharacterEllipsis" />
+                            <WrapPanel>
+                                <Border Classes="chip glass" Margin="0,0,6,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource Icon.Cube}" />
+                                        <TextBlock Text="{Binding VersionBadge}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Classes="chip glass" Margin="0,0,6,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource Icon.Lightning}" />
+                                        <TextBlock Text="{Binding LoaderBadge}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Classes="chip warning" Margin="0,0,6,6" IsVisible="{Binding HasUpdate}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource Icon.Update}" />
+                                        <TextBlock Text="{DynamicResource Home.UpdateAvailable}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Classes="chip glass" Margin="0,0,6,6" IsVisible="{Binding HasPlayTime}"
+                                        ToolTip.Tip="{DynamicResource Detail.PlayTimeTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource Icon.Clock}" />
+                                        <TextBlock Text="{Binding PlayTimeLabel}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Classes="chip glass" Margin="0,0,6,6" IsVisible="{Binding HasLastPlayed}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource Icon.History}" />
+                                        <TextBlock Text="{Binding LastPlayedLabel}" />
+                                    </StackPanel>
+                                </Border>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button Classes="play"
+                                        MinWidth="150"
+                                        Command="{Binding PlayCommand}"
+                                        ToolTip.Tip="{DynamicResource Detail.PlayTooltip}"
+                                        AutomationProperties.Name="{DynamicResource Detail.Play}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                                        <PathIcon Data="{StaticResource Icon.Play}" />
+                                        <TextBlock Text="{DynamicResource Detail.Play}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="glass"
+                                        Height="48"
+                                        Padding="16,0"
+                                        CornerRadius="{StaticResource RadiusCard}"
+                                        Command="{Binding InstallUpdateCommand}"
+                                        IsVisible="{Binding CanInstallUpdate}"
+                                        ToolTip.Tip="{DynamicResource Detail.InstallUpdateTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Update}" Classes="warning" />
+                                        <TextBlock Text="{DynamicResource Detail.InstallUpdate}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="glass"
+                                        Height="48"
+                                        Padding="16,0"
+                                        CornerRadius="{StaticResource RadiusCard}"
+                                        Command="{Binding OpenSettingsCommand}"
+                                        ToolTip.Tip="{DynamicResource Detail.EditPackTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Edit}" />
+                                        <TextBlock Text="{DynamicResource Detail.EditPack}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="glass icon large"
+                                        Command="{Binding OpenPackWebsiteCommand}"
+                                        IsVisible="{Binding CanOpenPackWebsite}"
+                                        ToolTip.Tip="{DynamicResource Detail.ViewOnWebsite}"
+                                        AutomationProperties.Name="{DynamicResource Detail.ViewOnWebsite}">
+                                    <PathIcon Data="{StaticResource Icon.Earth}" />
+                                </Button>
+                                <Button Classes="glass icon large"
+                                        ToolTip.Tip="{DynamicResource Detail.MoreTooltip}"
+                                        AutomationProperties.Name="{DynamicResource Detail.MoreTooltip}">
+                                    <PathIcon Data="{StaticResource Icon.More}" />
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                            <MenuItem Header="{DynamicResource Home.OpenFolder}" Command="{Binding OpenFolderCommand}">
+                                                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Folder}" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="{DynamicResource Home.CheckForUpdates}"
+                                                      Command="{Binding CheckUpdatesCommand}"
+                                                      IsVisible="{Binding CanCheckUpdates}">
+                                                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="{DynamicResource Home.RepairPackFiles}"
+                                                      Command="{Binding RepairCommand}"
+                                                      IsVisible="{Binding CanRepair}">
+                                                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Wrench}" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="{DynamicResource Home.DeletePack}"
+                                                      Command="{Binding DeleteCommand}"
+                                                      ToolTip.Tip="{DynamicResource Home.DeletePackTooltip}">
+                                                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Delete}" Classes="error" /></MenuItem.Icon>
+                                            </MenuItem>
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Button Classes="ghost"
+                                        Height="48"
+                                        Command="{Binding CancelMaintenanceCommand}"
+                                        IsVisible="{Binding CanCancelMaintenance}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Stop}" />
+                                        <TextBlock Text="{DynamicResource Common.Cancel}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Panel>
+
+            <!-- ═══════════ Alerts ═══════════ -->
+            <StackPanel Grid.Row="1" Spacing="10" Margin="32,4,32,0">
+                <controls:ErrorBanner />
+                <controls:CrashPanel Title="{Binding CrashTitle}"
+                                     Message="{Binding CrashMessage}"
+                                     LogPath="{Binding CrashLogPath}"
+                                     DismissCommand="{Binding DismissCrashReportCommand}"
+                                     IsVisibleOverride="{Binding HasCrashReport}">
+                    <controls:CrashPanel.Actions>
+                        <WrapPanel>
+                            <Button Command="{Binding OpenLatestLogCommand}" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Document}" />
+                                    <TextBlock Text="{DynamicResource Detail.OpenCrashLog}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding CopyLikelyErrorCommand}" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Copy}" />
+                                    <TextBlock Text="{DynamicResource Home.CopyError}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding InstallCompatibleJavaCommand}"
+                                    Classes="primary"
+                                    Margin="0,0,8,0"
+                                    IsVisible="{Binding CanInstallCompatibleJava}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Coffee}" />
+                                    <TextBlock Text="{DynamicResource Home.InstallMatchingJava}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding OpenSupportCommand}" Classes="ghost">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Help}" />
+                                    <TextBlock Text="{DynamicResource Home.Support}" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </controls:CrashPanel.Actions>
+                </controls:CrashPanel>
+            </StackPanel>
+
+            <!-- ═══════════ Tabs ═══════════ -->
+            <Border Grid.Row="2"
+                    Margin="32,8,32,0"
+                    BorderBrush="{DynamicResource HairlineBrush}"
+                    BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Classes="tab"
+                                Classes.selected="{Binding IsOverviewTab}"
+                                Command="{Binding SelectOverviewTabCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Document}" />
+                                <TextBlock Text="{DynamicResource Detail.Tab.Overview}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tab"
+                                Classes.selected="{Binding IsModsTab}"
+                                Command="{Binding SelectModsTabCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Puzzle}" />
+                                <TextBlock Text="{DynamicResource Detail.Tab.Mods}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tab"
+                                Classes.selected="{Binding IsScreenshotsTab}"
+                                Command="{Binding SelectScreenshotsTabCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Image}" />
+                                <TextBlock Text="{DynamicResource Detail.Tab.Screenshots}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tab"
+                                Classes.selected="{Binding IsServersTab}"
+                                Command="{Binding SelectServersTabCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Server}" />
+                                <TextBlock Text="{DynamicResource Detail.Tab.Servers}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <ProgressBar Classes="thin" Width="64" IsIndeterminate="True" IsVisible="{Binding IsOverviewBusy}" />
+                        <ProgressBar Classes="thin" Width="64" IsIndeterminate="True" IsVisible="{Binding IsContentBusy}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ═══════════ Tab content ═══════════ -->
+            <Panel Grid.Row="3" Margin="32,18,32,24">
+
+                <!-- Overview -->
+                <Border Classes="card flush"
                         ClipToBounds="True"
-                        Background="{DynamicResource PanelBackgroundBrush}"
-                        BorderBrush="{DynamicResource AccentBrush}"
-                        BorderThickness="1.5">
+                        MinHeight="320"
+                        IsVisible="{Binding IsOverviewTab}">
                     <Panel>
-                        <TextBlock Text="{Binding Instance.Name, Converter={StaticResource InitialsConverter}}"
-                                   FontSize="36"
-                                   FontWeight="Bold"
-                                   Classes="muted"
-                                   Opacity="0.4"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   IsVisible="{Binding !HasArtwork}" />
-                        <Image Source="{Binding Artwork}"
-                               Stretch="Uniform"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               MaxWidth="140"
-                               MaxHeight="140"
-                               IsVisible="{Binding HasArtwork}" />
+                        <NativeWebView x:Name="OverviewWebView"
+                                       HorizontalAlignment="Stretch"
+                                       VerticalAlignment="Stretch"
+                                       IsVisible="{Binding !ShowOverviewPlainFallback}" />
+                        <ScrollViewer IsVisible="{Binding ShowOverviewPlainFallback}" Padding="24">
+                            <StackPanel Spacing="14" MaxWidth="{StaticResource ReadableWidth}" HorizontalAlignment="Left">
+                                <Border Classes="inset">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{StaticResource Icon.Alert}" Classes="small muted" />
+                                        <TextBlock Text="{DynamicResource Detail.WebViewFallback}"
+                                                   Classes="muted caption"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                                <SelectableTextBlock Text="{Binding OverviewPlainText}"
+                                                     Foreground="{DynamicResource SecondaryTextBrush}"
+                                                     LineHeight="21"
+                                                     TextWrapping="Wrap" />
+                                <Button Command="{Binding OpenOverviewInBrowserCommand}"
+                                        Classes="soft"
+                                        HorizontalAlignment="Left"
+                                        IsVisible="{Binding CanOpenOverviewInBrowser}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.OpenExternal}" />
+                                        <TextBlock Text="{DynamicResource Detail.OpenInBrowser}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </ScrollViewer>
                     </Panel>
                 </Border>
 
-                <StackPanel Grid.Column="1"
-                            Spacing="12"
-                            VerticalAlignment="Center">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="{Binding Instance.Name, TargetNullValue={StaticResource Detail.InstanceNameFallback}}"
-                                   FontSize="{StaticResource FontSizeTitle}"
-                                   FontWeight="Bold"
-                                   TextWrapping="Wrap" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Border Classes="badge" Padding="8,4">
-                                <TextBlock Text="{Binding VersionBadge}"
-                                           Classes="muted"
-                                           FontSize="12" />
-                            </Border>
-                            <Border Classes="badge" Padding="8,4">
-                                <TextBlock Text="{Binding LoaderBadge}"
-                                           Classes="muted"
-                                           FontSize="12" />
-                            </Border>
-                            <TextBlock Text="{Binding LastPlayedLabel}"
-                                       Classes="muted"
-                                       FontSize="12"
-                                       VerticalAlignment="Center"
-                                       IsVisible="{Binding HasLastPlayed}" />
-                            <TextBlock Text="{Binding PlayTimeLabel}"
-                                       Classes="muted"
-                                       FontSize="12"
-                                       VerticalAlignment="Center"
-                                       IsVisible="{Binding HasPlayTime}"
-                                       ToolTip.Tip="{DynamicResource Detail.PlayTimeTooltip}" />
+                <!-- Content -->
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14" IsVisible="{Binding IsModsTab}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Classes="segmented">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button Classes="segment"
+                                        Classes.selected="{Binding IsModsCategory}"
+                                        Command="{Binding ShowContentCategoryCommand}"
+                                        CommandParameter="Mods">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="{StaticResource Icon.Puzzle}" />
+                                        <TextBlock Text="{DynamicResource InstanceDetail.Category.Mods}" />
+                                        <TextBlock Text="{Binding Mods.Count}" Classes="muted" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="segment"
+                                        Classes.selected="{Binding IsResourcePacksCategory}"
+                                        Command="{Binding ShowContentCategoryCommand}"
+                                        CommandParameter="ResourcePacks">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="{StaticResource Icon.Layers}" />
+                                        <TextBlock Text="{DynamicResource InstanceDetail.Category.ResourcePacks}" />
+                                        <TextBlock Text="{Binding ResourcePacks.Count}" Classes="muted" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="segment"
+                                        Classes.selected="{Binding IsShaderPacksCategory}"
+                                        Command="{Binding ShowContentCategoryCommand}"
+                                        CommandParameter="ShaderPacks">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="{StaticResource Icon.Sparkles}" />
+                                        <TextBlock Text="{DynamicResource InstanceDetail.Category.ShaderPacks}" />
+                                        <TextBlock Text="{Binding ShaderPacks.Count}" Classes="muted" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="segment"
+                                        Classes.selected="{Binding IsWorldsCategory}"
+                                        Command="{Binding ShowContentCategoryCommand}"
+                                        CommandParameter="Worlds">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="{StaticResource Icon.Earth}" />
+                                        <TextBlock Text="{DynamicResource InstanceDetail.Category.Worlds}" />
+                                        <TextBlock Text="{Binding Worlds.Count}" Classes="muted" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        <Panel Grid.Column="1" IsVisible="{Binding !ShowEmptyContent}">
+                            <TextBox Text="{Binding ContentFilter}"
+                                     PlaceholderText="{DynamicResource Detail.FilterPlaceholder}"
+                                     Padding="36,8,12,8" />
+                            <PathIcon Data="{StaticResource Icon.Search}"
+                                      Classes="small muted"
+                                      HorizontalAlignment="Left"
+                                      Margin="13,0,0,0"
+                                      IsHitTestVisible="False" />
+                        </Panel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="soft" Command="{Binding ManageContentCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Tune}" />
+                                    <TextBlock Text="{DynamicResource Detail.ManageContent}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ghost icon"
+                                    Command="{Binding RefreshContentCommand}"
+                                    ToolTip.Tip="{DynamicResource Common.Refresh}"
+                                    AutomationProperties.Name="{DynamicResource Common.Refresh}">
+                                <PathIcon Data="{StaticResource Icon.Refresh}" />
+                            </Button>
+                            <Button Classes="ghost icon"
+                                    Command="{Binding OpenFolderCommand}"
+                                    ToolTip.Tip="{DynamicResource Home.OpenFolder}"
+                                    AutomationProperties.Name="{DynamicResource Home.OpenFolder}">
+                                <PathIcon Data="{StaticResource Icon.Folder}" />
+                            </Button>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding PlayCommand}"
-                                Classes="primary"
-                                Content="{DynamicResource Detail.Play}"
-                                MinWidth="140"
-                                MinHeight="44"
-                                ToolTip.Tip="{DynamicResource Detail.PlayTooltip}" />
-                        <Button Command="{Binding InstallUpdateCommand}"
-                                Classes="secondary"
-                                Content="{DynamicResource Detail.InstallUpdate}"
-                                IsVisible="{Binding CanInstallUpdate}"
-                                ToolTip.Tip="{DynamicResource Detail.InstallUpdateTooltip}" />
-                        <Button Command="{Binding OpenSettingsCommand}"
-                                Classes="secondary"
-                                Content="{DynamicResource Detail.EditPack}"
-                                ToolTip.Tip="{DynamicResource Detail.EditPackTooltip}" />
-                        <Button Command="{Binding OpenPackWebsiteCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Detail.ViewOnWebsite}"
-                                IsVisible="{Binding CanOpenPackWebsite}" />
-                        <Button Classes="ghost"
-                                Content="{DynamicResource Home.More}"
-                                ToolTip.Tip="{DynamicResource Detail.MoreTooltip}">
-                            <Button.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                    <MenuItem Header="{DynamicResource Home.OpenFolder}" Command="{Binding OpenFolderCommand}" />
-                                    <MenuItem Header="{DynamicResource Home.CheckForUpdates}"
-                                              Command="{Binding CheckUpdatesCommand}"
-                                              IsVisible="{Binding CanCheckUpdates}" />
-                                    <MenuItem Header="{DynamicResource Home.RepairPackFiles}"
-                                              Command="{Binding RepairCommand}"
-                                              IsVisible="{Binding CanRepair}" />
-                                    <Separator />
-                                    <MenuItem Header="{DynamicResource Home.DeletePack}"
-                                              Command="{Binding DeleteCommand}"
-                                              ToolTip.Tip="{DynamicResource Home.DeletePackTooltip}" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                        <Button Command="{Binding CancelMaintenanceCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Common.Cancel}"
-                                IsVisible="{Binding CanCancelMaintenance}" />
+                    <TextBlock Grid.Row="1"
+                               Text="{Binding ContentStatusMessage}"
+                               Classes="muted caption"
+                               TextWrapping="Wrap" />
+
+                    <Panel Grid.Row="2">
+                        <controls:EmptyState Title="{Binding ContentEmptyMessage}"
+                                             Message="{DynamicResource Detail.EmptyContentHint}"
+                                             Icon="{StaticResource Icon.Puzzle}"
+                                             VerticalAlignment="Top"
+                                             IsVisible="{Binding ShowEmptyContent}">
+                            <controls:EmptyState.Actions>
+                                <Button Classes="primary" Command="{Binding ManageContentCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Plus}" />
+                                        <TextBlock Text="{DynamicResource Detail.ManageContent}" />
+                                    </StackPanel>
+                                </Button>
+                            </controls:EmptyState.Actions>
+                        </controls:EmptyState>
+                        <controls:EmptyState Title="{DynamicResource Detail.NoMatchesTitle}"
+                                             Message="{Binding ContentStatusMessage}"
+                                             Icon="{StaticResource Icon.Search}"
+                                             VerticalAlignment="Top"
+                                             IsVisible="{Binding ShowNoFilterMatches}" />
+                        <ListBox Classes="plain"
+                                 ItemsSource="{Binding FilteredContentItems}"
+                                 IsVisible="{Binding ShowContentList}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:InstanceContentItem">
+                                    <Border Classes="row" Classes.dimmed="{Binding !IsEnabled}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+                                            <Border Classes="icon-badge neutral" Width="34" Height="34">
+                                                <PathIcon Data="{StaticResource Icon.Package}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DisplayName}"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding FileName}"
+                                                           Classes="muted label mono"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <Border Classes="chip" Classes.success="{Binding IsEnabled}">
+                                                    <TextBlock Text="{Binding StateLabel}" />
+                                                </Border>
+                                                <TextBlock Text="{Binding SizeLabel}"
+                                                           Classes="muted label"
+                                                           MinWidth="56"
+                                                           TextAlignment="Right"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).ToggleContentItemCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        IsVisible="{Binding CanToggle}"
+                                                        Padding="12,0"
+                                                        Height="32"
+                                                        MinHeight="0"
+                                                        Content="{Binding ToggleLabel}" />
+                                                <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealContentItemCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Classes="ghost icon small"
+                                                        ToolTip.Tip="{DynamicResource Common.Show}"
+                                                        AutomationProperties.Name="{DynamicResource Common.Show}">
+                                                    <PathIcon Data="{StaticResource Icon.Folder}" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Panel>
+                </Grid>
+
+                <!-- Screenshots -->
+                <Grid RowDefinitions="Auto,*" RowSpacing="14" IsVisible="{Binding IsScreenshotsTab}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{Binding ScreenshotsStatusMessage}"
+                                   Classes="muted caption"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="ghost" Command="{Binding RefreshScreenshotsCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                    <TextBlock Text="{DynamicResource Common.Refresh}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ghost" Command="{Binding OpenScreenshotsFolderCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Folder}" />
+                                    <TextBlock Text="{DynamicResource Home.OpenFolder}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <Panel Grid.Row="1">
+                        <controls:EmptyState Title="{DynamicResource Detail.NoScreenshotsTitle}"
+                                             Message="{DynamicResource Detail.NoScreenshotsMessage}"
+                                             Icon="{StaticResource Icon.Image}"
+                                             VerticalAlignment="Top"
+                                             IsVisible="{Binding ShowEmptyScreenshots}" />
+                        <ScrollViewer IsVisible="{Binding !ShowEmptyScreenshots}"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Screenshots}" Margin="0,0,-14,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ScreenshotItemViewModel">
+                                        <Border Classes="library-card"
+                                                Width="232"
+                                                Margin="0,0,14,14"
+                                                Padding="6">
+                                            <StackPanel Spacing="8">
+                                                <Button Classes="bare"
+                                                        Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).OpenScreenshotLightboxCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip.Tip="{DynamicResource Detail.PreviewScreenshotTooltip}">
+                                                    <Border Height="130"
+                                                            CornerRadius="10"
+                                                            ClipToBounds="True"
+                                                            Background="{DynamicResource InputBackgroundBrush}">
+                                                        <Panel>
+                                                            <PathIcon Data="{StaticResource Icon.Image}"
+                                                                      Classes="large muted"
+                                                                      IsVisible="{Binding !HasThumbnail}" />
+                                                            <Image Source="{Binding Thumbnail}"
+                                                                   Stretch="UniformToFill"
+                                                                   IsVisible="{Binding HasThumbnail}" />
+                                                        </Panel>
+                                                    </Border>
+                                                </Button>
+                                                <Grid ColumnDefinitions="*,Auto" Margin="6,0,0,2">
+                                                    <StackPanel Spacing="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding TakenAtLabel}"
+                                                                   FontWeight="SemiBold"
+                                                                   Classes="caption"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding SizeLabel}"
+                                                                   Classes="muted label" />
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1"
+                                                            Classes="ghost icon small"
+                                                            Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealScreenshotCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="{DynamicResource Detail.RevealInFolder}"
+                                                            AutomationProperties.Name="{DynamicResource Detail.RevealInFolder}">
+                                                        <PathIcon Data="{StaticResource Icon.Folder}" />
+                                                    </Button>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Panel>
+                </Grid>
+
+                <!-- Servers -->
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14" IsVisible="{Binding IsServersTab}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{Binding ServersStatusMessage}"
+                                   Classes="muted caption"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="ghost" Command="{Binding RefreshServersCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                    <TextBlock Text="{DynamicResource Common.Refresh}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="primary" Command="{Binding SaveServersCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Save}" />
+                                    <TextBlock Text="{DynamicResource Common.Save}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <Border Grid.Row="1" Classes="card compact">
+                        <Grid ColumnDefinitions="Auto,*,1.3*,Auto" ColumnSpacing="10">
+                            <Border Classes="icon-badge" VerticalAlignment="Center">
+                                <PathIcon Data="{StaticResource Icon.Plus}" />
+                            </Border>
+                            <TextBox Grid.Column="1"
+                                     Text="{Binding DraftServerName}"
+                                     PlaceholderText="{DynamicResource Detail.ServerNamePlaceholder}" />
+                            <TextBox Grid.Column="2"
+                                     Text="{Binding DraftServerAddress}"
+                                     Classes="mono"
+                                     PlaceholderText="{DynamicResource Detail.ServerAddressPlaceholder}" />
+                            <Button Grid.Column="3"
+                                    Classes="soft"
+                                    Command="{Binding AddServerCommand}"
+                                    Content="{DynamicResource Common.Add}" />
+                        </Grid>
+                    </Border>
+                    <Panel Grid.Row="2">
+                        <controls:EmptyState Title="{DynamicResource Detail.NoServersTitle}"
+                                             Message="{DynamicResource Detail.NoServersMessage}"
+                                             Icon="{StaticResource Icon.Server}"
+                                             VerticalAlignment="Top"
+                                             IsVisible="{Binding ShowEmptyServers}" />
+                        <ListBox Classes="plain"
+                                 ItemsSource="{Binding Servers}"
+                                 IsVisible="{Binding !ShowEmptyServers}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:InstanceServerEntry">
+                                    <Border Classes="row">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                            <Border Classes="icon-badge neutral" Width="34" Height="34">
+                                                <PathIcon Data="{StaticResource Icon.Server}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Address}" Classes="muted label mono" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button Grid.Column="2"
+                                                    Classes="ghost icon small"
+                                                    Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RemoveServerCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="{DynamicResource Common.Remove}"
+                                                    AutomationProperties.Name="{DynamicResource Common.Remove}">
+                                                <PathIcon Data="{StaticResource Icon.Delete}" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Panel>
+                </Grid>
+            </Panel>
+        </Grid>
+
+        <!-- ═══════════ Screenshot lightbox ═══════════ -->
+        <Border x:Name="ScreenshotLightboxOverlay"
+                IsVisible="{Binding IsScreenshotLightboxOpen}"
+                Background="{DynamicResource OverlayBackgroundBrush}"
+                ZIndex="100"
+                Focusable="True"
+                KeyDown="OnScreenshotLightboxKeyDown"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch">
+            <Grid RowDefinitions="Auto,*" Margin="28,22">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Border Classes="icon-badge">
+                        <PathIcon Data="{StaticResource Icon.Image}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding LightboxScreenshot.FileName}"
+                                   Classes="primary"
+                                   FontWeight="SemiBold"
+                                   FontSize="{StaticResource FontSizeHeading}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding LightboxScreenshot.TakenAtLabel}"
+                                   Classes="muted"
+                                   FontSize="{StaticResource FontSizeCaption}" />
                     </StackPanel>
-                </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="glass"
+                                Command="{Binding RevealScreenshotCommand}"
+                                CommandParameter="{Binding LightboxScreenshot}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Eye}" />
+                                <TextBlock Text="{DynamicResource Detail.RevealInFolder}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="glass" Command="{Binding OpenScreenshotsFolderCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Folder}" />
+                                <TextBlock Text="{DynamicResource Home.OpenFolder}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="glass icon"
+                                Command="{Binding CloseScreenshotLightboxCommand}"
+                                ToolTip.Tip="{DynamicResource Common.Close}"
+                                AutomationProperties.Name="{DynamicResource Common.Close}">
+                            <PathIcon Data="{StaticResource Icon.Close}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="1"
+                      Margin="0,18,0,0"
+                      ColumnDefinitions="Auto,*,Auto"
+                      ColumnSpacing="16">
+                    <Button Classes="glass icon large round"
+                            Command="{Binding LightboxPreviousCommand}"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="{DynamicResource Detail.LightboxPreviousTooltip}"
+                            AutomationProperties.Name="{DynamicResource Detail.LightboxPreviousTooltip}">
+                        <PathIcon Data="{StaticResource Icon.ChevronLeft}" />
+                    </Button>
+                    <Border Grid.Column="1"
+                            CornerRadius="{StaticResource RadiusCard}"
+                            ClipToBounds="True"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            BoxShadow="0 24 64 -12 #CC000000">
+                        <Image Source="{Binding LightboxImage}" Stretch="Uniform" />
+                    </Border>
+                    <Button Grid.Column="2"
+                            Classes="glass icon large round"
+                            Command="{Binding LightboxNextCommand}"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="{DynamicResource Detail.LightboxNextTooltip}"
+                            AutomationProperties.Name="{DynamicResource Detail.LightboxNextTooltip}">
+                        <PathIcon Data="{StaticResource Icon.ChevronRight}" />
+                    </Button>
+                </Grid>
             </Grid>
         </Border>
-
-        <controls:ErrorBanner Grid.Row="2" />
-
-        <controls:CrashPanel Grid.Row="3"
-                               Title="{Binding CrashTitle}"
-                               Message="{Binding CrashMessage}"
-                               LogPath="{Binding CrashLogPath}"
-                               DismissCommand="{Binding DismissCrashReportCommand}"
-                               IsVisibleOverride="{Binding HasCrashReport}">
-            <controls:CrashPanel.Actions>
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ToolbarSpacing}">
-                    <Button Command="{Binding OpenLatestLogCommand}" Content="{DynamicResource Detail.OpenCrashLog}" />
-                    <Button Command="{Binding CopyLikelyErrorCommand}" Content="{DynamicResource Home.CopyError}" />
-                    <Button Command="{Binding InstallCompatibleJavaCommand}"
-                            Content="{DynamicResource Home.InstallMatchingJava}"
-                            IsVisible="{Binding CanInstallCompatibleJava}" />
-                    <Button Command="{Binding OpenSupportCommand}"
-                            Classes="ghost"
-                            Content="{DynamicResource Home.Support}" />
-                </StackPanel>
-            </controls:CrashPanel.Actions>
-        </controls:CrashPanel>
-
-        <Grid Grid.Row="4" RowDefinitions="Auto,*" RowSpacing="14">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <controls:SegmentedNav>
-                    <StackPanel Orientation="Horizontal">
-                        <Button Command="{Binding SelectOverviewTabCommand}"
-                                Classes="segment"
-                                Classes.selected="{Binding IsOverviewTab}"
-                                Content="{DynamicResource Detail.Tab.Overview}" />
-                        <Button Command="{Binding SelectModsTabCommand}"
-                                Classes="segment"
-                                Classes.selected="{Binding IsModsTab}"
-                                Content="{DynamicResource Detail.Tab.Mods}" />
-                        <Button Command="{Binding SelectScreenshotsTabCommand}"
-                                Classes="segment"
-                                Classes.selected="{Binding IsScreenshotsTab}"
-                                Content="{DynamicResource Detail.Tab.Screenshots}" />
-                        <Button Command="{Binding SelectServersTabCommand}"
-                                Classes="segment"
-                                Classes.selected="{Binding IsServersTab}"
-                                Content="{DynamicResource Detail.Tab.Servers}" />
-                    </StackPanel>
-                </controls:SegmentedNav>
-                <ProgressBar Width="56"
-                             Height="3"
-                             IsIndeterminate="True"
-                             VerticalAlignment="Center"
-                             IsVisible="{Binding IsOverviewBusy}" />
-                <ProgressBar Width="56"
-                             Height="3"
-                             IsIndeterminate="True"
-                             VerticalAlignment="Center"
-                             IsVisible="{Binding IsContentBusy}" />
-            </StackPanel>
-
-            <Border Grid.Row="1"
-                    BorderBrush="{DynamicResource HairlineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="{StaticResource RadiusCard}"
-                    ClipToBounds="True"
-                    Padding="0"
-                    MinHeight="360"
-                    IsVisible="{Binding IsOverviewTab}">
-                <Panel>
-                    <NativeWebView x:Name="OverviewWebView"
-                                  HorizontalAlignment="Stretch"
-                                  VerticalAlignment="Stretch"
-                                  IsVisible="{Binding !ShowOverviewPlainFallback}" />
-                    <ScrollViewer IsVisible="{Binding ShowOverviewPlainFallback}"
-                                  Padding="16">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="{DynamicResource Detail.WebViewFallback}"
-                                       Classes="muted"
-                                       FontSize="12"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding OverviewPlainText}"
-                                       Classes="secondary"
-                                       TextWrapping="Wrap" />
-                            <Button Command="{Binding OpenOverviewInBrowserCommand}"
-                                    Classes="ghost"
-                                    Content="{DynamicResource Detail.OpenInBrowser}"
-                                    HorizontalAlignment="Left"
-                                    IsVisible="{Binding CanOpenOverviewInBrowser}" />
-                        </StackPanel>
-                    </ScrollViewer>
-                </Panel>
-            </Border>
-
-            <StackPanel Grid.Row="1"
-                        Spacing="12"
-                        IsVisible="{Binding IsModsTab}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBlock Text="{Binding ContentStatusMessage}"
-                               Classes="muted"
-                               FontSize="12"
-                               VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding ManageContentCommand}"
-                                Classes="secondary"
-                                Content="{DynamicResource Detail.ManageContent}" />
-                        <Button Command="{Binding RefreshContentCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Common.Refresh}" />
-                        <Button Command="{Binding OpenFolderCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Home.OpenFolder}" />
-                    </StackPanel>
-                </Grid>
-
-                <Border Padding="0,0,0,10"
-                        BorderBrush="{DynamicResource HairlineBrush}"
-                        BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
-                        <Button Command="{Binding ShowContentCategoryCommand}"
-                                CommandParameter="Mods"
-                                Classes="nav">
-                            <Border CornerRadius="{StaticResource RadiusControl}"
-                                    Padding="10,8"
-                                    Background="{Binding IsModsCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                <TextBlock Text="{DynamicResource InstanceDetail.Category.Mods}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
-                            </Border>
-                        </Button>
-                        <Button Grid.Column="1"
-                                Command="{Binding ShowContentCategoryCommand}"
-                                CommandParameter="ResourcePacks"
-                                Classes="nav">
-                            <Border CornerRadius="{StaticResource RadiusControl}"
-                                    Padding="10,8"
-                                    Background="{Binding IsResourcePacksCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                <TextBlock Text="{DynamicResource InstanceDetail.Category.ResourcePacks}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
-                            </Border>
-                        </Button>
-                        <Button Grid.Column="2"
-                                Command="{Binding ShowContentCategoryCommand}"
-                                CommandParameter="ShaderPacks"
-                                Classes="nav">
-                            <Border CornerRadius="{StaticResource RadiusControl}"
-                                    Padding="10,8"
-                                    Background="{Binding IsShaderPacksCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                <TextBlock Text="{DynamicResource InstanceDetail.Category.ShaderPacks}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
-                            </Border>
-                        </Button>
-                        <Button Grid.Column="3"
-                                Command="{Binding ShowContentCategoryCommand}"
-                                CommandParameter="Worlds"
-                                Classes="nav">
-                            <Border CornerRadius="{StaticResource RadiusControl}"
-                                    Padding="10,8"
-                                    Background="{Binding IsWorldsCategory, Converter={StaticResource NavSelectionBrushConverter}}">
-                                <TextBlock Text="{DynamicResource InstanceDetail.Category.Worlds}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" />
-                            </Border>
-                        </Button>
-                    </Grid>
-                </Border>
-
-                <TextBox Text="{Binding ContentFilter}"
-                         PlaceholderText="{DynamicResource Detail.FilterPlaceholder}"
-                         IsVisible="{Binding !ShowEmptyContent}" />
-
-                <controls:EmptyState Title="{Binding ContentEmptyMessage}"
-                                     Message="{DynamicResource Detail.EmptyContentHint}"
-                                     IsVisible="{Binding ShowEmptyContent}" />
-
-                <controls:EmptyState Title="{DynamicResource Detail.NoMatchesTitle}"
-                                     Message="{Binding ContentStatusMessage}"
-                                     IsVisible="{Binding ShowNoFilterMatches}" />
-
-                <ListBox ItemsSource="{Binding FilteredContentItems}"
-                         IsVisible="{Binding ShowContentList}"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <VirtualizingStackPanel />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:InstanceContentItem">
-                            <controls:ListRow Title="{Binding DisplayName}"
-                                              Subtitle="{Binding FileName}"
-                                              Margin="0,0,0,6">
-                                <controls:ListRow.Trailing>
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).ToggleContentItemCommand}"
-                                                CommandParameter="{Binding}"
-                                                IsVisible="{Binding CanToggle}"
-                                                Content="{Binding ToggleLabel}" />
-                                        <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealContentItemCommand}"
-                                                CommandParameter="{Binding}"
-                                                Classes="ghost"
-                                                Content="{DynamicResource Common.Show}" />
-                                    </StackPanel>
-                                </controls:ListRow.Trailing>
-                            </controls:ListRow>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </StackPanel>
-
-            <StackPanel Grid.Row="1"
-                        Spacing="12"
-                        IsVisible="{Binding IsScreenshotsTab}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBlock Text="{Binding ScreenshotsStatusMessage}"
-                               Classes="muted"
-                               FontSize="12"
-                               VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding RefreshScreenshotsCommand}" Classes="ghost" Content="{DynamicResource Common.Refresh}" />
-                        <Button Command="{Binding OpenScreenshotsFolderCommand}" Classes="ghost" Content="{DynamicResource Home.OpenFolder}" />
-                    </StackPanel>
-                </Grid>
-                <Border BorderBrush="{DynamicResource HairlineBrush}"
-                        BorderThickness="0,0,0,1" />
-                <controls:EmptyState Title="{DynamicResource Detail.NoScreenshotsTitle}"
-                                     Message="{DynamicResource Detail.NoScreenshotsMessage}"
-                                     IsVisible="{Binding ShowEmptyScreenshots}" />
-                <ScrollViewer IsVisible="{Binding !ShowEmptyScreenshots}"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding Screenshots}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ScreenshotItemViewModel">
-                                <Border Width="168"
-                                        Margin="0,0,12,12"
-                                        Padding="8"
-                                        Classes="list-row">
-                                    <StackPanel Spacing="8">
-                                        <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).OpenScreenshotLightboxCommand}"
-                                                CommandParameter="{Binding}"
-                                                Classes="ghost"
-                                                Padding="0"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                ToolTip.Tip="{DynamicResource Detail.PreviewScreenshotTooltip}">
-                                            <Border Height="100"
-                                                    CornerRadius="{StaticResource RadiusControl}"
-                                                    ClipToBounds="True"
-                                                    Background="{DynamicResource StripBackgroundBrush}">
-                                                <Panel>
-                                                    <TextBlock Text="{Binding FileName}"
-                                                               Classes="muted"
-                                                               FontSize="12"
-                                                               TextWrapping="Wrap"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               Margin="8"
-                                                               IsVisible="{Binding !HasThumbnail}" />
-                                                    <Image Source="{Binding Thumbnail}"
-                                                           Stretch="UniformToFill"
-                                                           IsVisible="{Binding HasThumbnail}" />
-                                                </Panel>
-                                            </Border>
-                                        </Button>
-                                        <TextBlock Text="{Binding FileName}"
-                                                   FontSize="12"
-                                                   FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding TakenAtLabel}"
-                                                   Classes="muted"
-                                                   FontSize="12" />
-                                        <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RevealScreenshotCommand}"
-                                                CommandParameter="{Binding}"
-                                                Classes="ghost"
-                                                HorizontalAlignment="Stretch"
-                                                Content="{DynamicResource Detail.RevealInFolder}" />
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </StackPanel>
-
-            <StackPanel Grid.Row="1"
-                        Spacing="12"
-                        IsVisible="{Binding IsServersTab}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBlock Text="{Binding ServersStatusMessage}"
-                               Classes="muted"
-                               FontSize="12"
-                               VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding RefreshServersCommand}" Classes="ghost" Content="{DynamicResource Common.Refresh}" />
-                        <Button Command="{Binding SaveServersCommand}" Classes="secondary" Content="{DynamicResource Common.Save}" />
-                    </StackPanel>
-                </Grid>
-                <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding DraftServerName}" PlaceholderText="{DynamicResource Detail.ServerNamePlaceholder}" />
-                    <TextBox Grid.Column="1" Text="{Binding DraftServerAddress}" PlaceholderText="{DynamicResource Detail.ServerAddressPlaceholder}" />
-                    <Button Grid.Column="2" Command="{Binding AddServerCommand}" Content="{DynamicResource Common.Add}" />
-                </Grid>
-                <Border BorderBrush="{DynamicResource HairlineBrush}"
-                        BorderThickness="0,0,0,1" />
-                <controls:EmptyState Title="{DynamicResource Detail.NoServersTitle}"
-                                     Message="{DynamicResource Detail.NoServersMessage}"
-                                     IsVisible="{Binding ShowEmptyServers}" />
-                <ListBox ItemsSource="{Binding Servers}"
-                         IsVisible="{Binding !ShowEmptyServers}"
-                         Background="Transparent"
-                         BorderThickness="0">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:InstanceServerEntry">
-                            <controls:ListRow Title="{Binding Name}"
-                                              Subtitle="{Binding Address}"
-                                              Margin="0,0,0,6">
-                                <controls:ListRow.Trailing>
-                                    <Button Command="{Binding #DetailRoot.((vm:InstanceDetailViewModel)DataContext).RemoveServerCommand}"
-                                            CommandParameter="{Binding}"
-                                            Classes="ghost"
-                                            Content="{DynamicResource Common.Remove}" />
-                                </controls:ListRow.Trailing>
-                            </controls:ListRow>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </StackPanel>
-        </Grid>
-    </Grid>
-
-    <Border x:Name="ScreenshotLightboxOverlay"
-            IsVisible="{Binding IsScreenshotLightboxOpen}"
-            Background="#CC0A0A0A"
-            ZIndex="100"
-            Focusable="True"
-            KeyDown="OnScreenshotLightboxKeyDown"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Stretch">
-        <Grid RowDefinitions="Auto,*" Margin="24">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding LightboxScreenshot.FileName}"
-                               Classes="brand"
-                               FontSize="{StaticResource FontSizeHeading}"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding LightboxScreenshot.TakenAtLabel}"
-                               Classes="muted"
-                               FontSize="12" />
-                </StackPanel>
-                <StackPanel Grid.Column="1"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            VerticalAlignment="Center">
-                    <Button Command="{Binding RevealScreenshotCommand}"
-                            CommandParameter="{Binding LightboxScreenshot}"
-                            Classes="ghost"
-                            Content="{DynamicResource Detail.RevealInFolder}" />
-                    <Button Command="{Binding OpenScreenshotsFolderCommand}"
-                            Classes="ghost"
-                            Content="{DynamicResource Home.OpenFolder}" />
-                    <Button Command="{Binding CloseScreenshotLightboxCommand}"
-                            Classes="secondary"
-                            Content="{DynamicResource Common.Close}" />
-                </StackPanel>
-            </Grid>
-            <Grid Grid.Row="1"
-                  Margin="0,16,0,0"
-                  ColumnDefinitions="Auto,*,Auto"
-                  ColumnSpacing="12">
-                <Button Grid.Column="0"
-                        Command="{Binding LightboxPreviousCommand}"
-                        Classes="secondary"
-                        Content="←"
-                        MinWidth="48"
-                        MinHeight="48"
-                        VerticalAlignment="Center"
-                        ToolTip.Tip="{DynamicResource Detail.LightboxPreviousTooltip}" />
-                <Grid Grid.Column="1"
-                      HorizontalAlignment="Stretch"
-                      VerticalAlignment="Stretch">
-                    <Image Source="{Binding LightboxImage}"
-                           Stretch="Uniform"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center" />
-                </Grid>
-                <Button Grid.Column="2"
-                        Command="{Binding LightboxNextCommand}"
-                        Classes="secondary"
-                        Content="→"
-                        MinWidth="48"
-                        MinHeight="48"
-                        VerticalAlignment="Center"
-                        ToolTip.Tip="{DynamicResource Detail.LightboxNextTooltip}" />
-            </Grid>
-        </Grid>
-    </Border>
     </Panel>
 </views:InitializableUserControl>

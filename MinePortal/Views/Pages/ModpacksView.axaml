@@ -6,386 +6,388 @@
                                 xmlns:items="using:MinePortal.ViewModels.Items"
                                 x:Class="MinePortal.Views.Pages.ModpacksView"
                                 x:DataType="vm:ModpacksViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,*"
-          RowSpacing="{StaticResource SectionSpacing}"
-          Margin="{StaticResource PagePadding}">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <StackPanel Spacing="4">
-                <TextBlock Text="{DynamicResource Browse.Title}"
-                           Classes="brand"
-                           FontSize="{StaticResource FontSizeTitle}" />
-                <TextBlock Text="{Binding ProviderSubtitle}"
-                           Classes="secondary"
-                           FontSize="13" />
-            </StackPanel>
-            <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        Spacing="8"
-                        VerticalAlignment="Center">
-                <ProgressBar Width="48"
-                             Height="3"
-                             IsIndeterminate="True"
-                             IsVisible="{Binding IsBusy}" />
-                <TextBlock Text="{Binding StatusMessage}"
-                           Classes="muted caption"
-                           VerticalAlignment="Center"
-                           MaxWidth="250"
-                           TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-        </Grid>
+    <Grid ColumnDefinitions="*,372">
 
-        <Border Grid.Row="1"
-                Padding="0,0,0,16"
-                BorderBrush="{DynamicResource HairlineBrush}"
-                BorderThickness="0,0,0,1">
-            <StackPanel Spacing="14">
-                <!-- Primary: where + what to search -->
-                <Grid ColumnDefinitions="160,*,Auto"
-                      ColumnSpacing="12">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="{DynamicResource Browse.Source}"
-                                   Classes="muted"
-                                   FontSize="{StaticResource FontSizeLabel}" />
-                        <ComboBox ItemsSource="{Binding Providers}"
-                                  SelectedItem="{Binding SelectedProvider}"
-                                  MinHeight="36"
-                                  HorizontalAlignment="Stretch"
-                                  ToolTip.Tip="{DynamicResource Browse.SourceTooltip}"
-                                  AutomationProperties.Name="Browse provider"
-                                  AutomationProperties.HelpText="Catalog to search" />
-                    </StackPanel>
+        <!-- ═══════════ Discover column ═══════════ -->
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
+              Margin="32,28,28,20">
 
-                    <StackPanel Grid.Column="1" Spacing="4">
-                        <TextBlock Text="{DynamicResource Common.Search}"
-                                   Classes="muted"
-                                   FontSize="{StaticResource FontSizeLabel}" />
-                        <TextBox x:Name="SearchQueryBox"
-                                 Text="{Binding SearchQuery}"
-                                 PlaceholderText="{DynamicResource Browse.SearchPlaceholder}"
-                                 MinHeight="36"
-                                 KeyDown="OnSearchQueryKeyDown"
-                                 AutomationProperties.Name="Search modpacks"
-                                 AutomationProperties.HelpText="Type to search. Press Enter to search immediately." />
-                    </StackPanel>
-
-                    <Button Grid.Column="2"
-                            Command="{Binding SearchCommand}"
-                            Classes="primary"
-                            MinHeight="36"
-                            MinWidth="96"
-                            VerticalAlignment="Bottom"
-                            Content="{DynamicResource Common.Search}"
-                            AutomationProperties.Name="Search"
-                            AutomationProperties.AccessKey="S" />
-                </Grid>
-
-                <!-- Secondary: narrow the results -->
-                <StackPanel Spacing="6">
-                    <TextBlock Text="{DynamicResource Browse.NarrowResults}"
-                               Classes="muted"
-                               FontSize="{StaticResource FontSizeLabel}" />
-                    <Grid ColumnDefinitions="*,*,*"
-                          ColumnSpacing="12">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="{DynamicResource Browse.Category}"
-                                       Classes="secondary"
-                                       FontSize="11" />
-                            <ComboBox ItemsSource="{Binding Categories}"
-                                      SelectedItem="{Binding SelectedCategory}"
-                                      MinHeight="36"
-                                      HorizontalAlignment="Stretch"
-                                      ToolTip.Tip="{DynamicResource Browse.CategoryTooltip}"
-                                      AutomationProperties.Name="Category filter"
-                                      AutomationProperties.HelpText="Pack style or theme" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="{DynamicResource Browse.MinecraftVersion}"
-                                       Classes="secondary"
-                                       FontSize="11" />
-                            <ComboBox ItemsSource="{Binding MinecraftVersions}"
-                                      SelectedItem="{Binding SelectedMinecraftVersion}"
-                                      MinHeight="36"
-                                      HorizontalAlignment="Stretch"
-                                      ToolTip.Tip="{DynamicResource Browse.MinecraftVersionTooltip}"
-                                      AutomationProperties.Name="Minecraft version filter"
-                                      AutomationProperties.HelpText="Required Minecraft version" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2" Spacing="4">
-                            <TextBlock Text="{DynamicResource Browse.ModLoader}"
-                                       Classes="secondary"
-                                       FontSize="11" />
-                            <ComboBox ItemsSource="{Binding ModLoaders}"
-                                      SelectedItem="{Binding SelectedModLoader}"
-                                      MinHeight="36"
-                                      HorizontalAlignment="Stretch"
-                                      ToolTip.Tip="{DynamicResource Browse.ModLoaderTooltip}"
-                                      AutomationProperties.Name="Mod loader filter"
-                                      AutomationProperties.HelpText="Required mod loader" />
-                        </StackPanel>
-                    </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,18">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="{DynamicResource Browse.Eyebrow}" Classes="eyebrow accent" />
+                    <TextBlock Text="{DynamicResource Browse.Title}" Classes="title-large" />
+                    <TextBlock Text="{Binding ProviderSubtitle}" Classes="secondary caption" Margin="0,2,0,0" />
                 </StackPanel>
-            </StackPanel>
-        </Border>
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="10"
+                            VerticalAlignment="Bottom">
+                    <ProgressBar Classes="thin"
+                                 Width="48"
+                                 IsIndeterminate="True"
+                                 IsVisible="{Binding IsBusy}" />
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Classes="muted caption"
+                               VerticalAlignment="Center"
+                               MaxWidth="260"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
 
-        <controls:ErrorBanner Grid.Row="2" />
-
-        <Grid Grid.Row="3"
-              ColumnDefinitions="*,320"
-              ColumnSpacing="28">
-            <Grid RowDefinitions="Auto,*,Auto">
-                <Border Padding="0,0,0,12"
-                        BorderBrush="{DynamicResource HairlineBrush}"
-                        BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="{DynamicResource Browse.Results}"
-                                       FontSize="{StaticResource FontSizeHeading}"
-                                       FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding ActiveFiltersSummary}"
-                                       Classes="muted caption"
-                                       TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding ResultCountLabel}"
-                                   Classes="muted caption"
-                                   VerticalAlignment="Center"
-                                   IsVisible="{Binding HasResults}" />
-                    </Grid>
-                </Border>
-
-                <Panel Grid.Row="1">
-                    <ListBox x:Name="ModpackResultsList"
-                             ItemsSource="{Binding Modpacks}"
-                             SelectedItem="{Binding SelectedModpack}"
-                             IsVisible="{Binding HasResults}"
-                             Padding="0,8"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             AutomationProperties.Name="Modpack results">
-                        <ListBox.Styles>
-                            <Style Selector="ListBoxItem">
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="Margin" Value="0,0,0,2" />
-                                <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
-                            </Style>
-                        </ListBox.Styles>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="items:ModpackCardViewModel">
-                                <Grid ColumnDefinitions="72,*"
-                                      ColumnSpacing="12"
-                                      Margin="6,5">
-                                    <Border Width="72"
-                                            Height="72"
-                                            CornerRadius="{StaticResource RadiusControl}"
-                                            ClipToBounds="True"
-                                            Background="{DynamicResource PanelBackgroundBrush}"
-                                            BorderBrush="{DynamicResource HairlineBrush}"
-                                            BorderThickness="1">
-                                        <Panel>
-                                            <TextBlock Text="{Binding Initials}"
-                                                       FontSize="20"
-                                                       FontWeight="Bold"
-                                                       Classes="muted"
-                                                       Opacity="0.55"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"
-                                                       IsVisible="{Binding !HasArtwork}" />
-                                            <Image Source="{Binding Artwork}"
-                                                   Stretch="Uniform"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"
-                                                   MaxWidth="64"
-                                                   MaxHeight="64"
-                                                   IsVisible="{Binding HasArtwork}" />
-                                        </Panel>
-                                    </Border>
-
-                                    <StackPanel Grid.Column="1"
-                                                Spacing="3"
-                                                VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}"
-                                                   FontSize="14"
-                                                   FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding AuthorLabel}"
-                                                   Classes="muted"
-                                                   FontSize="11"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding ResultMetaLabel}"
-                                                   Classes="muted"
-                                                   FontSize="11"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-
-                    <StackPanel Spacing="12"
-                                Margin="28"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding ShowLoadingResults}">
-                        <ProgressBar Width="150" IsIndeterminate="True" />
-                        <TextBlock Text="{Binding LoadingResultsLabel}"
-                                   Classes="secondary"
-                                   HorizontalAlignment="Center" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="8"
-                                Margin="28"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding ShowEmptyResults}">
-                        <TextBlock Text="{DynamicResource Browse.NoResultsTitle}"
-                                   FontSize="17"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="{DynamicResource Browse.NoResultsMessage}"
-                                   Classes="secondary"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap"
-                                   MaxWidth="320" />
-                    </StackPanel>
+            <!-- Search -->
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,12">
+                <ListBox Classes="segments"
+                         ItemsSource="{Binding Providers}"
+                         SelectedItem="{Binding SelectedProvider}"
+                         VerticalAlignment="Center"
+                         ToolTip.Tip="{DynamicResource Browse.SourceTooltip}"
+                         AutomationProperties.Name="{DynamicResource Browse.Source}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="2" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+                <Panel Grid.Column="1">
+                    <TextBox x:Name="SearchQueryBox"
+                             Classes="search"
+                             Text="{Binding SearchQuery}"
+                             PlaceholderText="{DynamicResource Browse.SearchPlaceholder}"
+                             Padding="42,8,14,8"
+                             KeyDown="OnSearchQueryKeyDown"
+                             AutomationProperties.Name="{DynamicResource Browse.SearchPlaceholder}"
+                             AutomationProperties.HelpText="{DynamicResource Browse.SearchHelp}" />
+                    <PathIcon Data="{StaticResource Icon.Search}"
+                              Classes="muted"
+                              HorizontalAlignment="Left"
+                              Margin="15,0,0,0"
+                              IsHitTestVisible="False" />
                 </Panel>
+                <Button Grid.Column="2"
+                        Classes="primary"
+                        Height="44"
+                        CornerRadius="{StaticResource RadiusCard}"
+                        Padding="20,0"
+                        Command="{Binding SearchCommand}"
+                        AutomationProperties.Name="{DynamicResource Common.Search}"
+                        AutomationProperties.AccessKey="S">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.Search}" />
+                        <TextBlock Text="{DynamicResource Common.Search}" />
+                    </StackPanel>
+                </Button>
+            </Grid>
 
-                <Border Grid.Row="2"
-                        Padding="0,12,0,0"
-                        BorderBrush="{DynamicResource HairlineBrush}"
-                        BorderThickness="0,1,0,0"
-                        IsVisible="{Binding CanLoadMore}">
-                    <Panel>
-                        <ProgressBar Width="120"
-                                     Height="3"
-                                     IsIndeterminate="True"
-                                     HorizontalAlignment="Center"
-                                     IsVisible="{Binding IsLoadingMore}" />
-                        <Button Command="{Binding LoadMoreCommand}"
-                                Content="{DynamicResource Browse.LoadMore}"
-                                HorizontalAlignment="Stretch"
-                                Classes="ghost"
-                                IsVisible="{Binding !IsLoadingMore}" />
-                    </Panel>
+            <!-- Filters -->
+            <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="10" Margin="0,0,0,16">
+                <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource Icon.Filter}" Classes="small muted" />
+                        <TextBlock Text="{DynamicResource Browse.Category}" Classes="section-label" />
+                    </StackPanel>
+                    <ComboBox ItemsSource="{Binding Categories}"
+                              SelectedItem="{Binding SelectedCategory}"
+                              HorizontalAlignment="Stretch"
+                              MaxDropDownHeight="380"
+                              ToolTip.Tip="{DynamicResource Browse.CategoryTooltip}"
+                              AutomationProperties.Name="{DynamicResource Browse.Category}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource Icon.Cube}" Classes="small muted" />
+                        <TextBlock Text="{DynamicResource Browse.MinecraftVersion}" Classes="section-label" />
+                    </StackPanel>
+                    <ComboBox ItemsSource="{Binding MinecraftVersions}"
+                              SelectedItem="{Binding SelectedMinecraftVersion}"
+                              HorizontalAlignment="Stretch"
+                              MaxDropDownHeight="380"
+                              ToolTip.Tip="{DynamicResource Browse.MinecraftVersionTooltip}"
+                              AutomationProperties.Name="{DynamicResource Browse.MinecraftVersion}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource Icon.Lightning}" Classes="small muted" />
+                        <TextBlock Text="{DynamicResource Browse.ModLoader}" Classes="section-label" />
+                    </StackPanel>
+                    <ComboBox ItemsSource="{Binding ModLoaders}"
+                              SelectedItem="{Binding SelectedModLoader}"
+                              HorizontalAlignment="Stretch"
+                              ToolTip.Tip="{DynamicResource Browse.ModLoaderTooltip}"
+                              AutomationProperties.Name="{DynamicResource Browse.ModLoader}" />
+                </StackPanel>
+            </Grid>
+
+            <controls:ErrorBanner Grid.Row="3" Margin="0,0,0,12" />
+
+            <!-- Results header -->
+            <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,12">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{DynamicResource Browse.Results}" Classes="heading" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding ActiveFiltersSummary}"
+                               Classes="muted caption"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border Grid.Column="1" Classes="chip" IsVisible="{Binding HasResults}">
+                    <TextBlock Text="{Binding ResultCountLabel}" />
                 </Border>
             </Grid>
 
-            <Border Grid.Column="1"
-                    BorderBrush="{DynamicResource HairlineBrush}"
-                    BorderThickness="1,0,0,0"
-                    Padding="24,0,0,0">
-                <Panel>
-                    <ScrollViewer IsVisible="{Binding HasSelectedModpack}"
-                                  HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Spacing="16">
-                            <TextBlock Text="{DynamicResource Browse.SelectedPack}"
-                                       Classes="muted"
-                                       FontSize="{StaticResource FontSizeLabel}" />
-
-                            <Border Width="96"
-                                    Height="96"
-                                    HorizontalAlignment="Left"
-                                    CornerRadius="{StaticResource RadiusCard}"
-                                    ClipToBounds="True"
-                                    Background="{DynamicResource PanelBackgroundBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="1">
-                                <Panel>
-                                    <TextBlock Text="{Binding SelectedModpack.Initials}"
-                                               FontSize="24"
-                                               FontWeight="Bold"
-                                               Classes="muted"
-                                               Opacity="0.45"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"
-                                               IsVisible="{Binding !SelectedModpack.HasArtwork}" />
-                                    <Image Source="{Binding SelectedModpack.Artwork}"
-                                           Stretch="Uniform"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           MaxWidth="84"
-                                           MaxHeight="84"
-                                           IsVisible="{Binding SelectedModpack.HasArtwork}" />
-                                </Panel>
+            <!-- Results -->
+            <Panel Grid.Row="5">
+                <ListBox x:Name="ModpackResultsList"
+                         Classes="cards"
+                         ItemsSource="{Binding Modpacks}"
+                         SelectedItem="{Binding SelectedModpack}"
+                         IsVisible="{Binding HasResults}"
+                         Margin="0,0,-14,0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="{DynamicResource Browse.Results}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="items:ModpackCardViewModel">
+                            <Border Classes="result-card" Width="200" Padding="8">
+                                <StackPanel Spacing="10">
+                                    <Border Height="132" CornerRadius="10" ClipToBounds="True">
+                                        <controls:Artwork Source="{Binding Artwork}"
+                                                          Initials="{Binding Initials}"
+                                                          InitialsFontSize="36"
+                                                          CornerRadius="10" />
+                                    </Border>
+                                    <StackPanel Spacing="3" Margin="4,0">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="13.5"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding AuthorLabel}"
+                                                   Classes="muted label"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="4,0,4,4">
+                                        <Border Classes="chip" Padding="7,2">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <PathIcon Data="{StaticResource Icon.Download}" />
+                                                <TextBlock Text="{Binding DownloadCountLabel}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel Grid.Column="1"
+                                                    Orientation="Horizontal"
+                                                    Spacing="4"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center">
+                                            <PathIcon Data="{StaticResource Icon.Cube}" Classes="small muted" />
+                                            <TextBlock Text="{Binding MinecraftVersion}"
+                                                       Classes="muted label"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
                             </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
 
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="{Binding SelectedModpack.Name}"
-                                           FontSize="18"
-                                           FontWeight="SemiBold"
-                                           TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding SelectedModpack.AuthorLabel}"
-                                           Classes="muted"
-                                           FontSize="12" />
-                            </StackPanel>
+                <StackPanel Spacing="14"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding ShowLoadingResults}">
+                    <Panel Width="72" Height="72" HorizontalAlignment="Center">
+                        <Ellipse Fill="{DynamicResource PortalGlowBrush}" />
+                        <PathIcon Data="{StaticResource Icon.Compass}" Classes="hero accent" />
+                    </Panel>
+                    <ProgressBar Classes="thin" Width="160" IsIndeterminate="True" />
+                    <TextBlock Text="{Binding LoadingResultsLabel}"
+                               Classes="secondary"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
 
-                            <TextBlock Text="{Binding SelectedModpack.Summary}"
-                                       Classes="secondary"
-                                       FontSize="13"
-                                       TextWrapping="Wrap" />
+                <controls:EmptyState Title="{DynamicResource Browse.NoResultsTitle}"
+                                     Message="{DynamicResource Browse.NoResultsMessage}"
+                                     Icon="{StaticResource Icon.Search}"
+                                     VerticalAlignment="Top"
+                                     IsVisible="{Binding ShowEmptyResults}" />
+            </Panel>
 
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="{Binding SelectedModpack.MinecraftVersionLabel}"
-                                           Classes="muted"
-                                           FontSize="11" />
-                                <TextBlock Text="{Binding SelectedModpack.Category}"
-                                           Classes="muted"
-                                           FontSize="11" />
-                                <TextBlock Text="{Binding SelectedModpack.DownloadCountLabel}"
-                                           Classes="muted"
-                                           FontSize="11" />
-                            </StackPanel>
-
-                            <StackPanel Spacing="8">
-                                <Button Command="{Binding InstallCommand}"
-                                        Classes="primary"
-                                        Content="{DynamicResource Browse.InstallToHome}"
-                                        HorizontalAlignment="Stretch"
-                                        MinHeight="40"
-                                        ToolTip.Tip="{DynamicResource Browse.InstallToHomeTooltip}"
-                                        AutomationProperties.Name="Install pack" />
-                                <Button Command="{Binding ShowOverviewCommand}"
-                                        Classes="ghost"
-                                        Content="{DynamicResource Browse.ReadFullOverview}"
-                                        HorizontalAlignment="Stretch"
-                                        MinHeight="36"
-                                        ToolTip.Tip="{DynamicResource Browse.ReadOverviewTooltip}"
-                                        AutomationProperties.Name="Read overview" />
-                                <Button Command="{Binding CancelInstallCommand}"
-                                        Content="{DynamicResource Browse.CancelInstallation}"
-                                        HorizontalAlignment="Stretch"
-                                        IsVisible="{Binding CanCancelInstall}" />
-                                <Button Command="{Binding OpenInBrowserCommand}"
-                                        Classes="ghost"
-                                        Content="{Binding ViewOnProviderLabel}"
-                                        HorizontalAlignment="Left"
-                                        Padding="0" />
-                                <ProgressBar Height="2"
-                                             IsIndeterminate="True"
-                                             IsVisible="{Binding IsLoadingOverview}" />
-                            </StackPanel>
+            <Border Grid.Row="6"
+                    Padding="0,12,0,0"
+                    IsVisible="{Binding CanLoadMore}">
+                <Panel>
+                    <ProgressBar Classes="thin"
+                                 Width="140"
+                                 IsIndeterminate="True"
+                                 HorizontalAlignment="Center"
+                                 IsVisible="{Binding IsLoadingMore}" />
+                    <Button Classes="secondary"
+                            Command="{Binding LoadMoreCommand}"
+                            HorizontalAlignment="Center"
+                            IsVisible="{Binding !IsLoadingMore}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.ChevronDown}" />
+                            <TextBlock Text="{DynamicResource Browse.LoadMore}" />
                         </StackPanel>
-                    </ScrollViewer>
-
-                    <StackPanel Spacing="8"
-                                Margin="12"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding !HasSelectedModpack}">
-                        <TextBlock Text="{DynamicResource Browse.PickPackTitle}"
-                                   FontSize="16"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="{DynamicResource Browse.PickPackMessage}"
-                                   Classes="secondary"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap"
-                                   MaxWidth="240" />
-                    </StackPanel>
+                    </Button>
                 </Panel>
             </Border>
         </Grid>
+
+        <!-- ═══════════ Inspector ═══════════ -->
+        <Border Grid.Column="1"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="1,0,0,0">
+            <Panel>
+                <ScrollViewer IsVisible="{Binding HasSelectedModpack}"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <!-- Banner -->
+                        <Panel Height="210" ClipToBounds="True">
+                            <controls:Artwork Source="{Binding SelectedModpack.Artwork}"
+                                              Initials="{Binding SelectedModpack.Initials}"
+                                              InitialsFontSize="120"
+                                              Opacity="0.75"
+                                              RenderTransform="scale(1.4)"
+                                              IsHitTestVisible="False">
+                                <controls:Artwork.Effect>
+                                    <BlurEffect Radius="44" />
+                                </controls:Artwork.Effect>
+                            </controls:Artwork>
+                            <Border Background="{DynamicResource PanelFadeBrush}" IsHitTestVisible="False" />
+                            <Border Width="112"
+                                    Height="112"
+                                    CornerRadius="18"
+                                    Margin="24,0,0,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Bottom"
+                                    BoxShadow="{StaticResource ShadowRaised}">
+                                <controls:Artwork Source="{Binding SelectedModpack.Artwork}"
+                                                  Initials="{Binding SelectedModpack.Initials}"
+                                                  InitialsFontSize="32"
+                                                  CornerRadius="18" />
+                            </Border>
+                        </Panel>
+
+                        <StackPanel Spacing="16" Margin="24,18,24,28">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{DynamicResource Browse.SelectedPack}" Classes="section-label accent" />
+                                <TextBlock Text="{Binding SelectedModpack.Name}"
+                                           Classes="title"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding SelectedModpack.AuthorLabel}" Classes="muted caption" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="8">
+                                <Button Classes="play"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Command="{Binding InstallCommand}"
+                                        ToolTip.Tip="{DynamicResource Browse.InstallToHomeTooltip}"
+                                        AutomationProperties.Name="{DynamicResource Browse.InstallToHome}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{StaticResource Icon.Download}" />
+                                        <TextBlock Text="{DynamicResource Browse.InstallToHome}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="danger"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Command="{Binding CancelInstallCommand}"
+                                        IsVisible="{Binding CanCancelInstall}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Stop}" />
+                                        <TextBlock Text="{DynamicResource Browse.CancelInstallation}" />
+                                    </StackPanel>
+                                </Button>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Button Classes="secondary"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Command="{Binding ShowOverviewCommand}"
+                                            ToolTip.Tip="{DynamicResource Browse.ReadOverviewTooltip}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Document}" />
+                                            <TextBlock Text="{DynamicResource Browse.ReadFullOverview}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Grid.Column="1"
+                                            Classes="secondary icon"
+                                            Command="{Binding OpenInBrowserCommand}"
+                                            ToolTip.Tip="{Binding ViewOnProviderLabel}"
+                                            AutomationProperties.Name="{Binding ViewOnProviderLabel}">
+                                        <PathIcon Data="{StaticResource Icon.OpenExternal}" />
+                                    </Button>
+                                </Grid>
+                                <ProgressBar Classes="thin"
+                                             IsIndeterminate="True"
+                                             IsVisible="{Binding IsLoadingOverview}" />
+                            </StackPanel>
+
+                            <Border Classes="divider" />
+
+                            <TextBlock Text="{Binding SelectedModpack.Summary}"
+                                       Classes="secondary"
+                                       LineHeight="20"
+                                       TextWrapping="Wrap" />
+
+                            <Border Classes="card compact">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Border Classes="icon-badge neutral" Width="30" Height="30" CornerRadius="8">
+                                            <PathIcon Data="{StaticResource Icon.Cube}" Classes="small" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource Browse.MinecraftVersion}" Classes="muted label" />
+                                            <TextBlock Text="{Binding SelectedModpack.MinecraftVersionLabel}" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Border Classes="icon-badge neutral" Width="30" Height="30" CornerRadius="8">
+                                            <PathIcon Data="{StaticResource Icon.Filter}" Classes="small" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource Browse.Category}" Classes="muted label" />
+                                            <TextBlock Text="{Binding SelectedModpack.Category}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Border Classes="icon-badge neutral" Width="30" Height="30" CornerRadius="8">
+                                            <PathIcon Data="{StaticResource Icon.Download}" Classes="small" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource Browse.Downloads}" Classes="muted label" />
+                                            <TextBlock Text="{Binding SelectedModpack.DownloadCountLabel}" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <StackPanel Spacing="12"
+                            Margin="32"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding !HasSelectedModpack}">
+                    <Panel Width="88" Height="88" HorizontalAlignment="Center">
+                        <Ellipse Fill="{DynamicResource PortalGlowBrush}" />
+                        <Border Classes="icon-badge large portal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource Icon.Compass}" Classes="large" />
+                        </Border>
+                    </Panel>
+                    <TextBlock Text="{DynamicResource Browse.PickPackTitle}"
+                               Classes="heading"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="{DynamicResource Browse.PickPackMessage}"
+                               Classes="secondary caption"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               MaxWidth="260" />
+                </StackPanel>
+            </Panel>
+        </Border>
     </Grid>
 </views:InitializableUserControl>

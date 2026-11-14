@@ -3,36 +3,58 @@
         xmlns:views="using:MinePortal.Views.Dialogs"
         x:Class="MinePortal.Views.Dialogs.ConfirmInstanceDeletionWindow"
         x:DataType="views:ConfirmInstanceDeletionWindow"
-        Width="440"
+        Width="480"
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Title="{DynamicResource Dialog.DeleteInstance.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
         Icon="avares://MinePortal/Assets/mineportal-mark.ico">
-    <Border Classes="card" Margin="16">
-        <StackPanel Spacing="14">
-            <TextBlock Text="{DynamicResource Dialog.DeleteInstance.Heading}"
-                       Classes="title"
-                       FontWeight="SemiBold" />
-            <TextBlock Text="{Binding RemoveQuestion}"
-                       TextWrapping="Wrap"
-                       FontWeight="SemiBold"
-                       Classes="body" />
-            <TextBlock Text="{DynamicResource Dialog.DeleteInstance.Warning}"
-                       Classes="secondary body"
-                       TextWrapping="Wrap" />
+    <StackPanel>
+        <Border Height="4" Background="{DynamicResource ErrorBrush}" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="26,24,26,22">
+            <Border Classes="icon-badge large error" VerticalAlignment="Top">
+                <PathIcon Data="{StaticResource Icon.Delete}" Classes="large" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="8">
+                <TextBlock Text="{DynamicResource Dialog.DeleteInstance.Heading}"
+                           Classes="heading"
+                           FontSize="18" />
+                <TextBlock Text="{Binding RemoveQuestion}"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <Border Classes="inset" Margin="0,4,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <PathIcon Data="{StaticResource Icon.Alert}" Classes="small warning" />
+                        <TextBlock Text="{DynamicResource Dialog.DeleteInstance.Warning}"
+                                   Classes="secondary caption"
+                                   TextWrapping="Wrap"
+                                   MaxWidth="330" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+        <Border Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="20,14">
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Spacing="{StaticResource ToolbarSpacing}">
                 <Button Classes="secondary"
+                        MinWidth="96"
+                        HorizontalContentAlignment="Center"
                         Click="Cancel_OnClick"
                         Content="{DynamicResource Common.Cancel}" />
                 <Button Classes="danger"
-                        Click="Delete_OnClick"
-                        Content="{DynamicResource Dialog.DeleteInstance.Confirm}"
-                        FontWeight="SemiBold" />
+                        MinWidth="110"
+                        Click="Delete_OnClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.Delete}" />
+                        <TextBlock Text="{DynamicResource Dialog.DeleteInstance.Confirm}" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
-        </StackPanel>
-    </Border>
+        </Border>
+    </StackPanel>
 </Window>

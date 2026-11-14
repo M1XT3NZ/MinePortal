@@ -1,23 +1,44 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Type ramp (Inter) -->
+    <FontFamily x:Key="AppFontFamily">fonts:Inter#Inter, Segoe UI, San Francisco, Ubuntu, sans-serif</FontFamily>
+    <x:Double x:Key="FontSizeDisplay">34</x:Double>
     <x:Double x:Key="FontSizeTitleLarge">28</x:Double>
     <x:Double x:Key="FontSizeTitle">22</x:Double>
     <x:Double x:Key="FontSizeHeading">16</x:Double>
     <x:Double x:Key="FontSizeBody">13</x:Double>
     <x:Double x:Key="FontSizeCaption">12</x:Double>
     <x:Double x:Key="FontSizeLabel">11</x:Double>
+    <x:Double x:Key="FontSizeEyebrow">10.5</x:Double>
 
-    <Thickness x:Key="PagePadding">32,24</Thickness>
-    <x:Double x:Key="SectionSpacing">14</x:Double>
-    <Thickness x:Key="CardPadding">14</Thickness>
-    <Thickness x:Key="CardPaddingCompact">12,10</Thickness>
-    <Thickness x:Key="ListRowPadding">12,10</Thickness>
-    <Thickness x:Key="ShellHeaderPadding">24,10</Thickness>
+    <!-- Spacing -->
+    <Thickness x:Key="PagePadding">32,28,32,24</Thickness>
+    <Thickness x:Key="PageGutter">32,0</Thickness>
+    <x:Double x:Key="SectionSpacing">20</x:Double>
+    <x:Double x:Key="StackSpacing">12</x:Double>
     <x:Double x:Key="ToolbarSpacing">8</x:Double>
+    <Thickness x:Key="CardPadding">20</Thickness>
+    <Thickness x:Key="CardPaddingCompact">14,12</Thickness>
+    <Thickness x:Key="ListRowPadding">14,12</Thickness>
 
-    <CornerRadius x:Key="RadiusCard">4</CornerRadius>
-    <CornerRadius x:Key="RadiusControl">3</CornerRadius>
-    <CornerRadius x:Key="RadiusBadge">2</CornerRadius>
-    <CornerRadius x:Key="RadiusSegment">3</CornerRadius>
-    <CornerRadius x:Key="RadiusTile">4</CornerRadius>
+    <!-- Shape -->
+    <CornerRadius x:Key="RadiusSmall">6</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">10</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">14</CornerRadius>
+    <CornerRadius x:Key="RadiusHero">20</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+    <!-- Fluent shape overrides so built-in controls match -->
+    <CornerRadius x:Key="ControlCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+
+    <!-- Elevation -->
+    <BoxShadows x:Key="ShadowCard">0 1 2 0 #1A000000</BoxShadows>
+    <BoxShadows x:Key="ShadowRaised">0 12 32 -8 #66000000</BoxShadows>
+    <BoxShadows x:Key="ShadowGlow">0 8 28 -6 #808B5CF6</BoxShadows>
+
+    <!-- Layout -->
+    <x:Double x:Key="SidebarExpandedWidth">248</x:Double>
+    <x:Double x:Key="LibraryCardWidth">204</x:Double>
+    <x:Double x:Key="ReadableWidth">820</x:Double>
 </ResourceDictionary>

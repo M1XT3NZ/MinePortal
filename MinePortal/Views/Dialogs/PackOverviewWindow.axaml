@@ -3,8 +3,8 @@
         xmlns:views="using:MinePortal.Views.Dialogs"
         x:Class="MinePortal.Views.Dialogs.PackOverviewWindow"
         x:DataType="views:PackOverviewWindow"
-        Width="720"
-        Height="640"
+        Width="760"
+        Height="680"
         MinWidth="520"
         MinHeight="420"
         CanResize="True"
@@ -12,27 +12,28 @@
         Title="{Binding Title}"
         Background="{DynamicResource AppBackgroundBrush}"
         Icon="avares://MinePortal/Assets/mineportal-mark.ico">
-    <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
-        <StackPanel Spacing="6">
-            <TextBlock Text="{Binding PackName}"
-                       FontSize="{StaticResource FontSizeTitle}"
-                       FontWeight="SemiBold"
-                       TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Summary}"
-                       Classes="secondary"
-                       TextWrapping="Wrap"
-                       IsVisible="{Binding HasSummary}" />
-        </StackPanel>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="26,24,26,16">
+            <Border Classes="icon-badge large portal" VerticalAlignment="Top">
+                <PathIcon Data="{StaticResource Icon.Document}" Classes="large" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Text="{DynamicResource Dialog.PackOverview.OverviewHeading}" Classes="section-label accent" />
+                <TextBlock Text="{Binding PackName}"
+                           Classes="title"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Summary}"
+                           Classes="secondary caption"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasSummary}" />
+            </StackPanel>
+        </Grid>
 
-        <TextBlock Grid.Row="1"
-                   Text="{DynamicResource Dialog.PackOverview.OverviewHeading}"
-                   FontWeight="SemiBold"
-                   FontSize="13" />
-
-        <Border Grid.Row="2"
+        <Border Grid.Row="1"
+                Margin="20,0,20,16"
                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="1"
-                CornerRadius="{StaticResource RadiusControl}"
+                CornerRadius="{StaticResource RadiusCard}"
                 ClipToBounds="True"
                 Background="{DynamicResource PanelBackgroundBrush}">
             <Panel>
@@ -40,34 +41,47 @@
                                HorizontalAlignment="Stretch"
                                VerticalAlignment="Stretch"
                                IsVisible="{Binding !ShowPlainFallback}" />
-                <ScrollViewer IsVisible="{Binding ShowPlainFallback}"
-                              Padding="16">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="{DynamicResource Dialog.PackOverview.WebViewFallback}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding PlainTextOverview}"
-                                   Classes="secondary"
-                                   TextWrapping="Wrap" />
+                <ScrollViewer IsVisible="{Binding ShowPlainFallback}" Padding="22">
+                    <StackPanel Spacing="12">
+                        <Border Classes="inset">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{StaticResource Icon.Alert}" Classes="small muted" />
+                                <TextBlock Text="{DynamicResource Dialog.PackOverview.WebViewFallback}"
+                                           Classes="muted caption"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <SelectableTextBlock Text="{Binding PlainTextOverview}"
+                                             Foreground="{DynamicResource SecondaryTextBrush}"
+                                             LineHeight="21"
+                                             TextWrapping="Wrap" />
                     </StackPanel>
                 </ScrollViewer>
             </Panel>
         </Border>
 
-        <StackPanel Grid.Row="3"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Spacing="8">
-            <Button Classes="ghost"
-                    Click="OpenWebsite_OnClick"
-                    Content="{DynamicResource Dialog.PackOverview.OpenInBrowser}"
-                    IsVisible="{Binding CanOpenWebsite}"
-                    MinWidth="120" />
-            <Button Classes="primary"
-                    Click="Close_OnClick"
-                    Content="{DynamicResource Common.Close}"
-                    MinWidth="96" />
-        </StackPanel>
+        <Border Grid.Row="2"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="20,14">
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="8">
+                <Button Classes="ghost"
+                        Click="OpenWebsite_OnClick"
+                        IsVisible="{Binding CanOpenWebsite}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.OpenExternal}" />
+                        <TextBlock Text="{DynamicResource Dialog.PackOverview.OpenInBrowser}" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="primary"
+                        MinWidth="96"
+                        HorizontalContentAlignment="Center"
+                        Click="Close_OnClick"
+                        Content="{DynamicResource Common.Close}" />
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

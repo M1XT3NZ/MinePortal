@@ -8,49 +8,58 @@
         MinHeight="560"
         CanResize="True"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource AppBackgroundBrush}">
+        Background="{DynamicResource AppBackgroundBrush}"
+        Icon="avares://MinePortal/Assets/mineportal-mark.ico">
     <Grid RowDefinitions="Auto,*,Auto">
-        <Border Padding="22,18"
-                Background="{DynamicResource SidebarBackgroundBrush}">
-            <Grid ColumnDefinitions="Auto,*"
-                  ColumnSpacing="14">
-                <Border Width="42"
-                        Height="42"
-                        Classes="icon-surface">
-                    <TextBlock Text="M"
-                               FontSize="22"
-                               FontWeight="Bold"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               Classes="secondary" />
+        <Border Padding="24,18"
+                Background="{DynamicResource SidebarBackgroundBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                <Border Classes="icon-badge large portal">
+                    <PathIcon Data="{StaticResource Icon.Microsoft}" Classes="large" />
                 </Border>
-                <StackPanel Grid.Column="1"
-                            Spacing="2"
-                            VerticalAlignment="Center">
-                    <TextBlock Text="{DynamicResource Dialog.MicrosoftLogin.Heading}"
-                               FontSize="20"
-                               FontWeight="SemiBold" />
+                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Dialog.MicrosoftLogin.Heading}" Classes="title" />
                     <TextBlock Text="{DynamicResource Dialog.MicrosoftLogin.Subtitle}"
-                               Classes="secondary"
+                               Classes="secondary caption"
                                TextWrapping="Wrap" />
                 </StackPanel>
+                <Border Grid.Column="2" Classes="chip success" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource Icon.CheckCircle}" />
+                        <TextBlock Text="{DynamicResource Dialog.MicrosoftLogin.Secure}" />
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
 
         <Border Grid.Row="1"
+                Margin="16"
+                CornerRadius="{StaticResource RadiusCard}"
+                ClipToBounds="True"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="1"
                 Background="{DynamicResource PanelBackgroundBrush}">
             <NativeWebView x:Name="LoginWebView" />
         </Border>
 
         <Border Grid.Row="2"
-                Padding="18,14"
-                Background="{DynamicResource SidebarBackgroundBrush}">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{DynamicResource Dialog.MicrosoftLogin.FooterHint}"
-                           Classes="muted"
+                Padding="24,14"
+                Background="{DynamicResource SidebarBackgroundBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <PathIcon Data="{StaticResource Icon.Help}" Classes="small muted" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="{DynamicResource Dialog.MicrosoftLogin.FooterHint}"
+                           Classes="muted caption"
                            VerticalAlignment="Center"
                            TextWrapping="Wrap" />
-                <Button Grid.Column="1"
+                <Button Grid.Column="2"
+                        Classes="secondary"
+                        MinWidth="96"
+                        HorizontalContentAlignment="Center"
                         Content="{DynamicResource Common.Cancel}"
                         Click="CancelButton_OnClick" />
             </Grid>

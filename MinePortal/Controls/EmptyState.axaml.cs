@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 
 namespace MinePortal.Controls;
 
@@ -14,9 +15,24 @@ public partial class EmptyState : UserControl
     public static readonly StyledProperty<object?> ActionsProperty =
         AvaloniaProperty.Register<EmptyState, object?>(nameof(Actions));
 
+    public static readonly StyledProperty<Geometry?> IconProperty =
+        AvaloniaProperty.Register<EmptyState, Geometry?>(nameof(Icon));
+
     public EmptyState()
     {
         InitializeComponent();
+        if (Icon is null
+            && Application.Current?.TryGetResource("Icon.Sparkles", Application.Current.ActualThemeVariant, out var resource) == true
+            && resource is Geometry geometry)
+        {
+            Icon = geometry;
+        }
+    }
+
+    public Geometry? Icon
+    {
+        get => GetValue(IconProperty);
+        set => SetValue(IconProperty, value);
     }
 
     public string? Title

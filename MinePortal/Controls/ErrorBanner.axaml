@@ -3,26 +3,28 @@
              xmlns:vm="using:MinePortal.ViewModels.Shell"
              x:Class="MinePortal.Controls.ErrorBanner"
              x:DataType="vm:PageViewModelBase">
-    <Border Padding="14,10"
-            CornerRadius="8"
-            Background="{DynamicResource CardBackgroundBrush}"
-            BorderBrush="{DynamicResource ErrorBrush}"
+    <Border Padding="14,10,10,10"
+            CornerRadius="{StaticResource RadiusControl}"
+            Background="{DynamicResource ErrorSoftBrush}"
+            BorderBrush="{DynamicResource ErrorBorderBrush}"
             BorderThickness="1"
             IsVisible="{Binding HasError}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-            <TextBlock Text="!"
-                       Classes="error"
-                       FontWeight="Bold"
-                       VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1"
-                       Text="{Binding ErrorMessage}"
-                       Classes="secondary"
-                       TextWrapping="Wrap"
-                       VerticalAlignment="Center" />
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <PathIcon Data="{StaticResource Icon.Alert}"
+                      Classes="error"
+                      VerticalAlignment="Center" />
+            <SelectableTextBlock Grid.Column="1"
+                                 Text="{Binding ErrorMessage}"
+                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                 TextWrapping="Wrap"
+                                 VerticalAlignment="Center" />
             <Button Grid.Column="2"
                     Command="{Binding DismissErrorCommand}"
-                    Classes="ghost"
-                    Content="Dismiss" />
+                    Classes="ghost icon small"
+                    ToolTip.Tip="{DynamicResource Common.Dismiss}"
+                    AutomationProperties.Name="{DynamicResource Common.Dismiss}">
+                <PathIcon Data="{StaticResource Icon.Close}" Classes="small" />
+            </Button>
         </Grid>
     </Border>
 </UserControl>

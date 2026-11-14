@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 
 namespace MinePortal.Views.Dialogs;
 
@@ -26,6 +27,14 @@ public partial class ConfirmActionWindow : Window
         DataContext = this;
 
         ConfirmButton.Classes.Add(destructive ? "danger" : "primary");
+        if (destructive)
+        {
+            IconBadge.Classes.Add("error");
+            if (this.TryFindResource("Icon.Alert", out var resource) && resource is Geometry alert)
+            {
+                BadgeIcon.Data = alert;
+            }
+        }
     }
 
     public string Heading { get; }

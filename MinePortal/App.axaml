@@ -14,16 +14,23 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://MinePortal/Styles/Colors.axaml" />
                 <ResourceInclude Source="avares://MinePortal/Styles/Tokens.axaml" />
+                <ResourceInclude Source="avares://MinePortal/Styles/Icons.axaml" />
                 <ResourceInclude Source="avares://MinePortal/Assets/Localization/Strings.en.axaml" />
             </ResourceDictionary.MergedDictionaries>
-            <converters:BooleanToSelectionBrushConverter x:Key="NavSelectionBrushConverter" />
-            <converters:BooleanToOpacityConverter x:Key="BooleanToOpacityConverter" />
             <converters:InitialsConverter x:Key="InitialsConverter" />
+            <converters:NavigationIconConverter x:Key="NavigationIconConverter" />
+            <converters:SortModeLabelConverter x:Key="SortModeLabelConverter" />
+            <converters:DownloadStatusBrushConverter x:Key="DownloadStatusBrushConverter" />
         </ResourceDictionary>
     </Application.Resources>
 
     <Application.Styles>
-        <FluentTheme />
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Dark" Accent="#8B5CF6" />
+                <ColorPaletteResources x:Key="Light" Accent="#7C3AED" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
         <StyleInclude Source="avares://MinePortal/Styles/Controls.axaml" />
     </Application.Styles>
 </Application>

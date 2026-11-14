@@ -21,24 +21,27 @@ public static class OverviewHtmlDocument
                      html, body {
                        margin: 0;
                        padding: 0;
-                       background: #141414;
-                       color: #EAEAEA;
-                       font-family: Segoe UI, sans-serif;
+                       background: #13151D;
+                       color: #D7D9E4;
+                       font-family: Inter, Segoe UI, sans-serif;
                        font-size: 14px;
                        line-height: 1.5;
                        overflow-x: hidden;
                      }
-                     body { padding: 16px; box-sizing: border-box; max-width: 100%; }
-                     a { color: #EAEAEA; text-decoration: underline; }
-                     h1, h2, h3, h4 { color: #FFFFFF; font-weight: 600; }
+                     body { padding: 20px 24px; box-sizing: border-box; max-width: 100%; }
+                     img { border-radius: 10px; }
+                     code { background: #1D2030; border-radius: 6px; padding: 1px 6px; }
+                     hr { border: 0; border-top: 1px solid #262A3B; }
+                     a { color: #C4B5FD; text-decoration: none; border-bottom: 1px solid #5B4A9E; }
+                     h1, h2, h3, h4 { color: #FFFFFF; font-weight: 650; letter-spacing: -0.01em; }
                      .patch-notes-heading {
                        margin-top: 28px;
                        padding-top: 16px;
-                       border-top: 1px solid #2E2E2E;
+                       border-top: 1px solid #262A3B;
                        font-size: 16px;
                        letter-spacing: 0.04em;
                        text-transform: uppercase;
-                       color: #A3A3A3;
+                       color: #A78BFA;
                      }
                      {{ImageFitCssRule}}
                      table { max-width: 100% !important; width: 100% !important; table-layout: fixed; }

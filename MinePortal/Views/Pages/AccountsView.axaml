@@ -6,169 +6,227 @@
                                 xmlns:vm="using:MinePortal.ViewModels.Pages"
                                 x:Class="MinePortal.Views.Pages.AccountsView"
                                 x:DataType="vm:AccountsViewModel">
-    <Grid RowDefinitions="Auto,Auto,*"
-          RowSpacing="{StaticResource SectionSpacing}"
-          Margin="{StaticResource PagePadding}">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <StackPanel Spacing="4">
-                <TextBlock Text="{DynamicResource Accounts.Title}"
-                           Classes="brand"
-                           FontSize="{StaticResource FontSizeTitle}" />
-                <TextBlock Text="{DynamicResource Accounts.Subtitle}"
-                           Classes="secondary"
-                           FontSize="13" />
+    <Grid RowDefinitions="Auto,Auto,*" Margin="{StaticResource PagePadding}">
+
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,20">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{DynamicResource Accounts.Eyebrow}" Classes="eyebrow accent" />
+                <TextBlock Text="{DynamicResource Accounts.Title}" Classes="title-large" />
+                <TextBlock Text="{DynamicResource Accounts.Subtitle}" Classes="secondary caption" Margin="0,2,0,0" />
             </StackPanel>
             <StackPanel Grid.Column="1"
                         Orientation="Horizontal"
-                        Spacing="8"
-                        VerticalAlignment="Center">
-                <ProgressBar Width="48"
-                             Height="3"
+                        Spacing="10"
+                        VerticalAlignment="Bottom">
+                <ProgressBar Classes="thin"
+                             Width="48"
                              IsIndeterminate="True"
                              IsVisible="{Binding IsBusy}" />
                 <TextBlock Text="{Binding StatusMessage}"
                            Classes="muted caption"
                            VerticalAlignment="Center"
-                           MaxWidth="280"
+                           MaxWidth="320"
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>
         </Grid>
 
-        <controls:ErrorBanner Grid.Row="1" />
+        <controls:ErrorBanner Grid.Row="1" Margin="0,0,0,14" />
 
-        <ScrollViewer Grid.Row="2"
-                      HorizontalScrollBarVisibility="Disabled">
-            <StackPanel MaxWidth="560"
-                        Spacing="20"
-                        HorizontalAlignment="Left">
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel MaxWidth="720" Spacing="18" HorizontalAlignment="Left">
 
-                <!-- Signed out -->
-                <StackPanel Spacing="14"
-                            IsVisible="{Binding !HasAccount}">
-                    <TextBlock Text="{DynamicResource Accounts.NotSignedIn}"
-                               FontSize="18"
-                               FontWeight="SemiBold" />
-                    <TextBlock Text="{DynamicResource Accounts.SignInHint}"
-                               Classes="secondary"
-                               FontSize="13"
-                               TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button Command="{Binding LoginCommand}"
-                                Classes="primary"
-                                Content="{DynamicResource Nav.SignInMicrosoft}"
-                                MinHeight="40"
-                                AutomationProperties.Name="Sign in with Microsoft" />
-                        <Button Command="{Binding OpenSupportCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Accounts.GetHelp}"
-                                ToolTip.Tip="{DynamicResource Accounts.GetHelpTooltip}" />
-                    </StackPanel>
-                </StackPanel>
-
-                <!-- Signed in -->
-                <StackPanel Spacing="16"
-                            IsVisible="{Binding HasAccount}">
-                    <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
-                        <Border Width="88"
-                                Height="88"
-                                CornerRadius="{StaticResource RadiusCard}"
-                                ClipToBounds="True"
-                                Background="{DynamicResource PanelBackgroundBrush}"
-                                BorderBrush="{DynamicResource HairlineBrush}"
-                                BorderThickness="1">
-                            <Panel>
-                                <TextBlock Text="{Binding AvatarInitials}"
-                                           FontSize="26"
-                                           FontWeight="Bold"
-                                           Classes="muted"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           IsVisible="{Binding !HasMinecraftHead}" />
-                                <Image Source="{Binding MinecraftHead}"
-                                       Stretch="Uniform"
-                                       RenderOptions.BitmapInterpolationMode="None"
-                                       IsVisible="{Binding HasMinecraftHead}" />
-                            </Panel>
-                        </Border>
-
-                        <StackPanel Grid.Column="1"
-                                    Spacing="6"
+                <!-- ═══════════ Signed out ═══════════ -->
+                <Border Classes="card glow"
+                        Padding="32"
+                        IsVisible="{Binding !HasAccount}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28">
+                        <Panel Width="104" Height="104" VerticalAlignment="Top">
+                            <Ellipse Fill="{DynamicResource PortalGlowBrush}" />
+                            <Border Classes="icon-badge large portal"
+                                    Width="64"
+                                    Height="64"
+                                    HorizontalAlignment="Center"
                                     VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Username}"
-                                       FontSize="22"
-                                       FontWeight="SemiBold"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding AccountStateLabel}"
-                                       Classes="secondary"
-                                       FontSize="13" />
-                            <TextBlock Text="{Binding AccountSummary}"
-                                       Classes="muted"
-                                       FontSize="12"
-                                       TextWrapping="Wrap"
-                                       IsVisible="{Binding NeedsReauthentication}" />
+                                <PathIcon Data="{StaticResource Icon.Microsoft}" Classes="large" />
+                            </Border>
+                        </Panel>
+                        <StackPanel Grid.Column="1" Spacing="14">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{DynamicResource Accounts.NotSignedIn}" Classes="title" />
+                                <TextBlock Text="{DynamicResource Accounts.SignInHint}"
+                                           Classes="secondary"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource Icon.Server}" Classes="small accent" />
+                                    <TextBlock Text="{DynamicResource Accounts.Benefit.Online}" Classes="secondary caption" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource Icon.Account}" Classes="small accent" />
+                                    <TextBlock Text="{DynamicResource Accounts.Benefit.Skin}" Classes="secondary caption" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <PathIcon Data="{StaticResource Icon.AccountPlus}" Classes="small accent" />
+                                    <TextBlock Text="{DynamicResource Accounts.Benefit.Multi}" Classes="secondary caption" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+                                <Button Classes="play"
+                                        Command="{Binding LoginCommand}"
+                                        AutomationProperties.Name="{DynamicResource Nav.SignInMicrosoft}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{StaticResource Icon.Microsoft}" />
+                                        <TextBlock Text="{DynamicResource Nav.SignInMicrosoft}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ghost"
+                                        Height="48"
+                                        Command="{Binding OpenSupportCommand}"
+                                        ToolTip.Tip="{DynamicResource Accounts.GetHelpTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Help}" />
+                                        <TextBlock Text="{DynamicResource Accounts.GetHelp}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                         </StackPanel>
                     </Grid>
+                </Border>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding LoginCommand}"
-                                Classes="primary"
-                                Content="{Binding PrimaryActionLabel}"
-                                MinHeight="36"
-                                AutomationProperties.Name="Refresh or re-authenticate" />
-                        <Button Command="{Binding SwitchAccountCommand}"
-                                Classes="secondary"
-                                Content="{DynamicResource Accounts.AddAccount}"
-                                MinHeight="36"
-                                ToolTip.Tip="{DynamicResource Accounts.AddAccountTooltip}" />
-                        <Button Command="{Binding LogoutCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Accounts.SignOut}"
-                                MinHeight="36" />
-                    </StackPanel>
-                </StackPanel>
-
-                <!-- Other saved accounts (only when more than one) -->
-                <StackPanel Spacing="10"
-                            IsVisible="{Binding ShowSavedAccountsList}">
-                    <Border BorderBrush="{DynamicResource HairlineBrush}"
-                            BorderThickness="0,1,0,0"
-                            Padding="0,16,0,0">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="{DynamicResource Accounts.SavedAccounts}"
-                                       FontSize="{StaticResource FontSizeHeading}"
-                                       FontWeight="SemiBold" />
-                            <ItemsControl ItemsSource="{Binding Accounts}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="models:Account">
-                                        <Grid ColumnDefinitions="*,Auto,Auto,Auto"
-                                              ColumnSpacing="8"
-                                              Margin="0,0,0,8">
-                                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Username}" FontWeight="SemiBold" />
-                                                <TextBlock Text="{DynamicResource Accounts.Active}"
-                                                           Classes="muted"
-                                                           FontSize="11"
-                                                           IsVisible="{Binding IsActive}" />
-                                            </StackPanel>
-                                            <Button Grid.Column="1"
-                                                    Content="{DynamicResource Accounts.Use}"
-                                                    Classes="ghost"
-                                                    Command="{Binding $parent[views:InitializableUserControl].((vm:AccountsViewModel)DataContext).SetActiveAccountCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    IsVisible="{Binding !IsActive}"
-                                                    Padding="10,5" />
-                                            <Button Grid.Column="3"
-                                                    Content="{DynamicResource Accounts.Remove}"
-                                                    Classes="ghost"
-                                                    Command="{Binding $parent[views:InitializableUserControl].((vm:AccountsViewModel)DataContext).RemoveAccountCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    Padding="10,5" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                <!-- ═══════════ Signed in ═══════════ -->
+                <Border Classes="card flush"
+                        ClipToBounds="True"
+                        IsVisible="{Binding HasAccount}">
+                    <StackPanel>
+                        <Panel Height="96">
+                            <Border Background="{DynamicResource PortalGradientBrush}" Opacity="0.85" />
+                            <Border Background="{DynamicResource PanelFadeBrush}" Opacity="0.6" />
+                        </Panel>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="22" Margin="28,-56,28,26">
+                            <Border Width="112"
+                                    Height="112"
+                                    CornerRadius="20"
+                                    BorderThickness="4"
+                                    BorderBrush="{DynamicResource CardBackgroundBrush}"
+                                    Background="{DynamicResource CardElevatedBrush}"
+                                    BoxShadow="{StaticResource ShadowRaised}">
+                                <controls:Artwork Source="{Binding MinecraftHead}"
+                                                  Initials="{Binding AvatarInitials}"
+                                                  InitialsFontSize="34"
+                                                  Stretch="Uniform"
+                                                  CornerRadius="16"
+                                                  RenderOptions.BitmapInterpolationMode="None" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Bottom">
+                                <TextBlock Text="{Binding Username}"
+                                           Classes="title-large"
+                                           TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Border Classes="chip success" IsVisible="{Binding !NeedsReauthentication}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Ellipse Classes="dot success" Width="6" Height="6" />
+                                            <TextBlock Text="{Binding AccountStateLabel}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Classes="chip warning" IsVisible="{Binding NeedsReauthentication}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="{StaticResource Icon.Alert}" />
+                                            <TextBlock Text="{Binding AccountStateLabel}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Classes="chip">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="{StaticResource Icon.Microsoft}" />
+                                            <TextBlock Text="{DynamicResource Accounts.MicrosoftAccount}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Spacing="16" Margin="28,0,28,26">
+                            <Border Classes="inset" IsVisible="{Binding NeedsReauthentication}">
+                                <TextBlock Text="{Binding AccountSummary}"
+                                           Classes="secondary caption"
+                                           TextWrapping="Wrap" />
+                            </Border>
+                            <Border Classes="divider" />
+                            <WrapPanel>
+                                <Button Classes="primary"
+                                        Command="{Binding LoginCommand}"
+                                        Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                        <TextBlock Text="{Binding PrimaryActionLabel}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding SwitchAccountCommand}"
+                                        Margin="0,0,8,0"
+                                        ToolTip.Tip="{DynamicResource Accounts.AddAccountTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.AccountPlus}" />
+                                        <TextBlock Text="{DynamicResource Accounts.AddAccount}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ghost" Command="{Binding LogoutCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Logout}" />
+                                        <TextBlock Text="{DynamicResource Accounts.SignOut}" />
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
                         </StackPanel>
-                    </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- ═══════════ Saved accounts ═══════════ -->
+                <StackPanel Spacing="10" IsVisible="{Binding ShowSavedAccountsList}">
+                    <TextBlock Text="{DynamicResource Accounts.SavedAccounts}" Classes="section-label" Margin="4,8,0,0" />
+                    <ItemsControl ItemsSource="{Binding Accounts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:Account">
+                                <Border Classes="row">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                                        <controls:Artwork Width="38"
+                                                          Height="38"
+                                                          CornerRadius="10"
+                                                          InitialsFontSize="14"
+                                                          Initials="{Binding Username, Converter={StaticResource InitialsConverter}}" />
+                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Username}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Email}"
+                                                       Classes="muted label"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       IsVisible="{Binding Email, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2"
+                                                Classes="chip accent"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding IsActive}">
+                                            <TextBlock Text="{DynamicResource Accounts.Active}" />
+                                        </Border>
+                                        <Button Grid.Column="2"
+                                                Classes="soft"
+                                                Padding="12,0"
+                                                Height="32"
+                                                MinHeight="0"
+                                                Content="{DynamicResource Accounts.Use}"
+                                                Command="{Binding $parent[views:InitializableUserControl].((vm:AccountsViewModel)DataContext).SetActiveAccountCommand}"
+                                                CommandParameter="{Binding}"
+                                                IsVisible="{Binding !IsActive}" />
+                                        <Button Grid.Column="3"
+                                                Classes="ghost icon small"
+                                                Command="{Binding $parent[views:InitializableUserControl].((vm:AccountsViewModel)DataContext).RemoveAccountCommand}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip.Tip="{DynamicResource Accounts.Remove}"
+                                                AutomationProperties.Name="{DynamicResource Accounts.Remove}">
+                                            <PathIcon Data="{StaticResource Icon.Delete}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

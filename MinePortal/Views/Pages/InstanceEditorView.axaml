@@ -8,356 +8,550 @@
                                 xmlns:vm="using:MinePortal.ViewModels.Pages"
                                 x:Class="MinePortal.Views.Pages.InstanceEditorView"
                                 x:DataType="vm:InstanceEditorViewModel">
-    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
-        <Border Classes="card"
-                Padding="18">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                <Border Width="64"
-                        Height="64"
-                        CornerRadius="14"
-                        Background="{DynamicResource CardElevatedBrush}"
-                        BorderBrush="{DynamicResource BorderStrongBrush}"
-                        BorderThickness="1">
-                    <TextBlock Text="{Binding InstanceAvatarLabel}"
-                               FontSize="20"
-                               FontWeight="Bold"
-                               HorizontalAlignment="Center"
+    <views:InitializableUserControl.Resources>
+        <!-- One row template for every content category (worlds hide the toggle via CanToggle). -->
+        <DataTemplate x:Key="ContentItemRowTemplate" x:DataType="models:InstanceContentItem">
+            <Border Classes="row" Classes.dimmed="{Binding !IsEnabled}">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+                    <Border Classes="icon-badge neutral" Width="34" Height="34">
+                        <PathIcon Data="{StaticResource Icon.Package}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding DisplayName}"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                            <Border Classes="chip" Padding="7,1" Classes.success="{Binding IsEnabled}">
+                                <TextBlock Text="{Binding KindLabel}" FontSize="10" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding FileName}"
+                                   Classes="muted label mono"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding SizeLabel}"
+                               Classes="muted label"
+                               MinWidth="56"
+                               TextAlignment="Right"
                                VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="3"
+                                Orientation="Horizontal"
+                                Spacing="4"
+                                VerticalAlignment="Center">
+                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).ToggleContentItemCommand}"
+                                CommandParameter="{Binding}"
+                                IsVisible="{Binding CanToggle}"
+                                Padding="12,0"
+                                Height="32"
+                                MinHeight="0"
+                                Content="{Binding ToggleLabel}" />
+                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
+                                CommandParameter="{Binding}"
+                                Classes="ghost icon small"
+                                ToolTip.Tip="{DynamicResource Common.Show}"
+                                AutomationProperties.Name="{DynamicResource Common.Show}">
+                            <PathIcon Data="{StaticResource Icon.Folder}" />
+                        </Button>
+                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
+                                CommandParameter="{Binding}"
+                                Classes="ghost icon small"
+                                ToolTip.Tip="{DynamicResource Common.Delete}"
+                                AutomationProperties.Name="{DynamicResource Common.Delete}">
+                            <PathIcon Data="{StaticResource Icon.Delete}" Classes="error" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </views:InitializableUserControl.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- ═══════════ Header ═══════════ -->
+        <Border Padding="32,24,32,20"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
+                <Border Width="72"
+                        Height="72"
+                        CornerRadius="16"
+                        BoxShadow="{StaticResource ShadowRaised}">
+                    <controls:Artwork Initials="{Binding InstanceAvatarLabel}"
+                                      InitialsFontSize="24"
+                                      CornerRadius="16" />
                 </Border>
 
-                <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Editor.Eyebrow}" Classes="eyebrow accent" />
                     <TextBlock Text="{Binding EditorTitle}"
-                               FontSize="26"
-                               FontWeight="Bold"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding InstanceMetaLabel}"
-                               Classes="secondary"
-                               TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
-                        <Border Classes="badge">
-                            <TextBlock Text="{Binding InstanceTypeLabel}" FontSize="11" Classes="muted" />
+                               Classes="title-large"
+                               TextTrimming="CharacterEllipsis" />
+                    <WrapPanel>
+                        <Border Classes="chip" Margin="0,0,6,4">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Data="{StaticResource Icon.Lightning}" />
+                                <TextBlock Text="{Binding InstanceTypeLabel}" />
+                            </StackPanel>
                         </Border>
-                        <Border Classes="badge">
-                            <TextBlock Text="{Binding MinecraftVersionDisplayLabel}" FontSize="11" Classes="muted" />
+                        <Border Classes="chip" Margin="0,0,6,4">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Data="{StaticResource Icon.Cube}" />
+                                <TextBlock Text="{Binding MinecraftVersionDisplayLabel}" />
+                            </StackPanel>
                         </Border>
-                        <Border Classes="badge">
-                            <TextBlock Text="{Binding SaveStateLabel}" FontSize="11" Classes="muted" />
+                        <Border Classes="chip accent" Margin="0,0,6,4">
+                            <TextBlock Text="{Binding SaveStateLabel}" />
                         </Border>
-                    </StackPanel>
-                    <TextBlock Text="{Binding StatusMessage}"
-                               Classes="muted"
-                               FontSize="12"
-                               TextWrapping="Wrap"
-                               Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding InstanceMetaLabel}"
+                                   Classes="muted caption"
+                                   VerticalAlignment="Center"
+                                   Margin="4,0,0,4" />
+                    </WrapPanel>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2"
                             Orientation="Horizontal"
                             Spacing="8"
-                            VerticalAlignment="Top">
-                    <ProgressBar Width="48"
+                            VerticalAlignment="Center">
+                    <ProgressBar Classes="thin"
+                                 Width="56"
                                  IsIndeterminate="True"
                                  IsVisible="{Binding IsBusy}" />
-                    <Button Command="{Binding CancelMaintenanceCommand}"
-                            Content="{DynamicResource Editor.CancelOperation}"
-                            IsVisible="{Binding CanCancelMaintenance}" />
-                    <Button Command="{Binding CancelCommand}" Content="{DynamicResource Editor.Back}" />
-                    <Button Command="{Binding SaveCommand}"
-                            Classes="primary"
-                            Content="{Binding SaveButtonLabel}" />
+                    <Button Classes="ghost"
+                            Command="{Binding CancelMaintenanceCommand}"
+                            IsVisible="{Binding CanCancelMaintenance}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Stop}" />
+                            <TextBlock Text="{DynamicResource Editor.CancelOperation}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="secondary" Command="{Binding CancelCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.ArrowLeft}" />
+                            <TextBlock Text="{DynamicResource Editor.Back}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="primary" Command="{Binding SaveCommand}" MinWidth="120">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <PathIcon Data="{StaticResource Icon.Save}" />
+                            <TextBlock Text="{Binding SaveButtonLabel}" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <controls:ErrorBanner Grid.Row="1" />
+        <StackPanel Grid.Row="1" Spacing="8" Margin="32,14,32,0">
+            <controls:ErrorBanner />
+            <Border Classes="panel" Padding="14,10" IsVisible="{Binding IsEditorReady}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Data="{StaticResource Icon.Sparkles}" Classes="small accent" />
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Classes="secondary caption"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
-        <Border Grid.Row="2"
-                Classes="card"
-                IsVisible="{Binding !IsEditorReady}">
+        <!-- Loading -->
+        <StackPanel Grid.Row="2"
+                    Spacing="16"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding !IsEditorReady}">
+            <ProgressBar Classes="thin" Width="180" IsIndeterminate="True" />
             <TextBlock Text="{Binding StatusMessage}"
                        Classes="secondary"
-                       TextWrapping="Wrap" />
-        </Border>
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       MaxWidth="420" />
+        </StackPanel>
 
         <Grid Grid.Row="2"
-              ColumnDefinitions="224,*"
-              ColumnSpacing="16"
+              ColumnDefinitions="248,*"
+              ColumnSpacing="28"
+              Margin="32,18,20,0"
               IsVisible="{Binding IsEditorReady}">
+
+            <!-- ═══════════ Section rail ═══════════ -->
             <StackPanel Spacing="4">
                 <TextBlock Text="{DynamicResource Editor.SectionInstance}"
-                           Classes="muted"
-                           FontSize="10"
-                           FontWeight="SemiBold"
-                           Margin="10,0,0,4" />
-                <Button Command="{Binding SelectSectionCommand}"
+                           Classes="eyebrow"
+                           Margin="12,0,0,8" />
+                <Button Classes="rail"
+                        Classes.selected="{Binding IsOverviewSection}"
+                        Command="{Binding SelectSectionCommand}"
                         CommandParameter="Overview"
-                        Classes="nav"
                         IsEnabled="{Binding CanChooseSection}">
-                    <Border CornerRadius="8"
-                            Padding="12,10"
-                            Background="{Binding IsOverviewSection, Converter={StaticResource NavSelectionBrushConverter}}">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="{DynamicResource Editor.Nav.Overview}" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock Text="{DynamicResource Editor.Nav.OverviewHint}" Classes="muted" FontSize="11" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Dashboard}" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Editor.Nav.Overview}" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.OverviewHint}" Classes="muted label" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                    </Border>
+                    </Grid>
                 </Button>
-                <Button Command="{Binding SelectSectionCommand}"
+                <Button Classes="rail"
+                        Classes.selected="{Binding IsContentSection}"
+                        Command="{Binding SelectSectionCommand}"
                         CommandParameter="Content"
-                        Classes="nav"
                         IsEnabled="{Binding CanChooseSection}">
-                    <Border CornerRadius="8"
-                            Padding="12,10"
-                            Background="{Binding IsContentSection, Converter={StaticResource NavSelectionBrushConverter}}">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="{DynamicResource Editor.Nav.Content}" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock Text="{DynamicResource Editor.Nav.ContentHint}" Classes="muted" FontSize="11" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Puzzle}" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Editor.Nav.Content}" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.ContentHint}" Classes="muted label" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                    </Border>
+                    </Grid>
                 </Button>
-                <Button Command="{Binding SelectSectionCommand}"
+                <Button Classes="rail"
+                        Classes.selected="{Binding IsJavaSection}"
+                        Command="{Binding SelectSectionCommand}"
                         CommandParameter="Java"
-                        Classes="nav"
                         IsEnabled="{Binding CanChooseSection}">
-                    <Border CornerRadius="8"
-                            Padding="12,10"
-                            Background="{Binding IsJavaSection, Converter={StaticResource NavSelectionBrushConverter}}">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="{DynamicResource Editor.Nav.Java}" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock Text="{DynamicResource Editor.Nav.JavaHint}" Classes="muted" FontSize="11" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Coffee}" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Editor.Nav.Java}" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.JavaHint}" Classes="muted label" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                    </Border>
+                    </Grid>
                 </Button>
-                <Button Command="{Binding SelectSectionCommand}"
+                <Button Classes="rail"
+                        Classes.selected="{Binding IsVersionSection}"
+                        Command="{Binding SelectSectionCommand}"
                         CommandParameter="Version"
-                        Classes="nav"
                         IsEnabled="{Binding CanChooseSection}">
-                    <Border CornerRadius="8"
-                            Padding="12,10"
-                            Background="{Binding IsVersionSection, Converter={StaticResource NavSelectionBrushConverter}}">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="{DynamicResource Editor.Nav.Version}" FontWeight="SemiBold" FontSize="13" />
-                            <TextBlock Text="{DynamicResource Editor.Nav.VersionHint}" Classes="muted" FontSize="11" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Cube}" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Editor.Nav.Version}" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Editor.Nav.VersionHint}" Classes="muted label" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                    </Border>
+                    </Grid>
                 </Button>
 
-                <Border Height="1"
-                        Margin="8,10"
-                        Background="{DynamicResource BorderSubtleBrush}" />
+                <Border Classes="divider" Margin="8,12" />
 
-                <Button Command="{Binding OpenGameDirectoryCommand}"
-                        Classes="nav"
+                <Button Classes="nav"
+                        Command="{Binding OpenGameDirectoryCommand}"
                         IsEnabled="{Binding IsEditingExistingInstance}">
-                    <Border CornerRadius="8"
-                            Padding="12,10"
-                            Background="Transparent">
-                        <TextBlock Text="{DynamicResource Editor.OpenGameFolder}" FontSize="12" Classes="secondary" />
-                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <PathIcon Data="{StaticResource Icon.Folder}" />
+                        <TextBlock Text="{DynamicResource Editor.OpenGameFolder}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Button>
             </StackPanel>
 
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="16" Margin="0,0,6,0">
+            <!-- ═══════════ Section content ═══════════ -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="16" Margin="0,0,12,28" MaxWidth="960" HorizontalAlignment="Stretch">
 
-                    <!-- Overview -->
+                    <!-- ─────── Overview ─────── -->
                     <StackPanel Spacing="16" IsVisible="{Binding IsOverviewSection}">
-                        <Border Classes="card">
-                            <StackPanel Spacing="14">
-                                <TextBlock Text="{DynamicResource Editor.General}" FontSize="18" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+                            <Border Classes="card compact">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="{StaticResource Icon.Package}" Classes="small accent" />
+                                        <TextBlock Text="{DynamicResource Editor.Stat.SizeOnDisk}" Classes="eyebrow" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding InstanceSizeLabel}" Classes="heading" FontSize="18" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Classes="card compact">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="{StaticResource Icon.Puzzle}" Classes="small accent" />
+                                        <TextBlock Text="{DynamicResource Editor.Stat.Mods}" Classes="eyebrow" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ModSummaryLabel}" Classes="heading" FontSize="18" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding ModDetailLabel}" Classes="muted label" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Classes="card compact">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="{StaticResource Icon.Earth}" Classes="small accent" />
+                                        <TextBlock Text="{DynamicResource Editor.Stat.Worlds}" Classes="eyebrow" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding WorldSummaryLabel}" Classes="heading" FontSize="18" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="3" Classes="card compact">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <PathIcon Data="{StaticResource Icon.History}" Classes="small accent" />
+                                        <TextBlock Text="{DynamicResource Editor.Stat.LastPlayed}" Classes="eyebrow" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding LastPlayedLabel}" Classes="subheading" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
 
-                                <StackPanel Spacing="8"
-                                            IsVisible="{Binding CanChooseInstance}">
-                                    <TextBlock Text="{DynamicResource Editor.EditingInstance}" Classes="muted" FontSize="12" />
+                        <Border Classes="card">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Editor.General}" Classes="heading" Margin="0,0,0,4" />
+                                <controls:SettingRow Title="{DynamicResource Editor.EditingInstance}"
+                                                     Stacked="True"
+                                                     IsVisible="{Binding CanChooseInstance}">
                                     <ComboBox ItemsSource="{Binding EditableInstances}"
                                               SelectedItem="{Binding SelectedEditableInstance}"
                                               MaxDropDownHeight="360"
                                               HorizontalAlignment="Stretch">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate x:DataType="models:MinecraftInstance">
-                                                <Grid ColumnDefinitions="*,Auto" MinWidth="280">
+                                                <Grid ColumnDefinitions="*,Auto" MinWidth="300">
                                                     <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" />
-                                                        <TextBlock Text="{Binding Type}"
-                                                                   Classes="muted"
-                                                                   FontSize="11" />
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Type}" Classes="muted label" />
                                                     </StackPanel>
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding MinecraftVersion, StringFormat='Minecraft {0}'}"
-                                                               Classes="muted"
-                                                               Margin="12,0,0,0"
+                                                               Classes="muted caption"
+                                                               Margin="16,0,0,0"
                                                                VerticalAlignment="Center" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                </StackPanel>
-
-                                <StackPanel Spacing="6">
-                                    <TextBlock Text="{DynamicResource Editor.InstanceName}" Classes="muted" FontSize="12" />
-                                    <TextBox Text="{Binding InstanceName}"
-                                             PlaceholderText="{DynamicResource Editor.InstanceNamePlaceholder}"
-                                             MaxLength="64" />
-                                    <TextBlock Text="{Binding NameValidationMessage}"
-                                               Classes="error"
-                                               FontSize="11"
-                                               TextWrapping="Wrap"
-                                               IsVisible="{Binding HasNameError}" />
-                                </StackPanel>
-
-                                <TextBlock Text="{DynamicResource Editor.NameDisplayHint}"
-                                           Classes="muted"
-                                           FontSize="11"
-                                           TextWrapping="Wrap" />
+                                </controls:SettingRow>
+                                <controls:SettingRow Title="{DynamicResource Editor.InstanceName}"
+                                                     Description="{DynamicResource Editor.NameDisplayHint}"
+                                                     Stacked="True">
+                                    <StackPanel Spacing="6">
+                                        <TextBox Text="{Binding InstanceName}"
+                                                 PlaceholderText="{DynamicResource Editor.InstanceNamePlaceholder}"
+                                                 MaxLength="64" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasNameError}">
+                                            <PathIcon Data="{StaticResource Icon.Alert}" Classes="small error" />
+                                            <TextBlock Text="{Binding NameValidationMessage}"
+                                                       Classes="error label"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </controls:SettingRow>
                             </StackPanel>
                         </Border>
 
-                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
-                            <Border Classes="card" Padding="14">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource Editor.Stat.SizeOnDisk}" Classes="muted" FontSize="10" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding InstanceSizeLabel}" FontSize="20" FontWeight="SemiBold" />
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Column="1" Classes="card" Padding="14">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource Editor.Stat.Mods}" Classes="muted" FontSize="10" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding ModSummaryLabel}" FontSize="20" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding ModDetailLabel}" Classes="muted" FontSize="10" />
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Column="2" Classes="card" Padding="14">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource Editor.Stat.Worlds}" Classes="muted" FontSize="10" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding WorldSummaryLabel}" FontSize="20" FontWeight="SemiBold" />
-                                </StackPanel>
-                            </Border>
-                            <Border Grid.Column="3" Classes="card" Padding="14">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource Editor.Stat.LastPlayed}" Classes="muted" FontSize="10" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding LastPlayedLabel}"
-                                               FontSize="13"
-                                               FontWeight="SemiBold"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-
                         <Border Classes="card">
-                            <StackPanel Spacing="12">
-                                <TextBlock Text="{DynamicResource Editor.GameDirectory}" FontSize="18" FontWeight="SemiBold" />
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBox Text="{Binding GameDirectory}"
-                                             PlaceholderText="{DynamicResource Editor.GameDirectoryPlaceholder}" />
-                                    <Button Grid.Column="1"
-                                            Command="{Binding BrowseGameDirectoryCommand}"
-                                            Content="{DynamicResource Common.Browse}" />
-                                </Grid>
-                                <TextBlock Text="{Binding InstanceLocationLabel}"
-                                           Classes="muted"
-                                           FontSize="11"
-                                           TextTrimming="CharacterEllipsis"
-                                           TextWrapping="Wrap" />
+                            <StackPanel>
+                                <controls:SettingRow Title="{DynamicResource Editor.GameDirectory}"
+                                                     Description="{Binding InstanceLocationLabel}"
+                                                     Padding="0,0,0,14"
+                                                     Stacked="True">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBox Text="{Binding GameDirectory}"
+                                                 Classes="mono"
+                                                 PlaceholderText="{DynamicResource Editor.GameDirectoryPlaceholder}" />
+                                        <Button Grid.Column="1" Command="{Binding BrowseGameDirectoryCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource Icon.Folder}" />
+                                                <TextBlock Text="{DynamicResource Common.Browse}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </controls:SettingRow>
+                                <Border Classes="divider" Margin="0,4,0,14" />
                                 <WrapPanel>
-                                    <Button Command="{Binding OpenGameDirectoryCommand}"
-                                            Content="{DynamicResource Editor.OpenGameFolder}"
-                                            Margin="0,0,8,8" />
-                                    <Button Command="{Binding DuplicateInstanceCommand}"
-                                            Content="{DynamicResource Editor.DuplicateInstance}"
-                                            Margin="0,0,8,8" />
+                                    <Button Command="{Binding OpenGameDirectoryCommand}" Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Folder}" />
+                                            <TextBlock Text="{DynamicResource Editor.OpenGameFolder}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding DuplicateInstanceCommand}" Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Duplicate}" />
+                                            <TextBlock Text="{DynamicResource Editor.DuplicateInstance}" />
+                                        </StackPanel>
+                                    </Button>
                                     <Button Command="{Binding RepairCommand}"
-                                            Content="{DynamicResource Editor.RepairPack}"
-                                            IsVisible="{Binding IsModpackInstance}"
-                                            Margin="0,0,8,8" />
+                                            IsVisible="{Binding IsModpackInstance}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Wrench}" />
+                                            <TextBlock Text="{DynamicResource Editor.RepairPack}" />
+                                        </StackPanel>
+                                    </Button>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
 
                         <Border Classes="card"
+                                BorderBrush="{DynamicResource ErrorBorderBrush}"
                                 IsVisible="{Binding IsEditingExistingInstance}">
-                            <StackPanel Spacing="10">
-                                <TextBlock Text="{DynamicResource Editor.DangerZone}"
-                                           FontSize="15"
-                                           FontWeight="SemiBold"
-                                           Classes="warning" />
-                                <TextBlock Text="{DynamicResource Editor.DangerZoneHint}"
-                                           Classes="muted"
-                                           FontSize="12"
-                                           TextWrapping="Wrap" />
-                                <Button Command="{Binding DeleteInstanceCommand}"
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                                <Border Classes="icon-badge error" VerticalAlignment="Top">
+                                    <PathIcon Data="{StaticResource Icon.Alert}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Editor.DangerZone}" Classes="heading error" />
+                                    <TextBlock Text="{DynamicResource Editor.DangerZoneHint}"
+                                               Classes="muted caption"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="2"
                                         Classes="danger"
-                                        Content="{DynamicResource Editor.DeleteInstance}"
-                                        HorizontalAlignment="Left" />
-                            </StackPanel>
+                                        Command="{Binding DeleteInstanceCommand}"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Delete}" />
+                                        <TextBlock Text="{DynamicResource Editor.DeleteInstance}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
                         </Border>
                     </StackPanel>
 
-                    <!-- Content -->
+                    <!-- ─────── Content ─────── -->
                     <StackPanel x:Name="ContentSectionRoot"
                                 Spacing="16"
                                 IsVisible="{Binding IsContentSection}"
                                 DragDrop.AllowDrop="True">
-                        <Border Classes="card"
-                                BorderBrush="{DynamicResource AccentBrush}"
-                                BorderThickness="1"
-                                Padding="12"
+                        <Border Classes="card glow"
+                                Padding="18"
                                 IsVisible="{Binding IsContentDropHintVisible}">
-                            <TextBlock Text="{DynamicResource Editor.DropHint}"
-                                       Classes="secondary"
-                                       HorizontalAlignment="Center"
-                                       TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
+                                <Border Classes="icon-badge portal">
+                                    <PathIcon Data="{StaticResource Icon.Import}" />
+                                </Border>
+                                <TextBlock Text="{DynamicResource Editor.DropHint}"
+                                           Classes="subheading"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
                         </Border>
+
                         <Border Classes="card">
-                            <StackPanel Spacing="14">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="16">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                     <StackPanel Spacing="3">
-                                        <TextBlock Text="{DynamicResource Editor.ModsContentTitle}" FontSize="18" FontWeight="SemiBold" />
+                                        <TextBlock Text="{DynamicResource Editor.ModsContentTitle}" Classes="heading" />
                                         <TextBlock Text="{DynamicResource Editor.ModsContentHint}"
-                                                   Classes="muted"
-                                                   FontSize="12"
+                                                   Classes="muted caption"
                                                    TextWrapping="Wrap" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1"
                                                 Orientation="Horizontal"
-                                                Spacing="8"
-                                                VerticalAlignment="Center">
-                                        <ProgressBar Width="48"
+                                                Spacing="6"
+                                                VerticalAlignment="Top">
+                                        <ProgressBar Classes="thin"
+                                                     Width="48"
                                                      IsIndeterminate="True"
                                                      IsVisible="{Binding IsContentBusy}" />
-                                        <Button Command="{Binding CancelContentCommand}"
+                                        <Button Classes="ghost"
+                                                Command="{Binding CancelContentCommand}"
                                                 Content="{DynamicResource Common.Cancel}"
                                                 IsVisible="{Binding CanCancelContent}" />
-                                        <Button Command="{Binding ToggleModBrowserCommand}"
-                                                Content="{Binding BrowseCurseForgeButtonLabel}"
-                                                IsVisible="{Binding IsCurseForgeContentBrowserCategory}" />
-                                        <Button Command="{Binding CheckContentUpdatesCommand}"
-                                                Content="{DynamicResource Editor.CheckContentUpdates}"
-                                                IsVisible="{Binding IsContentAvailable}" />
-                                        <Button Command="{Binding RefreshContentCommand}" Content="{DynamicResource Common.Refresh}" />
+                                        <Button Classes="primary"
+                                                Command="{Binding ToggleModBrowserCommand}"
+                                                IsVisible="{Binding IsCurseForgeContentBrowserCategory}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource Icon.Compass}" />
+                                                <TextBlock Text="{Binding BrowseCurseForgeButtonLabel}" />
+                                            </StackPanel>
+                                        </Button>
                                         <Button Command="{Binding AddContentFilesCommand}"
-                                                Content="{DynamicResource Editor.AddFiles}"
-                                                IsVisible="{Binding IsContentAvailable}" />
-                                        <Button Command="{Binding OpenContentFolderCommand}" Content="{DynamicResource Home.OpenFolder}" />
+                                                IsVisible="{Binding IsContentAvailable}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource Icon.Plus}" />
+                                                <TextBlock Text="{DynamicResource Editor.AddFiles}" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="ghost icon"
+                                                Command="{Binding CheckContentUpdatesCommand}"
+                                                IsVisible="{Binding IsContentAvailable}"
+                                                ToolTip.Tip="{DynamicResource Editor.CheckContentUpdates}"
+                                                AutomationProperties.Name="{DynamicResource Editor.CheckContentUpdates}">
+                                            <PathIcon Data="{StaticResource Icon.Update}" />
+                                        </Button>
+                                        <Button Classes="ghost icon"
+                                                Command="{Binding RefreshContentCommand}"
+                                                ToolTip.Tip="{DynamicResource Common.Refresh}"
+                                                AutomationProperties.Name="{DynamicResource Common.Refresh}">
+                                            <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                        </Button>
+                                        <Button Classes="ghost icon"
+                                                Command="{Binding OpenContentFolderCommand}"
+                                                ToolTip.Tip="{DynamicResource Home.OpenFolder}"
+                                                AutomationProperties.Name="{DynamicResource Home.OpenFolder}">
+                                            <PathIcon Data="{StaticResource Icon.Folder}" />
+                                        </Button>
                                     </StackPanel>
                                 </Grid>
 
-                                <Border Classes="card"
-                                        IsVisible="{Binding HasContentUpdateResults}">
-                                    <StackPanel Spacing="10">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock Text="{DynamicResource Editor.ContentUpdates}" FontWeight="SemiBold" />
+                                <Border Classes="inset" IsVisible="{Binding !IsContentAvailable}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{StaticResource Icon.Save}" Classes="small accent" />
+                                        <TextBlock Text="{DynamicResource Editor.SaveFirstHint}"
+                                                   Classes="secondary caption"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Classes="segmented" IsVisible="{Binding IsContentAvailable}">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <Button Classes="segment"
+                                                Classes.selected="{Binding IsModsCategory}"
+                                                Command="{Binding ShowContentCategoryCommand}"
+                                                CommandParameter="Mods">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <PathIcon Data="{StaticResource Icon.Puzzle}" />
+                                                <TextBlock Text="{DynamicResource InstanceDetail.Category.Mods}" />
+                                                <TextBlock Text="{Binding EnabledModCount}" Classes="muted" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="segment"
+                                                Classes.selected="{Binding IsResourcePacksCategory}"
+                                                Command="{Binding ShowContentCategoryCommand}"
+                                                CommandParameter="ResourcePacks">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <PathIcon Data="{StaticResource Icon.Layers}" />
+                                                <TextBlock Text="{DynamicResource InstanceDetail.Category.ResourcePacks}" />
+                                                <TextBlock Text="{Binding ResourcePackCount}" Classes="muted" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="segment"
+                                                Classes.selected="{Binding IsShaderPacksCategory}"
+                                                Command="{Binding ShowContentCategoryCommand}"
+                                                CommandParameter="ShaderPacks">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <PathIcon Data="{StaticResource Icon.Sparkles}" />
+                                                <TextBlock Text="{DynamicResource Editor.Category.Shaders}" />
+                                                <TextBlock Text="{Binding ShaderPackCount}" Classes="muted" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="segment"
+                                                Classes.selected="{Binding IsWorldsCategory}"
+                                                Command="{Binding ShowContentCategoryCommand}"
+                                                CommandParameter="Worlds">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <PathIcon Data="{StaticResource Icon.Earth}" />
+                                                <TextBlock Text="{DynamicResource InstanceDetail.Category.Worlds}" />
+                                                <TextBlock Text="{Binding WorldCount}" Classes="muted" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Content updates -->
+                                <Border Classes="panel" Padding="16" IsVisible="{Binding HasContentUpdateResults}">
+                                    <StackPanel Spacing="12">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Border Classes="icon-badge warning"><PathIcon Data="{StaticResource Icon.Update}" /></Border>
+                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{DynamicResource Editor.ContentUpdates}" Classes="subheading" />
                                                 <TextBlock Text="{Binding ContentUpdatesStatusMessage}"
-                                                           Classes="muted"
-                                                           FontSize="11"
+                                                           Classes="muted label"
                                                            TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                                 <Button Command="{Binding InstallSelectedContentUpdatesCommand}"
                                                         Content="{DynamicResource Editor.InstallSelected}"
                                                         IsVisible="{Binding HasContentUpdates}" />
-                                                <Button Command="{Binding InstallAllContentUpdatesCommand}"
-                                                        Classes="primary"
+                                                <Button Classes="primary"
+                                                        Command="{Binding InstallAllContentUpdatesCommand}"
                                                         Content="{DynamicResource Editor.InstallAll}"
                                                         IsVisible="{Binding HasContentUpdates}" />
                                             </StackPanel>
@@ -365,420 +559,169 @@
                                         <ItemsControl ItemsSource="{Binding ContentUpdates}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:ContentUpdateItemViewModel">
-                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,6">
-                                                        <CheckBox IsChecked="{Binding IsSelected}"
-                                                                  IsEnabled="{Binding HasUpdate}"
-                                                                  VerticalAlignment="Center" />
-                                                        <StackPanel Grid.Column="1" Spacing="2">
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                            <TextBlock Text="{Binding DetailLabel}"
-                                                                       Classes="muted"
-                                                                       FontSize="11"
-                                                                       TextWrapping="Wrap" />
-                                                        </StackPanel>
-                                                        <Border Grid.Column="2"
-                                                                Classes="badge"
-                                                                VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding BadgeLabel}" FontSize="11" />
-                                                        </Border>
-                                                    </Grid>
+                                                    <Border Classes="row" Padding="12,8">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                                            <CheckBox IsChecked="{Binding IsSelected}"
+                                                                      IsEnabled="{Binding HasUpdate}"
+                                                                      VerticalAlignment="Center" />
+                                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding DetailLabel}"
+                                                                           Classes="muted label"
+                                                                           TextWrapping="Wrap" />
+                                                            </StackPanel>
+                                                            <Border Grid.Column="2"
+                                                                    Classes="chip"
+                                                                    Classes.warning="{Binding HasUpdate}"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding BadgeLabel}" />
+                                                            </Border>
+                                                        </Grid>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Classes="card"
-                                        IsVisible="{Binding IsModBrowserVisible}">
-                                    <StackPanel Spacing="10">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock Text="{Binding CurseForgeBrowserTitle}"
-                                                           FontWeight="SemiBold" />
+                                <!-- Mod browser -->
+                                <Border Classes="panel" Padding="16" IsVisible="{Binding IsModBrowserVisible}">
+                                    <StackPanel Spacing="12">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Border Classes="icon-badge portal"><PathIcon Data="{StaticResource Icon.Compass}" /></Border>
+                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding CurseForgeBrowserTitle}" Classes="subheading" />
                                                 <TextBlock Text="{Binding ContentBrowserSubtitle}"
-                                                           Classes="muted"
-                                                           FontSize="11"
+                                                           Classes="muted label"
                                                            TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <ComboBox Grid.Column="1"
+                                            <ComboBox Grid.Column="2"
                                                       ItemsSource="{Binding ModProviders}"
                                                       SelectedItem="{Binding SelectedModProvider}"
                                                       IsVisible="{Binding IsCurseForgeContentBrowserCategory}"
-                                                      MinWidth="120"
-                                                      VerticalAlignment="Top" />
+                                                      MinWidth="140"
+                                                      VerticalAlignment="Center" />
                                         </Grid>
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <TextBox Text="{Binding ModSearchQuery}"
-                                                     PlaceholderText="{Binding CurseForgeSearchPlaceholder}" />
+                                            <Panel>
+                                                <TextBox Text="{Binding ModSearchQuery}"
+                                                         Padding="36,8,12,8"
+                                                         PlaceholderText="{Binding CurseForgeSearchPlaceholder}" />
+                                                <PathIcon Data="{StaticResource Icon.Search}"
+                                                          Classes="small muted"
+                                                          HorizontalAlignment="Left"
+                                                          Margin="13,0,0,0"
+                                                          IsHitTestVisible="False" />
+                                            </Panel>
                                             <Button Grid.Column="1"
+                                                    Classes="soft"
                                                     Command="{Binding SearchModsCommand}"
                                                     Content="{DynamicResource Common.Search}" />
                                         </Grid>
-                                        <ListBox ItemsSource="{Binding ModSearchResults}"
-                                                 SelectedItem="{Binding SelectedContentMod}"
-                                                 MaxHeight="160">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="content:ContentMod">
-                                                    <StackPanel Spacing="2">
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" />
-                                                        <TextBlock Text="{Binding Author}" Classes="muted" FontSize="11" />
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                        <ComboBox ItemsSource="{Binding ModFiles}"
-                                                  SelectedItem="{Binding SelectedModFile}"
-                                                  IsVisible="{Binding HasModFiles}"
-                                                  HorizontalAlignment="Stretch">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="content:ContentModFile">
-                                                    <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
-                                        <Button Command="{Binding InstallSelectedModCommand}"
-                                                Classes="primary"
-                                                Content="{Binding InstallCurseForgeSelectionLabel}"
-                                                HorizontalAlignment="Left"
-                                                IsVisible="{Binding HasModFiles}" />
+                                        <Border Classes="inset" Padding="4">
+                                            <ListBox Classes="selectable"
+                                                     ItemsSource="{Binding ModSearchResults}"
+                                                     SelectedItem="{Binding SelectedContentMod}"
+                                                     MaxHeight="220">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="content:ContentMod">
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                            <PathIcon Data="{StaticResource Icon.Puzzle}" Classes="small muted" />
+                                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding Author}" Classes="muted label" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Border>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasModFiles}">
+                                            <ComboBox ItemsSource="{Binding ModFiles}"
+                                                      SelectedItem="{Binding SelectedModFile}"
+                                                      HorizontalAlignment="Stretch">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="content:ContentModFile">
+                                                        <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <Button Grid.Column="1"
+                                                    Classes="primary"
+                                                    Command="{Binding InstallSelectedModCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <PathIcon Data="{StaticResource Icon.Download}" />
+                                                    <TextBlock Text="{Binding InstallCurseForgeSelectionLabel}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
-
-                                <Border Padding="10,8"
-                                        CornerRadius="8"
-                                        Background="{DynamicResource PanelBackgroundBrush}"
-                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                        BorderThickness="1"
-                                        IsVisible="{Binding !IsContentAvailable}">
-                                    <TextBlock Text="{DynamicResource Editor.SaveFirstHint}"
-                                               Classes="secondary"
-                                               FontSize="12"
-                                               TextWrapping="Wrap" />
-                                </Border>
-
-                                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8"
-                                      IsVisible="{Binding IsContentAvailable}">
-                                    <controls:SegmentedNav Grid.ColumnSpan="4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Command="{Binding ShowContentCategoryCommand}"
-                                                    CommandParameter="Mods"
-                                                    Classes="segment"
-                                                    Classes.selected="{Binding IsModsCategory}">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <TextBlock Text="{DynamicResource InstanceDetail.Category.Mods}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding EnabledModCount}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               VerticalAlignment="Center" />
-                                                </Grid>
-                                            </Button>
-                                            <Button Command="{Binding ShowContentCategoryCommand}"
-                                                    CommandParameter="ResourcePacks"
-                                                    Classes="segment"
-                                                    Classes.selected="{Binding IsResourcePacksCategory}">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <TextBlock Text="{DynamicResource InstanceDetail.Category.ResourcePacks}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding ResourcePackCount}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               VerticalAlignment="Center" />
-                                                </Grid>
-                                            </Button>
-                                            <Button Command="{Binding ShowContentCategoryCommand}"
-                                                    CommandParameter="ShaderPacks"
-                                                    Classes="segment"
-                                                    Classes.selected="{Binding IsShaderPacksCategory}">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <TextBlock Text="{DynamicResource Editor.Category.Shaders}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding ShaderPackCount}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               VerticalAlignment="Center" />
-                                                </Grid>
-                                            </Button>
-                                            <Button Command="{Binding ShowContentCategoryCommand}"
-                                                    CommandParameter="Worlds"
-                                                    Classes="segment"
-                                                    Classes.selected="{Binding IsWorldsCategory}">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <TextBlock Text="{DynamicResource InstanceDetail.Category.Worlds}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding WorldCount}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               VerticalAlignment="Center" />
-                                                </Grid>
-                                            </Button>
-                                        </StackPanel>
-                                    </controls:SegmentedNav>
-                                </Grid>
-
-                                <TextBlock Text="{Binding ContentStatusMessage}"
-                                           Classes="muted"
-                                           FontSize="11"
-                                           TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 
-                        <Border Classes="card"
+                        <Border x:Name="ContentFilesCard"
+                                Classes="card"
                                 IsVisible="{Binding IsContentAvailable}"
-                                x:Name="ContentFilesCard"
                                 DragDrop.AllowDrop="True">
-                            <StackPanel Spacing="8">
+                            <StackPanel Spacing="12">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                    <TextBlock Text="{Binding ContentCategoryTitle}"
-                                               FontSize="16"
-                                               FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding ContentCategoryTitle}" Classes="heading" />
                                     <TextBlock Grid.Column="1"
                                                Text="{Binding ContentStatusMessage}"
-                                               Classes="muted"
-                                               FontSize="11"
+                                               Classes="muted label"
                                                VerticalAlignment="Center" />
                                 </Grid>
 
-                                <Border Padding="24"
-                                        CornerRadius="8"
-                                        Background="{DynamicResource PanelBackgroundBrush}"
+                                <Border Classes="inset"
+                                        Padding="28"
                                         IsVisible="{Binding IsContentCategoryEmpty}">
-                                    <TextBlock Text="{Binding ContentEmptyMessage}"
-                                               Classes="secondary"
-                                               FontSize="12"
-                                               TextWrapping="Wrap"
-                                               TextAlignment="Center" />
+                                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                                        <PathIcon Data="{StaticResource Icon.Import}" Classes="large muted" />
+                                        <TextBlock Text="{Binding ContentEmptyMessage}"
+                                                   Classes="secondary caption"
+                                                   TextWrapping="Wrap"
+                                                   TextAlignment="Center" />
+                                    </StackPanel>
                                 </Border>
 
-                                <ListBox ItemsSource="{Binding Mods}"
+                                <ListBox Classes="plain"
+                                         ItemsSource="{Binding Mods}"
+                                         ItemTemplate="{StaticResource ContentItemRowTemplate}"
                                          IsVisible="{Binding IsModsCategory}"
-                                         MaxHeight="420"
-                                         Background="Transparent"
-                                         BorderThickness="0"
+                                         MaxHeight="520"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <ListBox.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <VirtualizingStackPanel />
                                         </ItemsPanelTemplate>
                                     </ListBox.ItemsPanel>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="models:InstanceContentItem">
-                                            <Border Padding="12"
-                                                    Margin="0,0,0,6"
-                                                    CornerRadius="8"
-                                                    Background="{DynamicResource PanelBackgroundBrush}"
-                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                    BorderThickness="1">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                    <StackPanel Spacing="2">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <TextBlock Text="{Binding DisplayName}"
-                                                                       FontWeight="SemiBold"
-                                                                       FontSize="13"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <Border Classes="badge">
-                                                                <TextBlock Text="{Binding KindLabel}" FontSize="10" Classes="muted" />
-                                                            </Border>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding FileName}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="1"
-                                                                Orientation="Horizontal"
-                                                                Spacing="6"
-                                                                VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding SizeLabel}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   VerticalAlignment="Center"
-                                                                   Margin="0,0,4,0" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).ToggleContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                IsVisible="{Binding CanToggle}"
-                                                                Content="{Binding ToggleLabel}" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Content="{DynamicResource Common.Show}" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Classes="danger"
-                                                                Content="{DynamicResource Common.Delete}" />
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
                                 </ListBox>
-
-                                <ItemsControl ItemsSource="{Binding ResourcePacks}" IsVisible="{Binding IsResourcePacksCategory}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="models:InstanceContentItem">
-                                            <Border Padding="12"
-                                                    Margin="0,0,0,6"
-                                                    CornerRadius="8"
-                                                    Background="{DynamicResource PanelBackgroundBrush}"
-                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                    BorderThickness="1">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                    <StackPanel Spacing="2">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <TextBlock Text="{Binding DisplayName}"
-                                                                       FontWeight="SemiBold"
-                                                                       FontSize="13"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <Border Classes="badge">
-                                                                <TextBlock Text="{Binding KindLabel}" FontSize="10" Classes="muted" />
-                                                            </Border>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding FileName}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="1"
-                                                                Orientation="Horizontal"
-                                                                Spacing="6"
-                                                                VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding SizeLabel}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   VerticalAlignment="Center"
-                                                                   Margin="0,0,4,0" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).ToggleContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                IsVisible="{Binding CanToggle}"
-                                                                Content="{Binding ToggleLabel}" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Content="{DynamicResource Common.Show}" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Classes="danger"
-                                                                Content="{DynamicResource Common.Delete}" />
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <ItemsControl ItemsSource="{Binding ShaderPacks}" IsVisible="{Binding IsShaderPacksCategory}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="models:InstanceContentItem">
-                                            <Border Padding="12"
-                                                    Margin="0,0,0,6"
-                                                    CornerRadius="8"
-                                                    Background="{DynamicResource PanelBackgroundBrush}"
-                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                    BorderThickness="1">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                    <StackPanel Spacing="2">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <TextBlock Text="{Binding DisplayName}"
-                                                                       FontWeight="SemiBold"
-                                                                       FontSize="13"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <Border Classes="badge">
-                                                                <TextBlock Text="{Binding KindLabel}" FontSize="10" Classes="muted" />
-                                                            </Border>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding FileName}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="1"
-                                                                Orientation="Horizontal"
-                                                                Spacing="6"
-                                                                VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding SizeLabel}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   VerticalAlignment="Center"
-                                                                   Margin="0,0,4,0" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).ToggleContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                IsVisible="{Binding CanToggle}"
-                                                                Content="{Binding ToggleLabel}" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Content="{DynamicResource Common.Show}" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Classes="danger"
-                                                                Content="{DynamicResource Common.Delete}" />
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <ItemsControl ItemsSource="{Binding Worlds}" IsVisible="{Binding IsWorldsCategory}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="models:InstanceContentItem">
-                                            <Border Padding="12"
-                                                    Margin="0,0,0,6"
-                                                    CornerRadius="8"
-                                                    Background="{DynamicResource PanelBackgroundBrush}"
-                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                    BorderThickness="1">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                    <StackPanel Spacing="2">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <TextBlock Text="{Binding DisplayName}"
-                                                                       FontWeight="SemiBold"
-                                                                       FontSize="13"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <Border Classes="badge">
-                                                                <TextBlock Text="{Binding KindLabel}" FontSize="10" Classes="muted" />
-                                                            </Border>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding FileName}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="1"
-                                                                Orientation="Horizontal"
-                                                                Spacing="6"
-                                                                VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding SizeLabel}"
-                                                                   Classes="muted"
-                                                                   FontSize="11"
-                                                                   VerticalAlignment="Center"
-                                                                   Margin="0,0,4,0" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).RevealContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Content="{DynamicResource Common.Show}" />
-                                                        <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).DeleteContentItemCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Classes="danger"
-                                                                Content="{DynamicResource Common.Delete}" />
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding ResourcePacks}"
+                                              ItemTemplate="{StaticResource ContentItemRowTemplate}"
+                                              IsVisible="{Binding IsResourcePacksCategory}" />
+                                <ItemsControl ItemsSource="{Binding ShaderPacks}"
+                                              ItemTemplate="{StaticResource ContentItemRowTemplate}"
+                                              IsVisible="{Binding IsShaderPacksCategory}" />
+                                <ItemsControl ItemsSource="{Binding Worlds}"
+                                              ItemTemplate="{StaticResource ContentItemRowTemplate}"
+                                              IsVisible="{Binding IsWorldsCategory}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
 
-                    <!-- Java & performance -->
+                    <!-- ─────── Java & performance ─────── -->
                     <StackPanel Spacing="16" IsVisible="{Binding IsJavaSection}">
                         <Border Classes="card">
-                            <StackPanel Spacing="14">
-                                <TextBlock Text="{DynamicResource Editor.Memory}" FontSize="18" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding MemoryHintLabel}"
-                                           Classes="muted"
-                                           FontSize="12"
-                                           TextWrapping="Wrap" />
-
-                                <StackPanel Spacing="8">
-                                    <TextBlock Text="{DynamicResource Editor.QuickPresets}" Classes="muted" FontSize="12" />
+                            <StackPanel>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,6">
+                                    <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Chip}" /></Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource Editor.Memory}" Classes="heading" />
+                                        <TextBlock Text="{Binding MemoryHintLabel}" Classes="muted caption" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                                <controls:SettingRow Title="{DynamicResource Editor.QuickPresets}" Stacked="True">
                                     <ItemsControl ItemsSource="{Binding MemoryPresets}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -790,144 +733,199 @@
                                                 <Button Command="{Binding $parent[views:InitializableUserControl].((vm:InstanceEditorViewModel)DataContext).ApplyMemoryPresetCommand}"
                                                         CommandParameter="{Binding MaxMb}"
                                                         Content="{Binding Label}"
+                                                        CornerRadius="{StaticResource RadiusPill}"
+                                                        Padding="14,0"
+                                                        Height="32"
+                                                        MinHeight="0"
                                                         Margin="0,0,8,8" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Editor.MinRam}">
+                                    <NumericUpDown Value="{Binding MinimumRamMb}"
+                                                   Minimum="512"
+                                                   Maximum="65536"
+                                                   Increment="512"
+                                                   Width="180" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Editor.MaxRam}" Description="{Binding MemorySummaryLabel}">
+                                    <NumericUpDown Value="{Binding MaximumRamMb}"
+                                                   Minimum="1024"
+                                                   Maximum="65536"
+                                                   Increment="512"
+                                                   Width="180" />
+                                </controls:SettingRow>
+                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasMemoryError}">
+                                    <PathIcon Data="{StaticResource Icon.Alert}" Classes="small error" />
+                                    <TextBlock Text="{Binding MemoryValidationMessage}"
+                                               Classes="error label"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
-
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Editor.MinRam}" Classes="muted" FontSize="12" />
-                                        <NumericUpDown Value="{Binding MinimumRamMb}"
-                                                       Minimum="512"
-                                                       Maximum="65536"
-                                                       Increment="512" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Spacing="6">
-                                        <TextBlock Text="{DynamicResource Editor.MaxRam}" Classes="muted" FontSize="12" />
-                                        <NumericUpDown Value="{Binding MaximumRamMb}"
-                                                       Minimum="1024"
-                                                       Maximum="65536"
-                                                       Increment="512" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <TextBlock Text="{Binding MemorySummaryLabel}"
-                                           Classes="secondary"
-                                           FontSize="12" />
-                                <TextBlock Text="{Binding MemoryValidationMessage}"
-                                           Classes="error"
-                                           FontSize="11"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding HasMemoryError}" />
                             </StackPanel>
                         </Border>
 
                         <Border Classes="card">
-                            <StackPanel Spacing="14">
-                                <TextBlock Text="{DynamicResource Editor.JavaRuntime}" FontSize="18" FontWeight="SemiBold" />
-                                <TextBlock Text="{DynamicResource Editor.JavaDefaultHint}"
-                                           Classes="muted"
-                                           FontSize="12"
-                                           TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding JavaPathSummary}"
-                                           Classes="secondary"
-                                           FontSize="12"
-                                           TextWrapping="Wrap" />
-                                <ComboBox ItemsSource="{Binding JavaChoices}"
-                                          SelectedItem="{Binding SelectedJavaChoice}"
-                                          HorizontalAlignment="Stretch"
-                                          MaxDropDownHeight="320">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:JavaChoice">
-                                            <StackPanel Spacing="1" MinWidth="320">
-                                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="12" />
-                                                <TextBlock Text="{Binding Detail}"
-                                                           Classes="muted"
-                                                           FontSize="11"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,6">
+                                    <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Coffee}" /></Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource Editor.JavaRuntime}" Classes="heading" />
+                                        <TextBlock Text="{DynamicResource Editor.JavaDefaultHint}" Classes="muted caption" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                                <controls:SettingRow Title="{DynamicResource Editor.JavaRuntime}"
+                                                     Description="{Binding JavaPathSummary}"
+                                                     Stacked="True">
+                                    <ComboBox ItemsSource="{Binding JavaChoices}"
+                                              SelectedItem="{Binding SelectedJavaChoice}"
+                                              HorizontalAlignment="Stretch"
+                                              MaxDropDownHeight="320">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:JavaChoice">
+                                                <StackPanel Spacing="1" MinWidth="320">
+                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Detail}"
+                                                               Classes="muted label mono"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </controls:SettingRow>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,12">
                                     <TextBox Text="{Binding JavaExecutablePath}"
+                                             Classes="mono"
                                              PlaceholderText="{DynamicResource Editor.JavaPathPlaceholder}" />
-                                    <Button Grid.Column="1"
-                                            Command="{Binding BrowseJavaExecutableCommand}"
-                                            Content="{DynamicResource Common.Browse}" />
+                                    <Button Grid.Column="1" Command="{Binding BrowseJavaExecutableCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Folder}" />
+                                            <TextBlock Text="{DynamicResource Common.Browse}" />
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
-                                <StackPanel Spacing="8" IsVisible="{Binding HasJavaCompatibilityWarning}">
+                                <Border Padding="14,12"
+                                        CornerRadius="{StaticResource RadiusControl}"
+                                        Background="{DynamicResource ErrorSoftBrush}"
+                                        BorderBrush="{DynamicResource ErrorBorderBrush}"
+                                        BorderThickness="1"
+                                        IsVisible="{Binding HasJavaCompatibilityWarning}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                        <PathIcon Data="{StaticResource Icon.Alert}" Classes="error" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding JavaCompatibilityMessage}"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" />
+                                        <Button Grid.Column="2"
+                                                Classes="primary"
+                                                Command="{Binding InstallMatchingJavaCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource Icon.Download}" />
+                                                <TextBlock Text="{DynamicResource Editor.InstallMatchingJava}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="8"
+                                            IsVisible="{Binding !HasJavaCompatibilityWarning}">
+                                    <PathIcon Data="{StaticResource Icon.CheckCircle}" Classes="small success" />
                                     <TextBlock Text="{Binding JavaCompatibilityMessage}"
-                                               Classes="secondary"
-                                               FontSize="12"
-                                               TextWrapping="Wrap"
-                                               Foreground="{DynamicResource ErrorBrush}" />
-                                    <Button Command="{Binding InstallMatchingJavaCommand}"
-                                            Content="{DynamicResource Editor.InstallMatchingJava}"
-                                            HorizontalAlignment="Left" />
+                                               Classes="muted label"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
-                                <TextBlock Text="{Binding JavaCompatibilityMessage}"
-                                           Classes="muted"
-                                           FontSize="11"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding !HasJavaCompatibilityWarning}" />
                             </StackPanel>
                         </Border>
 
                         <Border Classes="card">
-                            <StackPanel Spacing="14">
-                                <TextBlock Text="{DynamicResource Editor.LaunchOptions}" FontSize="18" FontWeight="SemiBold" />
-
-                                <TextBlock Text="{DynamicResource Editor.JvmArguments}" Classes="muted" FontSize="12" />
-                                <TextBox Text="{Binding JvmArguments}"
-                                         PlaceholderText="{DynamicResource Editor.JvmArgumentsPlaceholder}"
-                                         AcceptsReturn="True"
-                                         Height="72"
-                                         TextWrapping="Wrap" />
-
-                                <TextBlock Text="{DynamicResource Editor.GameWindow}" Classes="muted" FontSize="12" />
-                                <WrapPanel>
-                                    <Button Command="{Binding ApplyWindowPresetCommand}"
-                                            CommandParameter="1280x720"
-                                            Content="1280 × 720"
-                                            Margin="0,0,8,8" />
-                                    <Button Command="{Binding ApplyWindowPresetCommand}"
-                                            CommandParameter="1920x1080"
-                                            Content="1920 × 1080"
-                                            Margin="0,0,8,8" />
-                                    <Button Command="{Binding ApplyWindowPresetCommand}"
-                                            CommandParameter="2560x1440"
-                                            Content="2560 × 1440"
-                                            Margin="0,0,8,8" />
-                                </WrapPanel>
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Editor.WindowWidth}" Classes="muted" FontSize="12" />
-                                        <NumericUpDown Value="{Binding ScreenWidth}"
-                                                       Minimum="854"
-                                                       Maximum="7680"
-                                                       Increment="16" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Spacing="6">
-                                        <TextBlock Text="{DynamicResource Editor.WindowHeight}" Classes="muted" FontSize="12" />
-                                        <NumericUpDown Value="{Binding ScreenHeight}"
-                                                       Minimum="480"
-                                                       Maximum="4320"
-                                                       Increment="16" />
-                                    </StackPanel>
+                            <StackPanel>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,6">
+                                    <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Tune}" /></Border>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{DynamicResource Editor.LaunchOptions}"
+                                               Classes="heading"
+                                               VerticalAlignment="Center" />
                                 </Grid>
+                                <controls:SettingRow Title="{DynamicResource Editor.JvmArguments}" Stacked="True">
+                                    <TextBox Text="{Binding JvmArguments}"
+                                             Classes="multiline"
+                                             PlaceholderText="{DynamicResource Editor.JvmArgumentsPlaceholder}"
+                                             AcceptsReturn="True"
+                                             Height="84"
+                                             TextWrapping="Wrap" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Editor.GameWindow}" Stacked="True">
+                                    <StackPanel Spacing="12">
+                                        <Border Classes="segmented">
+                                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                                <Button Classes="segment"
+                                                        Command="{Binding ApplyWindowPresetCommand}"
+                                                        CommandParameter="1280x720">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Data="{StaticResource Icon.Monitor}" />
+                                                        <TextBlock Text="1280 × 720" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button Classes="segment"
+                                                        Command="{Binding ApplyWindowPresetCommand}"
+                                                        CommandParameter="1920x1080">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Data="{StaticResource Icon.Monitor}" />
+                                                        <TextBlock Text="1920 × 1080" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button Classes="segment"
+                                                        Command="{Binding ApplyWindowPresetCommand}"
+                                                        CommandParameter="2560x1440">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <PathIcon Data="{StaticResource Icon.Monitor}" />
+                                                        <TextBlock Text="2560 × 1440" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="{DynamicResource Editor.WindowWidth}" Classes="muted label" />
+                                                <NumericUpDown Value="{Binding ScreenWidth}"
+                                                               Minimum="854"
+                                                               Maximum="7680"
+                                                               Increment="16" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="×"
+                                                       Classes="muted"
+                                                       FontSize="16"
+                                                       VerticalAlignment="Bottom"
+                                                       Margin="0,0,0,9" />
+                                            <StackPanel Grid.Column="2" Spacing="6">
+                                                <TextBlock Text="{DynamicResource Editor.WindowHeight}" Classes="muted label" />
+                                                <NumericUpDown Value="{Binding ScreenHeight}"
+                                                               Minimum="480"
+                                                               Maximum="4320"
+                                                               Increment="16" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </controls:SettingRow>
                             </StackPanel>
                         </Border>
                     </StackPanel>
 
-                    <!-- Version & pack -->
+                    <!-- ─────── Version & pack ─────── -->
                     <StackPanel Spacing="16" IsVisible="{Binding IsVersionSection}">
                         <Border Classes="card">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="{DynamicResource Editor.MinecraftVersion}" FontSize="18" FontWeight="SemiBold" />
-
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Cube}" /></Border>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{DynamicResource Editor.MinecraftVersion}"
+                                               Classes="heading"
+                                               VerticalAlignment="Center" />
+                                </Grid>
                                 <ComboBox ItemsSource="{Binding AvailableVersions}"
                                           SelectedItem="{Binding SelectedMinecraftVersion}"
                                           MaxDropDownHeight="360"
@@ -935,28 +933,29 @@
                                           IsVisible="{Binding IsMinecraftVersionEditable}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate x:DataType="launch:MinecraftVersion">
-                                            <Grid ColumnDefinitions="*,Auto" MinWidth="280">
-                                                <TextBlock Text="{Binding Id}" />
+                                            <Grid ColumnDefinitions="*,Auto" MinWidth="300">
+                                                <TextBlock Text="{Binding Id}" FontWeight="SemiBold" />
                                                 <TextBlock Grid.Column="1"
                                                            Text="{Binding Type}"
-                                                           Classes="muted"
-                                                           Margin="12,0,0,0" />
+                                                           Classes="muted caption"
+                                                           Margin="16,0,0,0" />
                                             </Grid>
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-
-                                <TextBox Text="{Binding MinecraftVersionDisplayLabel}"
-                                         IsReadOnly="True"
-                                         IsVisible="{Binding IsMinecraftVersionLocked}" />
-                                <TextBlock Text="{DynamicResource Editor.MinecraftVersionLockedHint}"
-                                           Classes="muted"
-                                           FontSize="12"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding IsMinecraftVersionLocked}" />
+                                <Border Classes="inset" IsVisible="{Binding IsMinecraftVersionLocked}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                        <PathIcon Data="{StaticResource Icon.Pin}" Classes="small muted" />
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Text="{Binding MinecraftVersionDisplayLabel}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{DynamicResource Editor.MinecraftVersionLockedHint}"
+                                                       Classes="muted label"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
                                 <TextBlock Text="{DynamicResource Editor.MinecraftVersionChangeHint}"
-                                           Classes="muted"
-                                           FontSize="11"
+                                           Classes="muted label"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding !IsModpackInstance}" />
                             </StackPanel>
@@ -964,73 +963,75 @@
 
                         <Border Classes="card" IsVisible="{Binding IsLoaderEditable}">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="{DynamicResource Editor.ModLoader}" FontSize="18" FontWeight="SemiBold" />
-
-                                <ComboBox ItemsSource="{Binding LoaderKindChoices}"
-                                          SelectedItem="{Binding SelectedLoaderKindChoice}"
-                                          HorizontalAlignment="Stretch">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:LoaderKindChoice">
-                                            <TextBlock Text="{Binding Label}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-
-                                <ComboBox ItemsSource="{Binding AvailableLoaderVersions}"
-                                          SelectedItem="{Binding SelectedLoaderVersion}"
-                                          MaxDropDownHeight="360"
-                                          HorizontalAlignment="Stretch"
-                                          IsVisible="{Binding RequiresLoaderVersion}"
-                                          IsEnabled="{Binding CanChooseLoaderVersion}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="launch:MinecraftModLoaderIndex">
-                                            <Grid ColumnDefinitions="*,Auto" MinWidth="280">
-                                                <TextBlock Text="{Binding Name}" />
-                                                <StackPanel Grid.Column="1"
-                                                            Orientation="Horizontal"
-                                                            Spacing="6"
-                                                            Margin="12,0,0,0">
-                                                    <TextBlock Text="{DynamicResource Editor.Recommended}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               IsVisible="{Binding Recommended}" />
-                                                    <TextBlock Text="{DynamicResource Editor.Latest}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               IsVisible="{Binding Latest}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-
-                                <TextBlock Text="{DynamicResource Editor.LoaderVersionsHint}"
-                                           Classes="muted"
-                                           FontSize="11"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding RequiresLoaderVersion}" />
-                                <TextBlock Text="{DynamicResource Editor.LoaderInstallHint}"
-                                           Classes="muted"
-                                           FontSize="11"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding RequiresLoaderVersion}" />
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Lightning}" /></Border>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{DynamicResource Editor.ModLoader}"
+                                               Classes="heading"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                    <ComboBox ItemsSource="{Binding LoaderKindChoices}"
+                                              SelectedItem="{Binding SelectedLoaderKindChoice}"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:LoaderKindChoice">
+                                                <TextBlock Text="{Binding Label}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <ComboBox Grid.Column="1"
+                                              ItemsSource="{Binding AvailableLoaderVersions}"
+                                              SelectedItem="{Binding SelectedLoaderVersion}"
+                                              MaxDropDownHeight="360"
+                                              HorizontalAlignment="Stretch"
+                                              IsVisible="{Binding RequiresLoaderVersion}"
+                                              IsEnabled="{Binding CanChooseLoaderVersion}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="launch:MinecraftModLoaderIndex">
+                                                <Grid ColumnDefinitions="*,Auto" MinWidth="260">
+                                                    <TextBlock Text="{Binding Name}" />
+                                                    <StackPanel Grid.Column="1"
+                                                                Orientation="Horizontal"
+                                                                Spacing="6"
+                                                                Margin="12,0,0,0">
+                                                        <Border Classes="chip accent" Padding="7,1" IsVisible="{Binding Recommended}">
+                                                            <TextBlock Text="{DynamicResource Editor.Recommended}" FontSize="10" />
+                                                        </Border>
+                                                        <Border Classes="chip" Padding="7,1" IsVisible="{Binding Latest}">
+                                                            <TextBlock Text="{DynamicResource Editor.Latest}" FontSize="10" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+                                <StackPanel Spacing="4" IsVisible="{Binding RequiresLoaderVersion}">
+                                    <TextBlock Text="{DynamicResource Editor.LoaderVersionsHint}"
+                                               Classes="muted label"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="{DynamicResource Editor.LoaderInstallHint}"
+                                               Classes="muted label"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
                         <Border Classes="card" IsVisible="{Binding IsModpackInstance}">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="{DynamicResource Editor.ModpackFile}" FontSize="18" FontWeight="SemiBold" />
-
-                                <Border Padding="12"
-                                        CornerRadius="8"
-                                        Background="{DynamicResource PanelBackgroundBrush}"
-                                        IsVisible="{Binding !CanChooseModpackVersion}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Package}" /></Border>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{DynamicResource Editor.ModpackFile}"
+                                               Classes="heading"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                                <Border Classes="inset" IsVisible="{Binding !CanChooseModpackVersion}">
                                     <TextBlock Text="{Binding StatusMessage}"
-                                               Classes="secondary"
-                                               FontSize="12"
+                                               Classes="secondary caption"
                                                TextWrapping="Wrap" />
                                 </Border>
-
                                 <StackPanel Spacing="8" IsVisible="{Binding CanChooseModpackVersion}">
                                     <ComboBox ItemsSource="{Binding AvailableModpackVersions}"
                                               SelectedItem="{Binding SelectedModpackVersion}"
@@ -1040,33 +1041,35 @@
                                             <DataTemplate x:DataType="content:ModpackFileVersion">
                                                 <Grid ColumnDefinitions="*,Auto" MinWidth="320">
                                                     <StackPanel>
-                                                        <TextBlock Text="{Binding DisplayName}" />
-                                                        <TextBlock Text="{Binding FileName}"
-                                                                   Classes="muted"
-                                                                   FontSize="11" />
+                                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding FileName}" Classes="muted label mono" />
                                                     </StackPanel>
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding MinecraftVersionLabel}"
-                                                               Classes="muted"
-                                                               Margin="12,0,0,0"
+                                                               Classes="muted caption"
+                                                               Margin="16,0,0,0"
                                                                VerticalAlignment="Center" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
                                     <TextBlock Text="{DynamicResource Editor.ModpackSaveHint}"
-                                               Classes="muted"
-                                               FontSize="11"
+                                               Classes="muted label"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
-
-                                <WrapPanel Margin="0,4,0,0">
-                                    <Button Command="{Binding RepairCommand}"
-                                            Content="{DynamicResource Editor.RepairPack}"
-                                            Margin="0,0,8,8" />
-                                    <Button Command="{Binding OpenGameDirectoryCommand}"
-                                            Content="{DynamicResource Editor.OpenGameFolder}"
-                                            Margin="0,0,8,8" />
+                                <WrapPanel>
+                                    <Button Command="{Binding RepairCommand}" Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Wrench}" />
+                                            <TextBlock Text="{DynamicResource Editor.RepairPack}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ghost" Command="{Binding OpenGameDirectoryCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Folder}" />
+                                            <TextBlock Text="{DynamicResource Editor.OpenGameFolder}" />
+                                        </StackPanel>
+                                    </Button>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>

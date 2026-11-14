@@ -1,171 +1,275 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:MinePortal.Controls"
         xmlns:vm="using:MinePortal.ViewModels.Shell"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
+        mc:Ignorable="d" d:DesignWidth="1320" d:DesignHeight="840"
         x:Class="MinePortal.Views.Shell.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="avares://MinePortal/Assets/mineportal-mark.ico"
         Title="MinePortal"
-        Width="1280"
-        Height="800"
+        Width="1320"
+        Height="840"
         MinWidth="1080"
         MinHeight="700"
         Background="{DynamicResource AppBackgroundBrush}">
 
-    <Grid RowDefinitions="Auto,Auto,*">
-        <Border Grid.Row="0"
-                Padding="16,10"
-                Background="{DynamicResource AccentBrush}"
-                IsVisible="{Binding HasLauncherUpdateBanner}">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                <TextBlock Text="{Binding LauncherUpdateBanner}"
-                           TextWrapping="Wrap"
-                           VerticalAlignment="Center"
-                           Foreground="White"
-                           FontSize="13" />
-                <Button Grid.Column="1"
-                        Classes="ghost"
-                        Content="{DynamicResource Common.OpenSettings}"
-                        Command="{Binding OpenUpdateSettingsCommand}"
-                        Foreground="White" />
-                <Button Grid.Column="2"
-                        Classes="ghost"
-                        Content="{DynamicResource Common.Dismiss}"
-                        Command="{Binding DismissUpdateBannerCommand}"
-                        Foreground="White" />
-            </Grid>
-        </Border>
+    <Grid ColumnDefinitions="Auto,*">
 
-        <!-- Quiet station header — brand lives on Home, not competing here -->
-        <Border Grid.Row="1"
-                Padding="{StaticResource ShellHeaderPadding}"
+        <!-- ═══════════ Sidebar ═══════════ -->
+        <Border Width="{Binding SidebarWidth}"
+                Background="{DynamicResource SidebarBackgroundBrush}"
                 BorderBrush="{DynamicResource HairlineBrush}"
-                BorderThickness="0,0,0,1"
-                Background="{DynamicResource StripBackgroundBrush}">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="10"
-                            VerticalAlignment="Center">
-                    <Image Source="avares://MinePortal/Assets/mineportal-mark.png"
-                           Width="20"
-                           Height="20"
-                           Stretch="Uniform"
-                           Opacity="0.85" />
-                    <TextBlock Text="MinePortal"
-                               Classes="brand"
-                               FontSize="15"
-                               Opacity="0.9"
-                               VerticalAlignment="Center" />
+                BorderThickness="0,0,1,0">
+            <Border.Transitions>
+                <Transitions>
+                    <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+                </Transitions>
+            </Border.Transitions>
+
+            <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="12,16,12,14">
+
+                <!-- Brand + collapse toggle -->
+                <Grid ColumnDefinitions="*,Auto" Margin="2,0,0,18">
+                    <Button Classes="bare"
+                            Command="{Binding ToggleSidebarCommand}"
+                            ToolTip.Tip="{Binding SidebarToggleLabel}"
+                            AutomationProperties.Name="{Binding SidebarToggleLabel}"
+                            IsVisible="{Binding IsSidebarCollapsed}"
+                            HorizontalAlignment="Center"
+                            Grid.ColumnSpan="2">
+                        <Panel Width="40" Height="40">
+                            <Border CornerRadius="{StaticResource RadiusControl}"
+                                    Background="{DynamicResource PortalGlowBrush}" />
+                            <Image Source="avares://MinePortal/Assets/mineportal-mark.png"
+                                   Width="24"
+                                   Height="24" />
+                        </Panel>
+                    </Button>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="10"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding IsSidebarExpanded}">
+                        <Panel Width="36" Height="36">
+                            <Border CornerRadius="{StaticResource RadiusControl}"
+                                    Background="{DynamicResource PortalGlowBrush}"
+                                    BorderBrush="{DynamicResource AccentSoftBrush}"
+                                    BorderThickness="1" />
+                            <Image Source="avares://MinePortal/Assets/mineportal-mark.png"
+                                   Width="22"
+                                   Height="22" />
+                        </Panel>
+                        <StackPanel VerticalAlignment="Center" Spacing="0">
+                            <TextBlock Text="MinePortal"
+                                       Classes="brand"
+                                       FontSize="16" />
+                            <TextBlock Text="{DynamicResource Shell.Tagline}"
+                                       Classes="muted"
+                                       FontSize="{StaticResource FontSizeLabel}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Classes="ghost icon small"
+                            Command="{Binding ToggleSidebarCommand}"
+                            ToolTip.Tip="{Binding SidebarToggleLabel}"
+                            AutomationProperties.Name="{Binding SidebarToggleLabel}"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding IsSidebarExpanded}">
+                        <PathIcon Data="{StaticResource Icon.ChevronLeft}" />
+                    </Button>
+                </Grid>
+
+                <!-- Create -->
+                <Button Grid.Row="1"
+                        Classes="primary"
+                        Command="{Binding AddInstanceCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Height="40"
+                        Padding="0"
+                        Margin="0,0,0,18"
+                        ToolTip.Tip="{Binding NewInstanceTooltip}"
+                        AutomationProperties.Name="{Binding NewInstanceTooltip}"
+                        AutomationProperties.AccessKey="N">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.Plus}" />
+                        <TextBlock Text="{DynamicResource Shell.NewInstanceLong}"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding IsSidebarExpanded}" />
+                    </StackPanel>
+                </Button>
+
+                <!-- Navigation -->
+                <StackPanel Grid.Row="2" Spacing="2">
+                    <TextBlock Text="{DynamicResource Shell.Section.Menu}"
+                               Classes="eyebrow"
+                               Margin="12,0,0,8"
+                               IsVisible="{Binding IsSidebarExpanded}" />
+                    <ItemsControl ItemsSource="{Binding NavigationItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NavigationItemViewModel">
+                                <Panel Margin="0,0,0,2">
+                                    <Button Classes="nav"
+                                            Classes.selected="{Binding IsSelected}"
+                                            Command="{Binding NavigateCommand}"
+                                            ToolTip.Tip="{Binding Title}"
+                                            AutomationProperties.Name="{Binding Title}">
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <PathIcon Data="{Binding Abbreviation, Converter={StaticResource NavigationIconConverter}}" />
+                                            <TextBlock Text="{Binding Title}"
+                                                       VerticalAlignment="Center"
+                                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarExpanded}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <!-- Active rail -->
+                                    <Border Width="3"
+                                            Height="18"
+                                            CornerRadius="2"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            Margin="-12,0,0,0"
+                                            Background="{DynamicResource PortalGradientBrush}"
+                                            IsHitTestVisible="False"
+                                            IsVisible="{Binding IsSelected}" />
+                                </Panel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
 
-                <ItemsControl Grid.Column="1"
-                              ItemsSource="{Binding NavigationItems}"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="4" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:NavigationItemViewModel">
-                            <Button Command="{Binding NavigateCommand}"
-                                    Classes="ghost"
-                                    Padding="16,8"
-                                    ToolTip.Tip="{Binding Title}"
-                                    AutomationProperties.Name="{Binding Title}"
-                                    AutomationProperties.HelpText="{Binding Title}">
-                                <TextBlock Text="{Binding Title}"
-                                           FontSize="13"
-                                           FontWeight="SemiBold"
-                                           Classes.muted="{Binding !IsSelected}" />
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <StackPanel Grid.Column="2"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            VerticalAlignment="Center">
-                    <ProgressBar Width="36"
-                                 Height="2"
-                                 IsIndeterminate="True"
-                                 IsVisible="{Binding IsBusy}"
-                                 VerticalAlignment="Center" />
-                    <Button Command="{Binding AddInstanceCommand}"
-                            Classes="secondary"
-                            Content="{Binding AddInstanceLabel}"
-                            ToolTip.Tip="{Binding NewInstanceTooltip}"
-                            AutomationProperties.Name="{Binding NewInstanceTooltip}"
-                            AutomationProperties.AccessKey="N" />
-                    <Button Command="{Binding ToggleThemeCommand}"
-                            Classes="ghost"
-                            Content="{Binding ThemeButtonLabel}"
-                            AutomationProperties.Name="{Binding ThemeButtonLabel}" />
-                    <Button Command="{Binding GoToAccountsCommand}"
-                            Classes="ghost"
-                            Padding="6,4"
-                            ToolTip.Tip="{Binding AccountButtonTooltip}"
-                            AutomationProperties.Name="Account"
-                            AutomationProperties.HelpText="Open account settings">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Border Width="22"
-                                    Height="22"
-                                    CornerRadius="3"
-                                    ClipToBounds="True"
-                                    Background="{DynamicResource PanelBackgroundBrush}"
-                                    BorderBrush="{DynamicResource HairlineBrush}"
-                                    BorderThickness="1"
-                                    VerticalAlignment="Center">
-                                <Panel>
-                                    <TextBlock Text="{Binding AccountInitials}"
-                                               FontSize="9"
-                                               FontWeight="SemiBold"
-                                               Classes="muted"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"
-                                               IsVisible="{Binding !HasAccountHead}" />
-                                    <Image Source="{Binding AccountHead}"
-                                           Stretch="Uniform"
-                                           RenderOptions.BitmapInterpolationMode="None"
-                                           IsVisible="{Binding HasAccountHead}" />
-                                </Panel>
-                            </Border>
-                            <TextBlock Text="{Binding AccountDisplayName}"
-                                       FontSize="12"
-                                       MaxWidth="120"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center" />
+                <!-- Footer: activity, theme, account -->
+                <StackPanel Grid.Row="3" Spacing="6">
+                    <Border Classes="panel"
+                            Padding="12,10"
+                            IsVisible="{Binding IsBusy}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{DynamicResource Shell.Working}"
+                                       Classes="muted caption"
+                                       IsVisible="{Binding IsSidebarExpanded}" />
+                            <ProgressBar Classes="thin" IsIndeterminate="True" />
                         </StackPanel>
+                    </Border>
+
+                    <Button Classes="nav"
+                            Command="{Binding ToggleThemeCommand}"
+                            ToolTip.Tip="{Binding ThemeButtonLabel}"
+                            AutomationProperties.Name="{Binding ThemeButtonLabel}">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <PathIcon Data="{StaticResource Icon.ThemeMoon}" />
+                            <TextBlock Text="{Binding ThemeButtonLabel}"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding IsSidebarExpanded}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Border Classes="divider" Margin="4,6" />
+
+                    <Button Classes="rail"
+                            Padding="8"
+                            Command="{Binding GoToAccountsCommand}"
+                            ToolTip.Tip="{Binding AccountButtonTooltip}"
+                            AutomationProperties.Name="{Binding AccountButtonTooltip}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Panel Width="34" Height="34">
+                                <controls:Artwork Source="{Binding AccountHead}"
+                                                  Initials="{Binding AccountInitials}"
+                                                  InitialsFontSize="12"
+                                                  Stretch="Uniform"
+                                                  CornerRadius="9"
+                                                  RenderOptions.BitmapInterpolationMode="None" />
+                                <Border Width="11"
+                                        Height="11"
+                                        CornerRadius="6"
+                                        BorderThickness="2"
+                                        BorderBrush="{DynamicResource SidebarBackgroundBrush}"
+                                        Background="{DynamicResource SuccessBrush}"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        Margin="0,0,-3,-3"
+                                        IsVisible="{Binding IsAccountSignedIn}" />
+                            </Panel>
+                            <StackPanel Grid.Column="1"
+                                        Spacing="1"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{Binding IsSidebarExpanded}">
+                                <TextBlock Text="{Binding AccountDisplayName}"
+                                           Classes="primary"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted label"
+                                           Text="{DynamicResource Shell.AccountSignedIn}"
+                                           IsVisible="{Binding IsAccountSignedIn}" />
+                                <TextBlock Classes="accent label"
+                                           Text="{DynamicResource Shell.AccountSignedOut}"
+                                           IsVisible="{Binding !IsAccountSignedIn}" />
+                            </StackPanel>
+                        </Grid>
                     </Button>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Panel Grid.Row="2">
-            <TransitioningContentControl Content="{Binding CurrentViewModel}">
-                <TransitioningContentControl.PageTransition>
-                    <CrossFade Duration="0:0:0.12" />
-                </TransitioningContentControl.PageTransition>
-            </TransitioningContentControl>
+        <!-- ═══════════ Content ═══════════ -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,*">
 
-            <Border IsVisible="{Binding IsStarting}"
-                    Background="{DynamicResource AppBackgroundBrush}">
-                <StackPanel HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Spacing="14">
-                    <ProgressBar Width="140"
-                                 Height="2"
-                                 IsIndeterminate="True" />
-                    <TextBlock Text="{Binding OpeningLabel}"
-                               Classes="muted"
-                               HorizontalAlignment="Center"
-                               FontSize="13" />
-                </StackPanel>
+            <Border Margin="24,16,24,0"
+                    Padding="14,10,10,10"
+                    CornerRadius="{StaticResource RadiusControl}"
+                    Background="{DynamicResource PortalGlowBrush}"
+                    BorderBrush="{DynamicResource AccentSoftHoverBrush}"
+                    BorderThickness="1"
+                    IsVisible="{Binding HasLauncherUpdateBanner}">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                    <Border Classes="icon-badge portal" Width="30" Height="30" CornerRadius="8">
+                        <PathIcon Data="{StaticResource Icon.Update}" Classes="small" />
+                    </Border>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding LauncherUpdateBanner}"
+                               TextWrapping="Wrap"
+                               FontWeight="Medium"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="2"
+                            Classes="soft"
+                            Content="{DynamicResource Common.OpenSettings}"
+                            Command="{Binding OpenUpdateSettingsCommand}" />
+                    <Button Grid.Column="3"
+                            Classes="ghost icon small"
+                            Command="{Binding DismissUpdateBannerCommand}"
+                            ToolTip.Tip="{DynamicResource Common.Dismiss}"
+                            AutomationProperties.Name="{DynamicResource Common.Dismiss}">
+                        <PathIcon Data="{StaticResource Icon.Close}" Classes="small" />
+                    </Button>
+                </Grid>
             </Border>
-        </Panel>
+
+            <Panel Grid.Row="1">
+                <TransitioningContentControl Content="{Binding CurrentViewModel}">
+                    <TransitioningContentControl.PageTransition>
+                        <CrossFade Duration="0:0:0.14" />
+                    </TransitioningContentControl.PageTransition>
+                </TransitioningContentControl>
+
+                <Border IsVisible="{Binding IsStarting}"
+                        Background="{DynamicResource AppBackgroundBrush}">
+                    <StackPanel HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="18">
+                        <Panel Width="72" Height="72" HorizontalAlignment="Center">
+                            <Ellipse Fill="{DynamicResource PortalGlowBrush}" />
+                            <Image Source="avares://MinePortal/Assets/mineportal-mark.png"
+                                   Width="38"
+                                   Height="38" />
+                        </Panel>
+                        <ProgressBar Width="160"
+                                     Classes="thin"
+                                     IsIndeterminate="True" />
+                        <TextBlock Text="{Binding OpeningLabel}"
+                                   Classes="muted"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Panel>
+        </Grid>
     </Grid>
 </Window>

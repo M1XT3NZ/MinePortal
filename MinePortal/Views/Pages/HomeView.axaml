@@ -7,124 +7,438 @@
                                 x:Class="MinePortal.Views.Pages.HomeView"
                                 x:Name="HomeRoot"
                                 x:DataType="vm:HomeViewModel">
-    <Grid RowDefinitions="Auto,Auto,*" Margin="28,24" RowSpacing="16">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <StackPanel Spacing="4" VerticalAlignment="Center">
-                <TextBlock Text="{DynamicResource Home.Title}"
-                           FontSize="22"
-                           FontWeight="SemiBold" />
-                <TextBlock Text="{Binding InstanceCountLabel}"
-                           Classes="muted"
-                           FontSize="12"
-                           IsVisible="{Binding HasInstances}" />
-            </StackPanel>
-            <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        Spacing="8"
-                        VerticalAlignment="Center">
-                <ComboBox Width="140"
-                          ItemsSource="{Binding HomeSortModes}"
-                          SelectedItem="{Binding SelectedHomeSortMode}"
-                          ToolTip.Tip="{DynamicResource Home.SortLibraryTooltip}"
-                          IsVisible="{Binding HasInstances}" />
-                <Button Command="{Binding GoToDiscoverCommand}"
-                        Classes="secondary"
-                        Content="{DynamicResource Home.BrowsePacks}"
-                        ToolTip.Tip="{DynamicResource Home.BrowsePacksTooltip}" />
-                <Button Command="{Binding CreateInstanceCommand}"
-                        Classes="ghost"
-                        Content="{DynamicResource Home.NewVanilla}"
-                        ToolTip.Tip="{DynamicResource Home.NewVanillaTooltip}" />
-                <Button Command="{Binding CheckAllUpdatesCommand}"
-                        Classes="ghost"
-                        Content="{DynamicResource Home.CheckUpdates}"
-                        ToolTip.Tip="{DynamicResource Home.CheckUpdatesTooltip}" />
-                <Button Command="{Binding InstallAllUpdatesCommand}"
-                        Classes="secondary"
-                        Content="{Binding InstallAllUpdatesLabel}"
-                        IsVisible="{Binding CanInstallAllUpdates}"
-                        ToolTip.Tip="{DynamicResource Home.InstallAllUpdatesTooltip}" />
-                <Button Classes="ghost"
-                        Content="{DynamicResource Home.ImportExport}"
-                        ToolTip.Tip="{DynamicResource Home.ImportExportTooltip}">
-                    <Button.Flyout>
-                        <MenuFlyout>
-                            <MenuItem Header="{DynamicResource Home.ImportArchive}" Command="{Binding ImportCommand}" />
-                            <MenuItem Header="{DynamicResource Home.ImportPrismInstance}" Command="{Binding ImportPrismFolderCommand}" />
-                            <MenuItem Header="{DynamicResource Home.ImportPrismInstancesFolder}" Command="{Binding ImportPrismInstancesRootCommand}" />
-                            <Separator />
-                            <MenuItem Header="{Binding ExportButtonLabel}"
-                                      Command="{Binding ExportCommand}"
-                                      ToolTip.Tip="{Binding ExportButtonTooltip}" />
-                            <MenuItem Header="{DynamicResource Home.ExportGameFiles}" Command="{Binding ExportPlainGameFilesCommand}" />
-                            <MenuItem Header="{DynamicResource Home.ExportPrism}" Command="{Binding ExportPrismFolderCommand}" />
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-            </StackPanel>
-        </Grid>
+    <Panel>
+        <ProgressBar Classes="thin"
+                     IsIndeterminate="True"
+                     VerticalAlignment="Top"
+                     CornerRadius="0"
+                     ZIndex="10"
+                     IsVisible="{Binding IsLoading}" />
 
-        <StackPanel Grid.Row="1" Spacing="8">
-            <controls:ErrorBanner />
-            <controls:CrashPanel Title="{Binding CrashTitle}"
-                                 Message="{Binding CrashMessage}"
-                                 LogPath="{Binding CrashLogPath}"
-                                 DismissCommand="{Binding DismissCrashReportCommand}"
-                                 IsVisibleOverride="{Binding HasCrashReport}">
-                <controls:CrashPanel.Actions>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding OpenLatestLogCommand}"
-                                Content="{DynamicResource Home.OpenLog}"
-                                ToolTip.Tip="{DynamicResource Home.OpenLogTooltip}" />
-                        <Button Command="{Binding CopyLikelyErrorCommand}"
-                                Content="{DynamicResource Home.CopyError}"
-                                ToolTip.Tip="{DynamicResource Home.CopyErrorTooltip}" />
-                        <Button Command="{Binding InstallCompatibleJavaCommand}"
-                                Content="{DynamicResource Home.InstallMatchingJava}"
-                                IsVisible="{Binding CanInstallCompatibleJava}"
-                                ToolTip.Tip="{DynamicResource Home.InstallMatchingJavaTooltip}" />
-                        <Button Command="{Binding OpenSupportCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Home.Support}"
-                                ToolTip.Tip="{DynamicResource Home.SupportTooltip}" />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="{StaticResource PagePadding}" Spacing="{StaticResource SectionSpacing}">
+
+                <!-- ═══════════ Greeting ═══════════ -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Home.Eyebrow}" Classes="eyebrow" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsAccountSignedIn}">
+                            <TextBlock Text="{DynamicResource Home.Greeting}" Classes="title" />
+                            <TextBlock Text="{Binding AccountDisplayName}" Classes="title accent" />
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource Home.GreetingSignedOut}"
+                                   Classes="title"
+                                   IsVisible="{Binding !IsAccountSignedIn}" />
                     </StackPanel>
-                </controls:CrashPanel.Actions>
-            </controls:CrashPanel>
-            <ProgressBar IsIndeterminate="True"
-                         Height="2"
-                         IsVisible="{Binding IsLoading}" />
-            <TextBlock Text="{Binding StatusMessage}"
-                       Classes="muted caption"
-                       TextWrapping="Wrap"
-                       IsVisible="{Binding ShowStatusMessage}" />
-            <Button Command="{Binding CancelMaintenanceCommand}"
-                    Classes="ghost"
-                    Content="{DynamicResource Common.Cancel}"
-                    IsVisible="{Binding CanCancelMaintenance}"
-                    HorizontalAlignment="Left"
-                    ToolTip.Tip="{DynamicResource Home.CancelMaintenanceTooltip}" />
-        </StackPanel>
-
-        <Panel Grid.Row="2">
-            <controls:EmptyState Title="{DynamicResource Home.EmptyTitle}"
-                                 Message="{DynamicResource Home.EmptyMessage}"
-                                 IsVisible="{Binding ShowEmptyInstances}">
-                <controls:EmptyState.Actions>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding GoToDiscoverCommand}"
-                                Classes="primary"
-                                Content="{DynamicResource Home.BrowsePacks}" />
-                        <Button Command="{Binding CreateInstanceCommand}"
-                                Classes="secondary"
-                                Content="{DynamicResource Home.NewVanilla}" />
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center">
+                        <Button Classes="soft"
+                                Command="{Binding SignInCommand}"
+                                IsVisible="{Binding !IsAccountSignedIn}"
+                                ToolTip.Tip="{Binding AccountDetail}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Microsoft}" Classes="small" />
+                                <TextBlock Text="{DynamicResource Nav.SignInMicrosoft}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="secondary"
+                                Command="{Binding GoToDiscoverCommand}"
+                                ToolTip.Tip="{DynamicResource Home.BrowsePacksTooltip}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Compass}" />
+                                <TextBlock Text="{DynamicResource Home.BrowsePacks}" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
-                </controls:EmptyState.Actions>
-            </controls:EmptyState>
+                </Grid>
 
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                          IsVisible="{Binding HasInstances}">
+                <!-- ═══════════ Hero: the selected pack ═══════════ -->
+                <Border Height="320"
+                        CornerRadius="{StaticResource RadiusHero}"
+                        ClipToBounds="True"
+                        BorderBrush="{DynamicResource HairlineBrush}"
+                        BorderThickness="1"
+                        Background="{DynamicResource PanelBackgroundBrush}"
+                        IsVisible="{Binding SelectedTile, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Panel>
+                        <!-- Blurred artwork backdrop -->
+                        <controls:Artwork Source="{Binding SelectedTile.Artwork}"
+                                          Initials="{Binding SelectedTile.Initials}"
+                                          InitialsFontSize="160"
+                                          Stretch="UniformToFill"
+                                          Opacity="0.75"
+                                          RenderTransform="scale(1.35)"
+                                          IsHitTestVisible="False">
+                            <controls:Artwork.Effect>
+                                <BlurEffect Radius="56" />
+                            </controls:Artwork.Effect>
+                        </controls:Artwork>
+                        <Border Background="{DynamicResource HeroScrimHorizontalBrush}" IsHitTestVisible="False" />
+                        <Border Background="{DynamicResource HeroScrimVerticalBrush}" Opacity="0.55" IsHitTestVisible="False" />
+
+                        <Grid Margin="36,32"
+                              ColumnDefinitions="Auto,*"
+                              ColumnSpacing="30"
+                              VerticalAlignment="Bottom">
+                            <Border Width="176"
+                                    Height="176"
+                                    CornerRadius="18"
+                                    BoxShadow="{StaticResource ShadowRaised}"
+                                    VerticalAlignment="Bottom">
+                                <controls:Artwork Source="{Binding SelectedTile.Artwork}"
+                                                  Initials="{Binding SelectedTile.Initials}"
+                                                  InitialsFontSize="48"
+                                                  CornerRadius="18" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Bottom">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="{DynamicResource Home.Hero.Eyebrow}"
+                                               Classes="eyebrow accent"
+                                               VerticalAlignment="Center" />
+                                    <Border Classes="chip glass" IsVisible="{Binding SelectedTile.IsPinned}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Data="{StaticResource Icon.Pin}" />
+                                            <TextBlock Text="{DynamicResource Home.Pinned}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <TextBlock Text="{Binding SelectedTile.Name}"
+                                           Classes="display"
+                                           TextWrapping="Wrap"
+                                           MaxLines="2"
+                                           TextTrimming="CharacterEllipsis" />
+
+                                <WrapPanel>
+                                    <Border Classes="chip glass" Margin="0,0,6,6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="{StaticResource Icon.Cube}" />
+                                            <TextBlock Text="{Binding SelectedTile.MinecraftVersion}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Classes="chip glass" Margin="0,0,6,6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="{StaticResource Icon.Lightning}" />
+                                            <TextBlock Text="{Binding SelectedTile.LoaderLabel}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Classes="chip success" Margin="0,0,6,6" IsVisible="{Binding SelectedTile.IsReady}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="{StaticResource Icon.CheckCircle}" />
+                                            <TextBlock Text="{DynamicResource Home.ReadyToPlay}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Classes="chip warning" Margin="0,0,6,6" IsVisible="{Binding SelectedTile.HasUpdate}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="{StaticResource Icon.Update}" />
+                                            <TextBlock Text="{DynamicResource Home.UpdateAvailable}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Classes="chip glass" Margin="0,0,6,6" IsVisible="{Binding SelectedTile.HasPlayTime}"
+                                            ToolTip.Tip="{DynamicResource Home.PlayTimeTooltip}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="{StaticResource Icon.Clock}" />
+                                            <TextBlock Text="{Binding SelectedTile.PlayTimeLabel}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Classes="chip glass" Margin="0,0,6,6" IsVisible="{Binding SelectedTile.HasSizeLabel}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="{StaticResource Icon.Package}" />
+                                            <TextBlock Text="{Binding SelectedTile.SizeLabel}" />
+                                        </StackPanel>
+                                    </Border>
+                                </WrapPanel>
+
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Classes="play"
+                                            Command="{Binding SelectedTile.PlayCommand}"
+                                            MinWidth="160"
+                                            ToolTip.Tip="{DynamicResource Home.PlayTooltip}"
+                                            AutomationProperties.Name="{DynamicResource Detail.Play}"
+                                            AutomationProperties.AccessKey="P">
+                                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                                            <PathIcon Data="{StaticResource Icon.Play}" />
+                                            <AccessText Text="{DynamicResource Home.Play}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="glass"
+                                            Height="48"
+                                            Padding="18,0"
+                                            CornerRadius="{StaticResource RadiusCard}"
+                                            Command="{Binding SelectedTile.OpenDetailsCommand}"
+                                            ToolTip.Tip="{DynamicResource Home.DetailsTooltip}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Document}" />
+                                            <TextBlock Text="{DynamicResource Home.Details}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="glass icon large"
+                                            Command="{Binding SelectedTile.OpenSettingsCommand}"
+                                            ToolTip.Tip="{DynamicResource Home.EditSettings}"
+                                            AutomationProperties.Name="{DynamicResource Home.EditSettings}">
+                                        <PathIcon Data="{StaticResource Icon.Edit}" />
+                                    </Button>
+                                    <Button Classes="glass icon large"
+                                            ToolTip.Tip="{DynamicResource Home.MoreTooltip}"
+                                            AutomationProperties.Name="{DynamicResource Home.MoreTooltip}">
+                                        <PathIcon Data="{StaticResource Icon.More}" />
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="TopEdgeAlignedLeft">
+                                                <MenuItem Header="{Binding SelectedTile.PinMenuLabel}"
+                                                          Command="{Binding SelectedTile.TogglePinCommand}"
+                                                          IsVisible="{Binding SelectedTile.CanTogglePin}">
+                                                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Pin}" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="{DynamicResource Home.OpenFolder}"
+                                                          Command="{Binding SelectedTile.OpenFolderCommand}">
+                                                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Folder}" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="{DynamicResource Home.CheckForUpdates}"
+                                                          Command="{Binding SelectedTile.CheckUpdatesCommand}"
+                                                          IsVisible="{Binding SelectedTile.CanCheckUpdates}">
+                                                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="{DynamicResource Home.InstallUpdate}"
+                                                          Command="{Binding SelectedTile.InstallUpdateCommand}"
+                                                          IsVisible="{Binding SelectedTile.CanInstallUpdate}">
+                                                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Update}" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="{DynamicResource Home.RepairPackFiles}"
+                                                          Command="{Binding SelectedTile.RepairCommand}"
+                                                          IsVisible="{Binding SelectedTile.CanRepair}">
+                                                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Wrench}" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="{Binding ExportButtonLabel}"
+                                                          Command="{Binding ExportCommand}"
+                                                          ToolTip.Tip="{Binding ExportButtonTooltip}">
+                                                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Package}" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <Separator IsVisible="{Binding SelectedTile.CanDelete}" />
+                                                <MenuItem Header="{DynamicResource Home.DeletePack}"
+                                                          Command="{Binding SelectedTile.DeleteCommand}"
+                                                          IsVisible="{Binding SelectedTile.CanDelete}"
+                                                          ToolTip.Tip="{DynamicResource Home.DeletePackTooltip}">
+                                                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Delete}" Classes="error" /></MenuItem.Icon>
+                                                </MenuItem>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding SelectedTile.HasLastPlayed}">
+                                    <PathIcon Data="{StaticResource Icon.History}" Classes="small muted" />
+                                    <TextBlock Text="{Binding SelectedTile.LastPlayedLabel}" Classes="muted caption" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Panel>
+                </Border>
+
+                <!-- ═══════════ Activity & diagnostics ═══════════ -->
+                <StackPanel Spacing="10">
+                    <controls:ErrorBanner />
+                    <controls:CrashPanel Title="{Binding CrashTitle}"
+                                         Message="{Binding CrashMessage}"
+                                         LogPath="{Binding CrashLogPath}"
+                                         DismissCommand="{Binding DismissCrashReportCommand}"
+                                         IsVisibleOverride="{Binding HasCrashReport}">
+                        <controls:CrashPanel.Actions>
+                            <WrapPanel>
+                                <Button Command="{Binding OpenLatestLogCommand}"
+                                        Margin="0,0,8,0"
+                                        ToolTip.Tip="{DynamicResource Home.OpenLogTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Document}" />
+                                        <TextBlock Text="{DynamicResource Home.OpenLog}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding CopyLikelyErrorCommand}"
+                                        Margin="0,0,8,0"
+                                        ToolTip.Tip="{DynamicResource Home.CopyErrorTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Copy}" />
+                                        <TextBlock Text="{DynamicResource Home.CopyError}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding InstallCompatibleJavaCommand}"
+                                        Classes="primary"
+                                        Margin="0,0,8,0"
+                                        IsVisible="{Binding CanInstallCompatibleJava}"
+                                        ToolTip.Tip="{DynamicResource Home.InstallMatchingJavaTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Coffee}" />
+                                        <TextBlock Text="{DynamicResource Home.InstallMatchingJava}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding OpenSupportCommand}"
+                                        Classes="ghost"
+                                        ToolTip.Tip="{DynamicResource Home.SupportTooltip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Help}" />
+                                        <TextBlock Text="{DynamicResource Home.Support}" />
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+                        </controls:CrashPanel.Actions>
+                    </controls:CrashPanel>
+
+                    <Border Classes="panel"
+                            Padding="14,10"
+                            IsVisible="{Binding ShowStatusMessage}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Panel Width="16" Height="16" VerticalAlignment="Center">
+                                <ProgressBar Classes="thin"
+                                             Width="16"
+                                             IsIndeterminate="True"
+                                             IsVisible="{Binding IsBusy}" />
+                                <PathIcon Data="{StaticResource Icon.Sparkles}"
+                                          Classes="small accent"
+                                          IsVisible="{Binding !IsBusy}" />
+                            </Panel>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding StatusMessage}"
+                                       Classes="secondary caption"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="2"
+                                    Classes="ghost"
+                                    Padding="10,4"
+                                    MinHeight="28"
+                                    Command="{Binding CancelMaintenanceCommand}"
+                                    Content="{DynamicResource Common.Cancel}"
+                                    IsVisible="{Binding CanCancelMaintenance}"
+                                    ToolTip.Tip="{DynamicResource Home.CancelMaintenanceTooltip}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- ═══════════ Library ═══════════ -->
+                <Grid ColumnDefinitions="*,Auto"
+                      ColumnSpacing="16"
+                      IsVisible="{Binding HasInstances}">
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Home.Title}" Classes="title" VerticalAlignment="Center" />
+                        <Border Classes="chip" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding InstanceCountLabel}" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center">
+                        <Border Classes="segmented" Padding="0" BorderThickness="0" Background="Transparent">
+                            <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6">
+                                <PathIcon Data="{StaticResource Icon.Sort}" Classes="small muted" VerticalAlignment="Center" />
+                                <ComboBox Grid.Column="1"
+                                          MinWidth="170"
+                                          ItemsSource="{Binding HomeSortModes}"
+                                          SelectedItem="{Binding SelectedHomeSortMode}"
+                                          ToolTip.Tip="{DynamicResource Home.SortLibraryTooltip}"
+                                          AutomationProperties.Name="{DynamicResource Home.SortLibraryTooltip}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{Binding Converter={StaticResource SortModeLabelConverter}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+                        <Button Classes="soft"
+                                Command="{Binding InstallAllUpdatesCommand}"
+                                IsVisible="{Binding CanInstallAllUpdates}"
+                                ToolTip.Tip="{DynamicResource Home.InstallAllUpdatesTooltip}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Update}" />
+                                <TextBlock Text="{Binding InstallAllUpdatesLabel}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="ghost"
+                                Command="{Binding CheckAllUpdatesCommand}"
+                                ToolTip.Tip="{DynamicResource Home.CheckUpdatesTooltip}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                <TextBlock Text="{DynamicResource Home.CheckUpdates}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="ghost"
+                                ToolTip.Tip="{DynamicResource Home.ImportExportTooltip}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Import}" />
+                                <TextBlock Text="{DynamicResource Home.ImportExport}" />
+                                <PathIcon Data="{StaticResource Icon.ChevronDown}" Classes="small" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem Header="{DynamicResource Home.ImportArchive}" Command="{Binding ImportCommand}">
+                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Import}" /></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="{DynamicResource Home.ImportPrismInstance}" Command="{Binding ImportPrismFolderCommand}">
+                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Folder}" /></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="{DynamicResource Home.ImportPrismInstancesFolder}" Command="{Binding ImportPrismInstancesRootCommand}">
+                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Layers}" /></MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator />
+                                    <MenuItem Header="{Binding ExportButtonLabel}"
+                                              Command="{Binding ExportCommand}"
+                                              ToolTip.Tip="{Binding ExportButtonTooltip}">
+                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Package}" /></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="{DynamicResource Home.ExportGameFiles}" Command="{Binding ExportPlainGameFilesCommand}">
+                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Cube}" /></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="{DynamicResource Home.ExportPrism}" Command="{Binding ExportPrismFolderCommand}">
+                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.OpenExternal}" /></MenuItem.Icon>
+                                    </MenuItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button Classes="secondary"
+                                Command="{Binding CreateInstanceCommand}"
+                                ToolTip.Tip="{DynamicResource Home.NewVanillaTooltip}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Plus}" />
+                                <TextBlock Text="{DynamicResource Home.NewVanilla}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <controls:EmptyState Title="{DynamicResource Home.EmptyTitle}"
+                                     Message="{DynamicResource Home.EmptyMessage}"
+                                     Icon="{StaticResource Icon.Cube}"
+                                     Margin="0,24,0,0"
+                                     IsVisible="{Binding ShowEmptyInstances}">
+                    <controls:EmptyState.Actions>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Classes="primary" Command="{Binding GoToDiscoverCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Compass}" />
+                                    <TextBlock Text="{DynamicResource Home.BrowsePacks}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="secondary" Command="{Binding CreateInstanceCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Plus}" />
+                                    <TextBlock Text="{DynamicResource Home.NewVanilla}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ghost" Command="{Binding ImportCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Import}" />
+                                    <TextBlock Text="{DynamicResource Home.ImportArchive}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </controls:EmptyState.Actions>
+                </controls:EmptyState>
+
                 <ItemsControl ItemsSource="{Binding InstanceTiles}"
-                              Margin="0,4,0,12">
+                              Margin="0,0,-16,0"
+                              IsVisible="{Binding HasInstances}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal" />
@@ -132,151 +446,181 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="items:PackTileViewModel">
-                            <Border Width="232"
-                                    Margin="0,0,14,14"
-                                    Padding="12"
-                                    CornerRadius="{StaticResource RadiusCard}"
-                                    Background="{DynamicResource PanelBackgroundBrush}"
-                                    BorderBrush="{DynamicResource HairlineBrush}"
-                                    BorderThickness="1"
+                            <Border Classes="library-card"
                                     Classes.selected="{Binding IsSelected}"
+                                    Width="{StaticResource LibraryCardWidth}"
+                                    Margin="0,0,16,16"
                                     DragDrop.AllowDrop="True"
                                     DragDrop.DragOver="OnPackTileDragOver"
-                                    DragDrop.Drop="OnPackTileDrop"
-                                    ToolTip.Tip="Drop here to reorder packs">
-                                <Border.Styles>
-                                    <Style Selector="Border.selected">
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                        <Setter Property="BorderThickness" Value="1.5" />
-                                    </Style>
-                                </Border.Styles>
+                                    DragDrop.Drop="OnPackTileDrop">
                                 <StackPanel Spacing="10">
-                                    <Button Command="{Binding SelectCommand}"
-                                            Classes="ghost"
-                                            Padding="0"
-                                            HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Stretch"
-                                            ToolTip.Tip="{DynamicResource Home.SelectPackTooltip}">
-                                        <StackPanel Spacing="10">
-                                            <Border Width="208"
-                                                    Height="128"
-                                                    CornerRadius="{StaticResource RadiusControl}"
-                                                    ClipToBounds="True"
-                                                    Background="{DynamicResource StripBackgroundBrush}"
-                                                    PointerPressed="OnPackTileDragPointerPressed"
-                                                    ToolTip.Tip="Drag to reorder packs; click to select">
-                                                <Panel>
-                                                    <TextBlock Text="{Binding Initials}"
-                                                               FontSize="28"
-                                                               FontWeight="Bold"
-                                                               Classes="muted"
-                                                               Opacity="0.4"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               IsVisible="{Binding !HasArtwork}" />
-                                                    <Image Source="{Binding Artwork}"
-                                                           Stretch="Uniform"
-                                                           MaxWidth="200"
-                                                           MaxHeight="120"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"
-                                                           IsVisible="{Binding HasArtwork}" />
-                                                </Panel>
+                                    <!-- Art: press-and-drag to reorder, click to select -->
+                                    <Panel Height="186">
+                                        <Border CornerRadius="10"
+                                                ClipToBounds="True"
+                                                Cursor="Hand"
+                                                Background="Transparent"
+                                                PointerPressed="OnPackTileDragPointerPressed"
+                                                ToolTip.Tip="{DynamicResource Home.CardArtTooltip}">
+                                            <controls:Artwork Source="{Binding Artwork}"
+                                                              Initials="{Binding Initials}"
+                                                              InitialsFontSize="42"
+                                                              CornerRadius="10" />
+                                        </Border>
+
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="6"
+                                                    Margin="8"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Top"
+                                                    IsHitTestVisible="False">
+                                            <Border Classes="chip scrim" Padding="6,4" IsVisible="{Binding IsPinned}">
+                                                <PathIcon Data="{StaticResource Icon.Pin}" />
                                             </Border>
-                                            <StackPanel Spacing="4">
-                                                <TextBlock Text="{Binding Name}"
-                                                           FontSize="14"
-                                                           FontWeight="SemiBold"
-                                                           TextWrapping="Wrap"
-                                                           MaxHeight="40"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding LoaderLabel}"
-                                                           Classes="muted"
-                                                           FontSize="11"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock Text="{DynamicResource Home.Pinned}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               IsVisible="{Binding IsPinned}" />
-                                                    <TextBlock Text="{DynamicResource Home.Ready}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               IsVisible="{Binding IsReady}" />
-                                                    <TextBlock Text="{DynamicResource Home.UpdateAvailable}"
-                                                               FontSize="11"
-                                                               FontWeight="SemiBold"
-                                                               IsVisible="{Binding HasUpdate}" />
-                                                    <TextBlock Text="{Binding SizeLabel}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               IsVisible="{Binding HasSizeLabel}" />
-                                                    <TextBlock Text="{Binding PlayTimeLabel}"
-                                                               Classes="muted"
-                                                               FontSize="11"
-                                                               IsVisible="{Binding HasPlayTime}"
-                                                               ToolTip.Tip="{DynamicResource Home.PlayTimeTooltip}" />
+                                            <Border Classes="chip warning"
+                                                    Background="#E6FBBF24"
+                                                    IsVisible="{Binding HasUpdate}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <PathIcon Data="{StaticResource Icon.Update}" Foreground="#1A1300" />
+                                                    <TextBlock Text="{DynamicResource Home.UpdateShort}" Foreground="#1A1300" />
                                                 </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <Border Classes="chip scrim"
+                                                Padding="7,3"
+                                                Margin="8"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                IsHitTestVisible="False"
+                                                IsVisible="{Binding HasPlayTime}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <PathIcon Data="{StaticResource Icon.Clock}" />
+                                                <TextBlock Text="{Binding PlayTimeLabel}" />
                                             </StackPanel>
+                                        </Border>
+
+                                        <Panel Classes="hover-reveal">
+                                            <Border CornerRadius="10"
+                                                    Background="{DynamicResource CardArtScrimBrush}"
+                                                    IsHitTestVisible="False" />
+                                            <Button Classes="play icon"
+                                                    Width="46"
+                                                    Height="46"
+                                                    Padding="0"
+                                                    CornerRadius="23"
+                                                    Margin="10"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Bottom"
+                                                    Command="{Binding PlayCommand}"
+                                                    ToolTip.Tip="{DynamicResource Home.PlayTooltip}"
+                                                    AutomationProperties.Name="{DynamicResource Detail.Play}">
+                                                <PathIcon Data="{StaticResource Icon.Play}" Margin="2,0,0,0" />
+                                            </Button>
+                                        </Panel>
+                                    </Panel>
+
+                                    <Button Classes="bare"
+                                            Command="{Binding SelectCommand}"
+                                            Padding="4,0"
+                                            ToolTip.Tip="{DynamicResource Home.SelectPackTooltip}">
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted caption" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding MinecraftVersion}" />
+                                                <Run Text=" · " />
+                                                <Run Text="{Binding LoaderLabel}" />
+                                            </TextBlock>
                                         </StackPanel>
                                     </Button>
 
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <Button Command="{Binding PlayCommand}"
-                                                Classes="primary"
-                                                Content="{DynamicResource Home.Play}"
-                                                MinWidth="72"
-                                                ToolTip.Tip="{DynamicResource Home.PlayTooltip}"
-                                                AutomationProperties.Name="Play"
-                                                AutomationProperties.AccessKey="P" />
-                                        <Button Command="{Binding OpenDetailsCommand}"
-                                                Classes="secondary"
-                                                Content="{DynamicResource Home.Details}"
-                                                ToolTip.Tip="{DynamicResource Home.DetailsTooltip}"
-                                                AutomationProperties.Name="Pack details" />
-                                        <Button Classes="ghost"
-                                                Content="{DynamicResource Home.More}"
+                                    <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,0">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" VerticalAlignment="Center">
+                                            <Ellipse Classes="dot"
+                                                     Classes.success="{Binding IsReady}"
+                                                     VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{DynamicResource Home.Ready}"
+                                                       Classes="secondary label"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       IsVisible="{Binding IsReady}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{DynamicResource Home.Card.NeedsInstall}"
+                                                       Classes="muted label"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{DynamicResource Home.Card.NeedsInstall}"
+                                                       IsVisible="{Binding !IsReady}" />
+                                        </Grid>
+                                        <Button Grid.Column="1"
+                                                Classes="ghost icon small"
                                                 ToolTip.Tip="{DynamicResource Home.MoreTooltip}"
-                                                AutomationProperties.Name="More pack actions">
+                                                AutomationProperties.Name="{DynamicResource Home.MoreTooltip}">
+                                            <PathIcon Data="{StaticResource Icon.More}" />
                                             <Button.Flyout>
-                                                <MenuFlyout>
+                                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuItem Header="{DynamicResource Home.Play}" Command="{Binding PlayCommand}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Play}" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="{DynamicResource Home.Details}" Command="{Binding OpenDetailsCommand}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Document}" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="{DynamicResource Home.EditSettings}" Command="{Binding OpenSettingsCommand}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Edit}" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <Separator />
                                                     <MenuItem Header="{Binding PinMenuLabel}"
                                                               Command="{Binding TogglePinCommand}"
-                                                              IsVisible="{Binding CanTogglePin}" />
+                                                              IsVisible="{Binding CanTogglePin}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Pin}" /></MenuItem.Icon>
+                                                    </MenuItem>
                                                     <MenuItem Header="{DynamicResource Home.MoveEarlier}"
                                                               Command="{Binding #HomeRoot.((vm:HomeViewModel)DataContext).MoveTileEarlierCommand}"
-                                                              CommandParameter="{Binding}" />
+                                                              CommandParameter="{Binding}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.ChevronLeft}" /></MenuItem.Icon>
+                                                    </MenuItem>
                                                     <MenuItem Header="{DynamicResource Home.MoveLater}"
                                                               Command="{Binding #HomeRoot.((vm:HomeViewModel)DataContext).MoveTileLaterCommand}"
-                                                              CommandParameter="{Binding}" />
-                                                    <MenuItem Header="{DynamicResource Home.EditSettings}"
-                                                              Command="{Binding OpenSettingsCommand}" />
-                                                    <MenuItem Header="{DynamicResource Home.OpenFolder}"
-                                                              Command="{Binding OpenFolderCommand}" />
+                                                              CommandParameter="{Binding}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.ChevronRight}" /></MenuItem.Icon>
+                                                    </MenuItem>
+                                                    <MenuItem Header="{DynamicResource Home.OpenFolder}" Command="{Binding OpenFolderCommand}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Folder}" /></MenuItem.Icon>
+                                                    </MenuItem>
                                                     <MenuItem Header="{DynamicResource Home.CheckForUpdates}"
                                                               Command="{Binding CheckUpdatesCommand}"
-                                                              IsVisible="{Binding CanCheckUpdates}" />
+                                                              IsVisible="{Binding CanCheckUpdates}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+                                                    </MenuItem>
                                                     <MenuItem Header="{DynamicResource Home.InstallUpdate}"
                                                               Command="{Binding InstallUpdateCommand}"
-                                                              IsVisible="{Binding CanInstallUpdate}" />
+                                                              IsVisible="{Binding CanInstallUpdate}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Update}" /></MenuItem.Icon>
+                                                    </MenuItem>
                                                     <MenuItem Header="{DynamicResource Home.RepairPackFiles}"
                                                               Command="{Binding RepairCommand}"
-                                                              IsVisible="{Binding CanRepair}" />
+                                                              IsVisible="{Binding CanRepair}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Wrench}" /></MenuItem.Icon>
+                                                    </MenuItem>
                                                     <Separator IsVisible="{Binding CanDelete}" />
                                                     <MenuItem Header="{DynamicResource Home.DeletePack}"
                                                               Command="{Binding DeleteCommand}"
                                                               IsVisible="{Binding CanDelete}"
-                                                              ToolTip.Tip="{DynamicResource Home.DeletePackTooltip}" />
+                                                              ToolTip.Tip="{DynamicResource Home.DeletePackTooltip}">
+                                                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Delete}" Classes="error" /></MenuItem.Icon>
+                                                    </MenuItem>
                                                 </MenuFlyout>
                                             </Button.Flyout>
                                         </Button>
-                                    </StackPanel>
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
-        </Panel>
-    </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
 </views:InitializableUserControl>

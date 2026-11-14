@@ -3,8 +3,8 @@
         xmlns:views="using:MinePortal.Views.Dialogs"
         x:Class="MinePortal.Views.Dialogs.PackUpdateWindow"
         x:DataType="views:PackUpdateWindow"
-        Width="640"
-        Height="560"
+        Width="680"
+        Height="600"
         MinWidth="520"
         MinHeight="420"
         CanResize="True"
@@ -12,29 +12,35 @@
         Title="{DynamicResource Dialog.PackUpdate.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
         Icon="avares://MinePortal/Assets/mineportal-mark.ico">
-    <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
-        <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Dialog.PackUpdate.Heading}"
-                       FontSize="{StaticResource FontSizeTitle}"
-                       FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Heading}"
-                       Classes="secondary"
-                       TextWrapping="Wrap" />
-            <TextBlock Text="{Binding TargetLabel}"
-                       Classes="muted"
-                       FontSize="12"
-                       TextWrapping="Wrap" />
-        </StackPanel>
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="26,24,26,14">
+            <Border Classes="icon-badge large warning" VerticalAlignment="Top">
+                <PathIcon Data="{StaticResource Icon.Update}" Classes="large" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Text="{DynamicResource Dialog.PackUpdate.Heading}" Classes="title" />
+                <TextBlock Text="{Binding Heading}"
+                           Classes="secondary caption"
+                           TextWrapping="Wrap" />
+                <Border Classes="chip accent" HorizontalAlignment="Left" Margin="0,2,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource Icon.Package}" />
+                        <TextBlock Text="{Binding TargetLabel}" TextTrimming="CharacterEllipsis" MaxWidth="460" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
 
         <TextBlock Grid.Row="1"
                    Text="{DynamicResource Dialog.PackUpdate.PatchNotes}"
-                   FontWeight="SemiBold"
-                   FontSize="13" />
+                   Classes="section-label"
+                   Margin="26,4,26,8" />
 
         <Border Grid.Row="2"
+                Margin="20,0,20,16"
                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="1"
-                CornerRadius="{StaticResource RadiusControl}"
+                CornerRadius="{StaticResource RadiusCard}"
                 ClipToBounds="True"
                 Background="{DynamicResource PanelBackgroundBrush}">
             <Panel>
@@ -42,39 +48,58 @@
                                HorizontalAlignment="Stretch"
                                VerticalAlignment="Stretch"
                                IsVisible="{Binding ShowWebView}" />
-                <ScrollViewer IsVisible="{Binding ShowPlainFallback}"
-                              Padding="16">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="{DynamicResource Dialog.PackOverview.WebViewFallback}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding PlainTextChangelog}"
-                                   Classes="secondary"
-                                   TextWrapping="Wrap" />
+                <ScrollViewer IsVisible="{Binding ShowPlainFallback}" Padding="22">
+                    <StackPanel Spacing="12">
+                        <Border Classes="inset">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{StaticResource Icon.Alert}" Classes="small muted" />
+                                <TextBlock Text="{DynamicResource Dialog.PackOverview.WebViewFallback}"
+                                           Classes="muted caption"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <SelectableTextBlock Text="{Binding PlainTextChangelog}"
+                                             Foreground="{DynamicResource SecondaryTextBrush}"
+                                             LineHeight="21"
+                                             TextWrapping="Wrap" />
                     </StackPanel>
                 </ScrollViewer>
-                <TextBlock Text="{Binding EmptyChangelogMessage}"
-                           Classes="muted"
-                           Margin="16"
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding ShowEmptyChangelog}" />
+                <StackPanel Spacing="12"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding ShowEmptyChangelog}">
+                    <PathIcon Data="{StaticResource Icon.Document}" Classes="hero muted" />
+                    <TextBlock Text="{Binding EmptyChangelogMessage}"
+                               Classes="muted"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               MaxWidth="320" />
+                </StackPanel>
             </Panel>
         </Border>
 
-        <StackPanel Grid.Row="3"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Spacing="8">
-            <Button Classes="secondary"
-                    Click="Cancel_OnClick"
-                    Content="{DynamicResource Common.Cancel}"
-                    MinWidth="96" />
-            <Button Classes="primary"
-                    Click="Confirm_OnClick"
-                    Content="{DynamicResource Dialog.PackUpdate.InstallUpdate}"
-                    MinWidth="128"
-                    FontWeight="SemiBold" />
-        </StackPanel>
+        <Border Grid.Row="3"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="20,14">
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="8">
+                <Button Classes="secondary"
+                        MinWidth="96"
+                        HorizontalContentAlignment="Center"
+                        Click="Cancel_OnClick"
+                        Content="{DynamicResource Common.Cancel}" />
+                <Button Classes="primary"
+                        MinWidth="140"
+                        Click="Confirm_OnClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <PathIcon Data="{StaticResource Icon.Update}" />
+                        <TextBlock Text="{DynamicResource Dialog.PackUpdate.InstallUpdate}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

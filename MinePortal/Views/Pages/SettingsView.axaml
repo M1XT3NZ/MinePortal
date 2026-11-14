@@ -6,309 +6,446 @@
                                 xmlns:vm="using:MinePortal.ViewModels.Pages"
                                 x:Class="MinePortal.Views.Pages.SettingsView"
                                 x:DataType="vm:SettingsViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,*"
-          RowSpacing="{StaticResource SectionSpacing}"
-          Margin="{StaticResource PagePadding}">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <StackPanel Spacing="4">
-                <TextBlock Text="{DynamicResource Settings.Title}"
-                           Classes="brand"
-                           FontSize="{StaticResource FontSizeTitle}" />
+    <Grid RowDefinitions="Auto,Auto,*" Margin="32,28,20,0">
+
+        <!-- ═══════════ Header ═══════════ -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,12,18">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{DynamicResource Settings.Eyebrow}" Classes="eyebrow accent" />
+                <TextBlock Text="{DynamicResource Settings.Title}" Classes="title-large" />
                 <TextBlock Text="{Binding StatusMessage}"
-                           Classes="secondary"
-                           FontSize="13"
-                           TextWrapping="Wrap" />
+                           Classes="secondary caption"
+                           TextWrapping="Wrap"
+                           Margin="0,2,0,0" />
             </StackPanel>
-            <TextBlock Grid.Column="1"
-                       Text="{DynamicResource Settings.AutosaveOn}"
-                       Classes="muted"
-                       FontSize="12"
-                       VerticalAlignment="Center" />
+            <Border Grid.Column="1" Classes="chip success" VerticalAlignment="Center" Padding="12,6">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource Icon.CheckCircle}" />
+                    <TextBlock Text="{DynamicResource Settings.AutosaveOn}" />
+                </StackPanel>
+            </Border>
         </Grid>
 
-        <controls:ErrorBanner Grid.Row="1" />
+        <controls:ErrorBanner Grid.Row="1" Margin="0,0,12,14" />
 
-        <controls:SegmentedNav Grid.Row="2" HorizontalAlignment="Left">
-            <StackPanel Orientation="Horizontal">
-                <Button Command="{Binding SelectGeneralTabCommand}"
-                        Classes="segment"
+        <Grid Grid.Row="2" ColumnDefinitions="236,*" ColumnSpacing="28">
+
+            <!-- ═══════════ Section rail ═══════════ -->
+            <StackPanel Spacing="4">
+                <Button Classes="rail"
                         Classes.selected="{Binding IsGeneralTab}"
-                        Content="{DynamicResource Settings.Tab.General}"
-                        AutomationProperties.Name="General settings" />
-                <Button Command="{Binding SelectJavaTabCommand}"
-                        Classes="segment"
-                        Classes.selected="{Binding IsJavaTab}"
-                        Content="{DynamicResource Settings.Tab.Java}"
-                        AutomationProperties.Name="Java settings" />
-                <Button Command="{Binding SelectUpdatesTabCommand}"
-                        Classes="segment"
-                        Classes.selected="{Binding IsUpdatesTab}"
-                        Content="{DynamicResource Settings.Tab.Updates}"
-                        AutomationProperties.Name="Update settings" />
-                <Button Command="{Binding SelectAdvancedTabCommand}"
-                        Classes="segment"
-                        Classes.selected="{Binding IsAdvancedTab}"
-                        Content="{DynamicResource Settings.Tab.Advanced}"
-                        AutomationProperties.Name="Advanced settings" />
-            </StackPanel>
-        </controls:SegmentedNav>
-
-        <ScrollViewer Grid.Row="3"
-                      HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
-            <Panel MaxWidth="760" HorizontalAlignment="Left">
-
-                <StackPanel Spacing="{StaticResource SectionSpacing}"
-                            IsVisible="{Binding IsGeneralTab}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Settings.Appearance}"
-                                   FontSize="{StaticResource FontSizeHeading}"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Text="{DynamicResource Settings.AppearanceHint}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="{DynamicResource Settings.Theme}" Classes="secondary" FontSize="11" />
-                                <ComboBox ItemsSource="{Binding Themes}"
-                                          SelectedItem="{Binding Settings.Theme}"
-                                          HorizontalAlignment="Stretch"
-                                          AutomationProperties.Name="Theme" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock Text="{DynamicResource Settings.Language}" Classes="secondary" FontSize="11" />
-                                <ComboBox ItemsSource="{Binding Languages}"
-                                          SelectedItem="{Binding SelectedLanguage}"
-                                          HorizontalAlignment="Stretch"
-                                          AutomationProperties.Name="Language" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-
-                    <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
-
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Settings.Memory}"
-                                   FontSize="{StaticResource FontSizeHeading}"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Text="{DynamicResource Settings.MemoryHint}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="{DynamicResource Settings.MinRam}" Classes="secondary" FontSize="11" />
-                                <NumericUpDown Value="{Binding Settings.MinimumRamMb}"
-                                               Minimum="512"
-                                               Maximum="65536"
-                                               Increment="512" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock Text="{DynamicResource Settings.MaxRam}" Classes="secondary" FontSize="11" />
-                                <NumericUpDown Value="{Binding Settings.MaximumRamMb}"
-                                               Minimum="1024"
-                                               Maximum="65536"
-                                               Increment="512" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-
-                    <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
-
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Settings.FoldersLaunch}"
-                                   FontSize="{StaticResource FontSizeHeading}"
-                                   FontWeight="SemiBold" />
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="{DynamicResource Settings.MinecraftDirectory}"
-                                       Classes="secondary"
-                                       FontSize="11" />
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <TextBox Text="{Binding Settings.MinecraftDirectory}"
-                                         PlaceholderText="{DynamicResource Settings.MinecraftDirectoryPlaceholder}" />
-                                <Button Grid.Column="1"
-                                        Command="{Binding BrowseMinecraftDirectoryCommand}"
-                                        Content="{DynamicResource Common.Browse}" />
-                            </Grid>
+                        Command="{Binding SelectGeneralTabCommand}"
+                        AutomationProperties.Name="{DynamicResource Settings.Tab.General}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Dashboard}" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Settings.Tab.General}" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Settings.Tab.GeneralHint}" Classes="muted label" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <CheckBox IsChecked="{Binding Settings.CloseLauncherAfterGameStarts}"
-                                  Content="{DynamicResource Settings.CloseAfterStart}" />
-                        <CheckBox IsChecked="{Binding Settings.MinimizeLauncherWhilePlaying}"
-                                  Content="{DynamicResource Settings.MinimizeWhilePlaying}" />
-                        <TextBlock Text="{DynamicResource Settings.MinimizeWhilePlayingHint}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
-                        <CheckBox IsChecked="{Binding Settings.OpenFolderAfterCreate}"
-                                  Content="{DynamicResource Settings.OpenFolderAfterCreate}" />
-                    </StackPanel>
-
-                    <Border BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" />
-
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Settings.Support}"
-                                   FontSize="{StaticResource FontSizeHeading}"
-                                   FontWeight="SemiBold" />
-                        <Button Command="{Binding OpenSupportCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Settings.SupportDiscussions}"
-                                HorizontalAlignment="Left"
-                                ToolTip.Tip="{DynamicResource Settings.SupportTooltip}" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="8" IsVisible="{Binding IsJavaTab}">
-                    <TextBlock Text="{DynamicResource Settings.Java}"
-                               FontSize="{StaticResource FontSizeHeading}"
-                               FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding JavaDetectionSummary}"
-                               Classes="muted"
-                               FontSize="12"
-                               TextWrapping="Wrap" />
-                    <ComboBox ItemsSource="{Binding JavaInstallations}"
-                              SelectedItem="{Binding SelectedJavaInstallation}"
-                              HorizontalAlignment="Stretch"
-                              AutomationProperties.Name="Java installation">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:JavaInstallation">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding Path}" Classes="muted" FontSize="11" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox Text="{Binding Settings.JavaExecutablePath}"
-                                 PlaceholderText="{DynamicResource Settings.JavaPathPlaceholder}" />
-                        <Button Grid.Column="1"
-                                Command="{Binding BrowseJavaExecutableCommand}"
-                                Content="{DynamicResource Common.Browse}" />
                     </Grid>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding InstallJavaRuntimeCommand}"
-                                Classes="secondary"
-                                Content="{DynamicResource Settings.InstallRuntime}" />
-                        <Button Command="{Binding RefreshJavaCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Common.Rescan}" />
-                        <Button Command="{Binding CancelJavaRuntimeInstallCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Common.Cancel}"
-                                IsVisible="{Binding IsInstallingJavaRuntime}" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="8" IsVisible="{Binding IsUpdatesTab}">
-                    <TextBlock Text="{DynamicResource Settings.Updates}"
-                               FontSize="{StaticResource FontSizeHeading}"
-                               FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding CurrentVersionLabel}"
-                               Classes="muted"
-                               FontSize="12" />
-                    <CheckBox IsChecked="{Binding Settings.EnableAutomaticUpdates}"
-                              Content="{DynamicResource Settings.CheckUpdatesStartup}" />
-                    <CheckBox IsChecked="{Binding Settings.AutoApplyUpdates}"
-                              Content="{DynamicResource Settings.AutoApplyUpdates}" />
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="{DynamicResource Settings.PackChannel}"
-                                   Classes="secondary"
-                                   FontSize="11" />
-                        <ComboBox ItemsSource="{Binding PackUpdateChannels}"
-                                  SelectedItem="{Binding Settings.PackUpdateChannel}"
-                                  HorizontalAlignment="Left"
-                                  MinWidth="160"
-                                  ToolTip.Tip="{DynamicResource Settings.PackChannelTip}" />
-                    </StackPanel>
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="{DynamicResource Settings.UpdateFeedUrl}"
-                                   Classes="secondary"
-                                   FontSize="11" />
-                        <TextBox Text="{Binding Settings.UpdateManifestUrl}" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding UpdateStatusMessage}"
-                               Classes="secondary"
-                               FontSize="12"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding UpdateCheckResult.ReleaseNotes}"
-                               Classes="muted"
-                               FontSize="12"
-                               TextWrapping="Wrap"
-                               IsVisible="{Binding HasUpdateReleaseNotes}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Command="{Binding CheckForUpdatesCommand}"
-                                Content="{DynamicResource Settings.CheckNow}" />
-                        <Button Command="{Binding OpenUpdateDownloadCommand}"
-                                Classes="ghost"
-                                Content="{DynamicResource Settings.OpenDownload}"
-                                IsVisible="{Binding CanOpenUpdateDownload}" />
-                        <Button Command="{Binding DownloadUpdateCommand}"
-                                Classes="secondary"
-                                Content="{DynamicResource Settings.Download}"
-                                IsVisible="{Binding CanOpenUpdateDownload}" />
-                        <Button Command="{Binding DownloadAndApplyUpdateCommand}"
-                                Classes="primary"
-                                Content="{DynamicResource Settings.DownloadApply}"
-                                IsVisible="{Binding CanApplyUpdate}" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="{StaticResource SectionSpacing}"
-                            IsVisible="{Binding IsAdvancedTab}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Settings.Advanced}"
-                                   FontSize="{StaticResource FontSizeHeading}"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Text="{DynamicResource Settings.AdvancedHint}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="{DynamicResource Settings.DefaultJvmArgs}"
-                                       Classes="secondary"
-                                       FontSize="11" />
-                            <TextBox Text="{Binding Settings.DefaultJvmArguments}"
-                                     AcceptsReturn="False"
-                                     PlaceholderText="{DynamicResource Settings.DefaultJvmArgsPlaceholder}" />
+                </Button>
+                <Button Classes="rail"
+                        Classes.selected="{Binding IsJavaTab}"
+                        Command="{Binding SelectJavaTabCommand}"
+                        AutomationProperties.Name="{DynamicResource Settings.Tab.Java}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Coffee}" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Settings.Tab.Java}" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Settings.Tab.JavaHint}" Classes="muted label" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <TextBlock Text="{DynamicResource Settings.DefaultResolution}"
-                                   Classes="secondary"
-                                   FontSize="11"
-                                   Margin="0,8,0,0" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="{DynamicResource Settings.ScreenWidth}" Classes="secondary" FontSize="11" />
-                                <NumericUpDown Value="{Binding Settings.DefaultScreenWidth}"
-                                               Minimum="854"
-                                               Maximum="7680"
-                                               Increment="10" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock Text="{DynamicResource Settings.ScreenHeight}" Classes="secondary" FontSize="11" />
-                                <NumericUpDown Value="{Binding Settings.DefaultScreenHeight}"
-                                               Minimum="480"
-                                               Maximum="4320"
-                                               Increment="10" />
-                            </StackPanel>
-                        </Grid>
-                        <CheckBox IsChecked="{Binding Settings.ShowSnapshotVersions}"
-                                  Content="{DynamicResource Settings.ShowSnapshots}"
-                                  Margin="0,8,0,0" />
-                        <TextBlock Text="{DynamicResource Settings.ShowSnapshotsHint}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
-                        <CheckBox IsChecked="{Binding Settings.ShowHistoricalVersions}"
-                                  Content="{DynamicResource Settings.ShowHistorical}"
-                                  Margin="0,8,0,0" />
-                        <TextBlock Text="{DynamicResource Settings.ShowHistoricalHint}"
-                                   Classes="muted"
-                                   FontSize="12"
-                                   TextWrapping="Wrap" />
+                    </Grid>
+                </Button>
+                <Button Classes="rail"
+                        Classes.selected="{Binding IsUpdatesTab}"
+                        Command="{Binding SelectUpdatesTabCommand}"
+                        AutomationProperties.Name="{DynamicResource Settings.Tab.Updates}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Update}" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Settings.Tab.Updates}" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Settings.Tab.UpdatesHint}" Classes="muted label" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Classes="rail"
+                        Classes.selected="{Binding IsAdvancedTab}"
+                        Command="{Binding SelectAdvancedTabCommand}"
+                        AutomationProperties.Name="{DynamicResource Settings.Tab.Advanced}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border Classes="icon-badge"><PathIcon Data="{StaticResource Icon.Tune}" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Settings.Tab.Advanced}" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Settings.Tab.AdvancedHint}" Classes="muted label" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+
+                <Border Classes="divider" Margin="8,12" />
+
+                <Button Classes="nav"
+                        Command="{Binding OpenSupportCommand}"
+                        ToolTip.Tip="{DynamicResource Settings.SupportTooltip}">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <PathIcon Data="{StaticResource Icon.Help}" />
+                        <TextBlock Text="{DynamicResource Settings.SupportDiscussions}" VerticalAlignment="Center" />
                     </StackPanel>
-                </StackPanel>
-            </Panel>
-        </ScrollViewer>
+                </Button>
+            </StackPanel>
+
+            <!-- ═══════════ Section content ═══════════ -->
+            <ScrollViewer Grid.Column="1"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+                <Panel MaxWidth="{StaticResource ReadableWidth}"
+                       HorizontalAlignment="Left"
+                       Margin="0,0,12,28">
+
+                    <!-- General -->
+                    <StackPanel Spacing="16" IsVisible="{Binding IsGeneralTab}">
+                        <Border Classes="card" Padding="22,10">
+                            <StackPanel>
+                                <controls:SettingRow Title="{DynamicResource Settings.Theme}"
+                                                     Description="{DynamicResource Settings.AppearanceHint}">
+                                    <ListBox Classes="segments"
+                                             ItemsSource="{Binding Themes}"
+                                             SelectedItem="{Binding Settings.Theme}"
+                                             AutomationProperties.Name="{DynamicResource Settings.Theme}">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="2" />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                    </ListBox>
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.Language}"
+                                                     Description="{DynamicResource Settings.LanguageHint}">
+                                    <ComboBox ItemsSource="{Binding Languages}"
+                                              SelectedItem="{Binding SelectedLanguage}"
+                                              MinWidth="200"
+                                              AutomationProperties.Name="{DynamicResource Settings.Language}" />
+                                </controls:SettingRow>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{DynamicResource Settings.Memory}" Classes="section-label" Margin="4,8,0,0" />
+                        <Border Classes="card" Padding="22,10">
+                            <StackPanel>
+                                <controls:SettingRow Title="{DynamicResource Settings.MinRam}"
+                                                     Description="{DynamicResource Settings.MemoryHint}">
+                                    <NumericUpDown Value="{Binding Settings.MinimumRamMb}"
+                                                   Minimum="512"
+                                                   Maximum="65536"
+                                                   Increment="512"
+                                                   Width="180" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.MaxRam}">
+                                    <NumericUpDown Value="{Binding Settings.MaximumRamMb}"
+                                                   Minimum="1024"
+                                                   Maximum="65536"
+                                                   Increment="512"
+                                                   Width="180" />
+                                </controls:SettingRow>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{DynamicResource Settings.FoldersLaunch}" Classes="section-label" Margin="4,8,0,0" />
+                        <Border Classes="card" Padding="22,10">
+                            <StackPanel>
+                                <controls:SettingRow Title="{DynamicResource Settings.MinecraftDirectory}" Stacked="True">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBox Text="{Binding Settings.MinecraftDirectory}"
+                                                 Classes="mono"
+                                                 PlaceholderText="{DynamicResource Settings.MinecraftDirectoryPlaceholder}" />
+                                        <Button Grid.Column="1" Command="{Binding BrowseMinecraftDirectoryCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource Icon.Folder}" />
+                                                <TextBlock Text="{DynamicResource Common.Browse}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.CloseAfterStart}">
+                                    <ToggleSwitch IsChecked="{Binding Settings.CloseLauncherAfterGameStarts}"
+                                                  AutomationProperties.Name="{DynamicResource Settings.CloseAfterStart}" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.MinimizeWhilePlaying}"
+                                                     Description="{DynamicResource Settings.MinimizeWhilePlayingHint}">
+                                    <ToggleSwitch IsChecked="{Binding Settings.MinimizeLauncherWhilePlaying}"
+                                                  AutomationProperties.Name="{DynamicResource Settings.MinimizeWhilePlaying}" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.OpenFolderAfterCreate}">
+                                    <ToggleSwitch IsChecked="{Binding Settings.OpenFolderAfterCreate}"
+                                                  AutomationProperties.Name="{DynamicResource Settings.OpenFolderAfterCreate}" />
+                                </controls:SettingRow>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card glow">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                                <Border Classes="icon-badge portal"><PathIcon Data="{StaticResource Icon.Help}" /></Border>
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Settings.Support}" Classes="subheading" />
+                                    <TextBlock Text="{DynamicResource Settings.SupportTooltip}" Classes="muted caption" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="2"
+                                        Classes="soft"
+                                        Command="{Binding OpenSupportCommand}"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{DynamicResource Settings.SupportDiscussions}" />
+                                        <PathIcon Data="{StaticResource Icon.OpenExternal}" Classes="small" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Java -->
+                    <StackPanel Spacing="16" IsVisible="{Binding IsJavaTab}">
+                        <Border Classes="card">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                <Border Classes="icon-badge large portal">
+                                    <PathIcon Data="{StaticResource Icon.Coffee}" Classes="large" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Settings.Java}" Classes="heading" />
+                                    <TextBlock Text="{Binding JavaDetectionSummary}"
+                                               Classes="muted caption"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Classes="card" Padding="22,10">
+                            <StackPanel>
+                                <controls:SettingRow Title="{DynamicResource Settings.JavaInstallation}" Stacked="True">
+                                    <ComboBox ItemsSource="{Binding JavaInstallations}"
+                                              SelectedItem="{Binding SelectedJavaInstallation}"
+                                              HorizontalAlignment="Stretch"
+                                              AutomationProperties.Name="{DynamicResource Settings.JavaInstallation}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="models:JavaInstallation">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                    <PathIcon Data="{StaticResource Icon.Coffee}" Classes="small muted" />
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Path}" Classes="muted label mono" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.JavaPath}" Stacked="True">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBox Text="{Binding Settings.JavaExecutablePath}"
+                                                 Classes="mono"
+                                                 PlaceholderText="{DynamicResource Settings.JavaPathPlaceholder}" />
+                                        <Button Grid.Column="1" Command="{Binding BrowseJavaExecutableCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource Icon.Folder}" />
+                                                <TextBlock Text="{DynamicResource Common.Browse}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14">
+                                    <Button Classes="primary" Command="{Binding InstallJavaRuntimeCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Download}" />
+                                            <TextBlock Text="{DynamicResource Settings.InstallRuntime}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding RefreshJavaCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                            <TextBlock Text="{DynamicResource Common.Rescan}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <ProgressBar Classes="thin"
+                                                 Width="60"
+                                                 IsIndeterminate="True"
+                                                 VerticalAlignment="Center"
+                                                 IsVisible="{Binding IsInstallingJavaRuntime}" />
+                                    <Button Classes="ghost"
+                                            Command="{Binding CancelJavaRuntimeInstallCommand}"
+                                            Content="{DynamicResource Common.Cancel}"
+                                            IsVisible="{Binding IsInstallingJavaRuntime}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Updates -->
+                    <StackPanel Spacing="16" IsVisible="{Binding IsUpdatesTab}">
+                        <Border Classes="card glow">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                                <Panel Width="56" Height="56">
+                                    <Border CornerRadius="{StaticResource RadiusCard}" Background="{DynamicResource PortalGlowBrush}" />
+                                    <Image Source="avares://MinePortal/Assets/mineportal-mark.png" Width="32" Height="32" />
+                                </Panel>
+                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Text="MinePortal" Classes="heading brand" />
+                                    <TextBlock Text="{Binding CurrentVersionLabel}" Classes="secondary caption" />
+                                    <TextBlock Text="{Binding UpdateStatusMessage}"
+                                               Classes="muted caption"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="2"
+                                        Classes="soft"
+                                        Command="{Binding CheckForUpdatesCommand}"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                        <TextBlock Text="{DynamicResource Settings.CheckNow}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <Border Classes="card">
+                            <Border.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                    <Binding Path="CanOpenUpdateDownload" />
+                                    <Binding Path="CanApplyUpdate" />
+                                    <Binding Path="HasUpdateReleaseNotes" />
+                                </MultiBinding>
+                            </Border.IsVisible>
+                            <StackPanel Spacing="14">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Border Classes="chip accent">
+                                        <TextBlock Text="{DynamicResource Settings.UpdateReady}" />
+                                    </Border>
+                                </StackPanel>
+                                <SelectableTextBlock Text="{Binding UpdateCheckResult.ReleaseNotes}"
+                                                     Foreground="{DynamicResource SecondaryTextBrush}"
+                                                     TextWrapping="Wrap"
+                                                     IsVisible="{Binding HasUpdateReleaseNotes}" />
+                                <WrapPanel>
+                                    <Button Classes="primary"
+                                            Command="{Binding DownloadAndApplyUpdateCommand}"
+                                            IsVisible="{Binding CanApplyUpdate}"
+                                            Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Update}" />
+                                            <TextBlock Text="{DynamicResource Settings.DownloadApply}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding DownloadUpdateCommand}"
+                                            IsVisible="{Binding CanOpenUpdateDownload}"
+                                            Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Download}" />
+                                            <TextBlock Text="{DynamicResource Settings.Download}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ghost"
+                                            Command="{Binding OpenUpdateDownloadCommand}"
+                                            IsVisible="{Binding CanOpenUpdateDownload}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.OpenExternal}" />
+                                            <TextBlock Text="{DynamicResource Settings.OpenDownload}" />
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card" Padding="22,10">
+                            <StackPanel>
+                                <controls:SettingRow Title="{DynamicResource Settings.CheckUpdatesStartup}">
+                                    <ToggleSwitch IsChecked="{Binding Settings.EnableAutomaticUpdates}"
+                                                  AutomationProperties.Name="{DynamicResource Settings.CheckUpdatesStartup}" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.AutoApplyUpdates}">
+                                    <ToggleSwitch IsChecked="{Binding Settings.AutoApplyUpdates}"
+                                                  AutomationProperties.Name="{DynamicResource Settings.AutoApplyUpdates}" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.PackChannel}"
+                                                     Description="{DynamicResource Settings.PackChannelTip}">
+                                    <ListBox Classes="segments"
+                                             ItemsSource="{Binding PackUpdateChannels}"
+                                             SelectedItem="{Binding Settings.PackUpdateChannel}"
+                                             AutomationProperties.Name="{DynamicResource Settings.PackChannel}">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="2" />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                    </ListBox>
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.UpdateFeedUrl}" Stacked="True">
+                                    <TextBox Text="{Binding Settings.UpdateManifestUrl}" Classes="mono" />
+                                </controls:SettingRow>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Advanced -->
+                    <StackPanel Spacing="16" IsVisible="{Binding IsAdvancedTab}">
+                        <Border Classes="inset" Padding="14,12">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{StaticResource Icon.Alert}" Classes="small warning" />
+                                <TextBlock Text="{DynamicResource Settings.AdvancedHint}"
+                                           Classes="secondary caption"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" Padding="22,10">
+                            <StackPanel>
+                                <controls:SettingRow Title="{DynamicResource Settings.DefaultJvmArgs}" Stacked="True">
+                                    <TextBox Text="{Binding Settings.DefaultJvmArguments}"
+                                             Classes="mono"
+                                             AcceptsReturn="False"
+                                             PlaceholderText="{DynamicResource Settings.DefaultJvmArgsPlaceholder}" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.DefaultResolution}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <NumericUpDown Value="{Binding Settings.DefaultScreenWidth}"
+                                                       Minimum="854"
+                                                       Maximum="7680"
+                                                       Increment="10"
+                                                       Width="140"
+                                                       ToolTip.Tip="{DynamicResource Settings.ScreenWidth}"
+                                                       AutomationProperties.Name="{DynamicResource Settings.ScreenWidth}" />
+                                        <TextBlock Text="×" Classes="muted" FontSize="16" VerticalAlignment="Center" />
+                                        <NumericUpDown Value="{Binding Settings.DefaultScreenHeight}"
+                                                       Minimum="480"
+                                                       Maximum="4320"
+                                                       Increment="10"
+                                                       Width="140"
+                                                       ToolTip.Tip="{DynamicResource Settings.ScreenHeight}"
+                                                       AutomationProperties.Name="{DynamicResource Settings.ScreenHeight}" />
+                                    </StackPanel>
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.ShowSnapshots}"
+                                                     Description="{DynamicResource Settings.ShowSnapshotsHint}">
+                                    <ToggleSwitch IsChecked="{Binding Settings.ShowSnapshotVersions}"
+                                                  AutomationProperties.Name="{DynamicResource Settings.ShowSnapshots}" />
+                                </controls:SettingRow>
+                                <Border Classes="divider" />
+                                <controls:SettingRow Title="{DynamicResource Settings.ShowHistorical}"
+                                                     Description="{DynamicResource Settings.ShowHistoricalHint}">
+                                    <ToggleSwitch IsChecked="{Binding Settings.ShowHistoricalVersions}"
+                                                  AutomationProperties.Name="{DynamicResource Settings.ShowHistorical}" />
+                                </controls:SettingRow>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Panel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </views:InitializableUserControl>

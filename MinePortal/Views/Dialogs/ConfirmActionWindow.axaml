@@ -3,34 +3,47 @@
         xmlns:views="using:MinePortal.Views.Dialogs"
         x:Class="MinePortal.Views.Dialogs.ConfirmActionWindow"
         x:DataType="views:ConfirmActionWindow"
-        Width="460"
+        Width="480"
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Title="{DynamicResource Dialog.Confirm.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
         Icon="avares://MinePortal/Assets/mineportal-mark.ico">
-    <Border Classes="card" Margin="16">
-        <StackPanel Spacing="14">
-            <TextBlock Text="{Binding Heading}"
-                       Classes="title"
-                       FontWeight="SemiBold"
-                       TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Message}"
-                       Classes="secondary body"
-                       TextWrapping="Wrap" />
+    <StackPanel>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="26,26,26,22">
+            <Border x:Name="IconBadge" Classes="icon-badge large" VerticalAlignment="Top">
+                <PathIcon x:Name="BadgeIcon" Data="{StaticResource Icon.Help}" Classes="large" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Heading}"
+                           Classes="heading"
+                           FontSize="18"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Message}"
+                           Classes="secondary"
+                           LineHeight="20"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+        <Border Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="20,14">
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
-                        Spacing="{StaticResource ToolbarSpacing}"
-                        Margin="0,6,0,0">
+                        Spacing="{StaticResource ToolbarSpacing}">
                 <Button Classes="secondary"
+                        MinWidth="96"
+                        HorizontalContentAlignment="Center"
                         Click="Cancel_OnClick"
                         Content="{DynamicResource Common.Cancel}" />
                 <Button x:Name="ConfirmButton"
-                        Classes="danger"
+                        MinWidth="110"
+                        HorizontalContentAlignment="Center"
                         Click="Confirm_OnClick"
                         Content="{Binding ConfirmLabel}" />
             </StackPanel>
-        </StackPanel>
-    </Border>
+        </Border>
+    </StackPanel>
 </Window>

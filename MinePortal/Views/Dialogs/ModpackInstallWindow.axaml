@@ -1,121 +1,184 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:MinePortal.Controls"
         xmlns:models="using:MinePortal.Models.Content"
         xmlns:vm="using:MinePortal.ViewModels.Dialogs"
         x:Class="MinePortal.Views.Dialogs.ModpackInstallWindow"
         x:DataType="vm:ModpackInstallDialogViewModel"
-        Width="680"
-        Height="720"
+        Width="700"
+        Height="760"
         MinHeight="560"
+        MinWidth="560"
         CanResize="True"
         WindowStartupLocation="CenterOwner"
         Title="{DynamicResource Dialog.ModpackInstall.Title}"
         Background="{DynamicResource AppBackgroundBrush}"
         Icon="avares://MinePortal/Assets/mineportal-mark.ico">
-    <Grid RowDefinitions="Auto,*,Auto"
-          Margin="{StaticResource PagePadding}"
-          RowSpacing="{StaticResource SectionSpacing}">
-        <StackPanel Spacing="4">
-            <TextBlock Text="{DynamicResource Dialog.ModpackInstall.Heading}" Classes="title" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding ModpackName}" Classes="secondary body" />
-        </StackPanel>
+    <Grid RowDefinitions="Auto,*,Auto">
 
-        <ScrollViewer Grid.Row="1">
-            <StackPanel Spacing="14">
-                <TextBlock Text="{DynamicResource Dialog.ModpackInstall.InstanceName}" Classes="muted" />
-                <TextBox Text="{Binding InstanceName}" />
+        <!-- Header -->
+        <Panel Height="120" ClipToBounds="True">
+            <Border Background="{DynamicResource PortalGradientBrush}" Opacity="0.9" />
+            <Border Background="{DynamicResource PanelFadeBrush}" Opacity="0.5" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="28,0" VerticalAlignment="Center">
+                <Border Classes="icon-badge large"
+                        Background="#33FFFFFF"
+                        TextElement.Foreground="White">
+                    <PathIcon Data="{StaticResource Icon.Download}" Classes="large" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Dialog.ModpackInstall.Heading}"
+                               Classes="section-label"
+                               Foreground="#D9FFFFFF" />
+                    <TextBlock Text="{Binding ModpackName}"
+                               Classes="title"
+                               Foreground="White"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </Panel>
 
-                <TextBlock Text="{DynamicResource Dialog.ModpackInstall.ModpackVersion}" Classes="muted" />
-                <ComboBox ItemsSource="{Binding AvailableVersions}"
-                          SelectedItem="{Binding SelectedVersion}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:ModpackFileVersion">
-                            <TextBlock Text="{Binding SummaryLabel}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-
-                <TextBlock Text="{DynamicResource Dialog.ModpackInstall.GameDirectory}" Classes="muted" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding GameDirectory}"
-                             PlaceholderText="{DynamicResource Dialog.ModpackInstall.GameDirectoryPlaceholder}" />
-                    <Button Grid.Column="1"
-                            Command="{Binding BrowseGameDirectoryCommand}"
-                            Content="{DynamicResource Common.Browse}" />
-                </Grid>
-
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="{DynamicResource Dialog.ModpackInstall.MinRam}" Classes="muted" />
-                        <NumericUpDown Value="{Binding MinimumRamMb}"
-                                       Minimum="512"
-                                       Maximum="65536"
-                                       Increment="512"
-                                       FormatString="0"
-                                       ShowButtonSpinner="False" />
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="16" Margin="28,22,28,22">
+                <Border Classes="card" Padding="22,8">
+                    <StackPanel>
+                        <controls:SettingRow Title="{DynamicResource Dialog.ModpackInstall.InstanceName}" Stacked="True">
+                            <TextBox Text="{Binding InstanceName}" />
+                        </controls:SettingRow>
+                        <Border Classes="divider" />
+                        <controls:SettingRow Title="{DynamicResource Dialog.ModpackInstall.ModpackVersion}" Stacked="True">
+                            <ComboBox ItemsSource="{Binding AvailableVersions}"
+                                      SelectedItem="{Binding SelectedVersion}"
+                                      HorizontalAlignment="Stretch"
+                                      MaxDropDownHeight="360">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ModpackFileVersion">
+                                        <TextBlock Text="{Binding SummaryLabel}" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </controls:SettingRow>
+                        <Border Classes="divider" />
+                        <controls:SettingRow Title="{DynamicResource Dialog.ModpackInstall.GameDirectory}" Stacked="True">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox Text="{Binding GameDirectory}"
+                                         Classes="mono"
+                                         PlaceholderText="{DynamicResource Dialog.ModpackInstall.GameDirectoryPlaceholder}" />
+                                <Button Grid.Column="1" Command="{Binding BrowseGameDirectoryCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Folder}" />
+                                        <TextBlock Text="{DynamicResource Common.Browse}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </controls:SettingRow>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Spacing="6">
-                        <TextBlock Text="{DynamicResource Dialog.ModpackInstall.MaxRam}" Classes="muted" />
-                        <NumericUpDown Value="{Binding MaximumRamMb}"
-                                       Minimum="512"
-                                       Maximum="65536"
-                                       Increment="512"
-                                       FormatString="0"
-                                       ShowButtonSpinner="False" />
+                </Border>
+
+                <TextBlock Text="{DynamicResource Dialog.ModpackInstall.Performance}" Classes="section-label" Margin="4,4,0,0" />
+                <Border Classes="card" Padding="22,8">
+                    <StackPanel>
+                        <controls:SettingRow Title="{DynamicResource Dialog.ModpackInstall.MinRam}">
+                            <NumericUpDown Value="{Binding MinimumRamMb}"
+                                           Minimum="512"
+                                           Maximum="65536"
+                                           Increment="512"
+                                           FormatString="0"
+                                           Width="160" />
+                        </controls:SettingRow>
+                        <Border Classes="divider" />
+                        <controls:SettingRow Title="{DynamicResource Dialog.ModpackInstall.MaxRam}">
+                            <NumericUpDown Value="{Binding MaximumRamMb}"
+                                           Minimum="512"
+                                           Maximum="65536"
+                                           Increment="512"
+                                           FormatString="0"
+                                           Width="160" />
+                        </controls:SettingRow>
+                        <Border Classes="divider" />
+                        <controls:SettingRow Title="{DynamicResource Dialog.ModpackInstall.JavaExecutable}" Stacked="True">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox Text="{Binding JavaExecutablePath}"
+                                         Classes="mono"
+                                         PlaceholderText="{DynamicResource Dialog.ModpackInstall.JavaPlaceholder}" />
+                                <Button Grid.Column="1" Command="{Binding BrowseJavaExecutableCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon Data="{StaticResource Icon.Folder}" />
+                                        <TextBlock Text="{DynamicResource Common.Browse}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </controls:SettingRow>
+                        <Border Classes="divider" />
+                        <controls:SettingRow Title="{DynamicResource Dialog.ModpackInstall.JvmArguments}" Stacked="True">
+                            <TextBox Text="{Binding JvmArguments}" Classes="mono" />
+                        </controls:SettingRow>
+                        <Border Classes="divider" />
+                        <controls:SettingRow Title="{DynamicResource Dialog.ModpackInstall.Window}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <NumericUpDown Value="{Binding ScreenWidth}"
+                                               Minimum="1"
+                                               Maximum="16384"
+                                               FormatString="0"
+                                               ShowButtonSpinner="False"
+                                               Width="100"
+                                               ToolTip.Tip="{DynamicResource Dialog.ModpackInstall.WindowWidth}"
+                                               AutomationProperties.Name="{DynamicResource Dialog.ModpackInstall.WindowWidth}" />
+                                <TextBlock Text="×" Classes="muted" FontSize="16" VerticalAlignment="Center" />
+                                <NumericUpDown Value="{Binding ScreenHeight}"
+                                               Minimum="1"
+                                               Maximum="16384"
+                                               FormatString="0"
+                                               ShowButtonSpinner="False"
+                                               Width="100"
+                                               ToolTip.Tip="{DynamicResource Dialog.ModpackInstall.WindowHeight}"
+                                               AutomationProperties.Name="{DynamicResource Dialog.ModpackInstall.WindowHeight}" />
+                            </StackPanel>
+                        </controls:SettingRow>
                     </StackPanel>
-                </Grid>
+                </Border>
 
-                <TextBlock Text="{DynamicResource Dialog.ModpackInstall.JavaExecutable}" Classes="muted" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding JavaExecutablePath}"
-                             PlaceholderText="{DynamicResource Dialog.ModpackInstall.JavaPlaceholder}" />
-                    <Button Grid.Column="1"
-                            Command="{Binding BrowseJavaExecutableCommand}"
-                            Content="{DynamicResource Common.Browse}" />
-                </Grid>
-
-                <TextBlock Text="{DynamicResource Dialog.ModpackInstall.JvmArguments}" Classes="muted" />
-                <TextBox Text="{Binding JvmArguments}" />
-
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="{DynamicResource Dialog.ModpackInstall.WindowWidth}" Classes="muted" />
-                        <NumericUpDown Value="{Binding ScreenWidth}"
-                                       Minimum="1"
-                                       Maximum="16384"
-                                       FormatString="0"
-                                       ShowButtonSpinner="False" />
+                <Border Padding="14,10"
+                        CornerRadius="{StaticResource RadiusControl}"
+                        Background="{DynamicResource ErrorSoftBrush}"
+                        BorderBrush="{DynamicResource ErrorBorderBrush}"
+                        BorderThickness="1"
+                        IsVisible="{Binding !CanInstall}">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <PathIcon Data="{StaticResource Icon.Alert}" Classes="small error" />
+                        <TextBlock Text="{Binding ValidationMessage}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Spacing="6">
-                        <TextBlock Text="{DynamicResource Dialog.ModpackInstall.WindowHeight}" Classes="muted" />
-                        <NumericUpDown Value="{Binding ScreenHeight}"
-                                       Minimum="1"
-                                       Maximum="16384"
-                                       FormatString="0"
-                                       ShowButtonSpinner="False" />
-                    </StackPanel>
-                </Grid>
-
-                <TextBlock Text="{Binding ValidationMessage}"
-                           Classes="error"
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding !CanInstall}" />
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource ToolbarSpacing}">
-            <TextBlock Text="{DynamicResource Dialog.ModpackInstall.FooterHint}"
-                       Classes="muted caption"
-                       VerticalAlignment="Center" />
-            <Button Grid.Column="1"
-                    Classes="secondary"
-                    Click="Cancel_OnClick"
-                    Content="{DynamicResource Common.Cancel}" />
-            <Button Grid.Column="2"
-                    Click="Install_OnClick"
-                    Classes="primary"
-                    Content="{DynamicResource Common.Install}"
-                    IsEnabled="{Binding CanInstall}" />
-        </Grid>
+        <Border Grid.Row="2"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource HairlineBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="24,14">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource ToolbarSpacing}">
+                <TextBlock Text="{DynamicResource Dialog.ModpackInstall.FooterHint}"
+                           Classes="muted caption"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Classes="secondary"
+                        MinWidth="96"
+                        HorizontalContentAlignment="Center"
+                        Click="Cancel_OnClick"
+                        Content="{DynamicResource Common.Cancel}" />
+                <Button Grid.Column="2"
+                        Classes="primary"
+                        MinWidth="120"
+                        Click="Install_OnClick"
+                        IsEnabled="{Binding CanInstall}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <PathIcon Data="{StaticResource Icon.Download}" />
+                        <TextBlock Text="{DynamicResource Common.Install}" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

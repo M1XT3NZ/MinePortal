@@ -2,17 +2,33 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MinePortal.Controls.EmptyState"
              x:Name="Root">
-    <Border Classes="card" Padding="28">
-        <StackPanel Spacing="10" HorizontalAlignment="Center">
+    <Border CornerRadius="{StaticResource RadiusCard}"
+            Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="1"
+            Padding="32,36">
+        <StackPanel Spacing="14" HorizontalAlignment="Center" MaxWidth="440">
+            <Panel HorizontalAlignment="Center" Margin="0,0,0,4">
+                <Ellipse Width="88"
+                         Height="88"
+                         Fill="{DynamicResource PortalGlowBrush}" />
+                <Border Classes="icon-badge large portal"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                    <PathIcon Data="{Binding Icon, ElementName=Root}" Classes="large" />
+                </Border>
+            </Panel>
             <TextBlock Text="{Binding Title, ElementName=Root}"
                        Classes="heading"
+                       FontSize="18"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
                        HorizontalAlignment="Center" />
             <TextBlock Text="{Binding Message, ElementName=Root}"
                        Classes="secondary body"
                        HorizontalAlignment="Center"
                        TextWrapping="Wrap"
                        TextAlignment="Center"
-                       MaxWidth="420"
                        IsVisible="{Binding HasMessage, ElementName=Root}" />
             <ContentPresenter Content="{Binding Actions, ElementName=Root}"
                               HorizontalAlignment="Center"
