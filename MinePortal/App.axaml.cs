@@ -35,6 +35,9 @@ public partial class App : Application
 
         _serviceProvider = ConfigureServices();
 
+        // Install early so Program Files builds survive WebView2 UDF access failures.
+        WebViewEnvironmentConfigurator.EnsureDispatcherGuard();
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var updateService = _serviceProvider.GetRequiredService<ILauncherUpdateService>();

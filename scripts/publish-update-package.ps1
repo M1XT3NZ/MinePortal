@@ -1,4 +1,7 @@
-# Builds a self-contained win-x64 zip for MinePortal self-update, bumps updates/latest.json, prints sha256.
+# Builds a SELF-CONTAINED single-file win-x64 zip for MinePortal self-update, bumps updates/latest.json, prints sha256.
+# Must stay self-contained: older clients (0.1.1 was self-contained) extract this zip over their install
+# without checking for a .NET runtime, so a framework-dependent zip would leave them unable to start.
+# The Setup.exe (scripts/build-installer.ps1) is framework-dependent and checks for the runtime itself.
 # Usage: pwsh scripts/publish-update-package.ps1 [-Version 0.1.1] [-Sign] [-SkipManifestUpdate]
 # Signing requires MINEPORTAL_SIGNING_CERT_PATH (+ optional password) and only applies to win-x64 exe.
 
@@ -19,15 +22,16 @@ if (-not $Version) {
     if (-not $Version) { $Version = "0.1.0" }
 }
 
-$outDir = Join-Path $root "artifacts\publish\win-x64"
+$outDir = Join-Path $root "artifacts\publish\win-x64-update"
 $zipName = "MinePortal-$Version-win-x64.zip"
 $zipPath = Join-Path $root "artifacts\$zipName"
 
-Write-Host "Publishing MinePortal $Version (win-x64)..."
+Write-Host "Publishing MinePortal $Version (win-x64, self-contained single-file)..."
 if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Split-Path $zipPath) | Out-Null
 
 dotnet publish $csproj `
+    -p:PublishProfile=SingleFile `
     -c Release `
     -r win-x64 `
     --self-contained true `
@@ -37,21 +41,10 @@ dotnet publish $csproj `
     -warnaserror
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Get-ChildItem $outDir -Filter *.pdb -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
+
 if ($Sign) {
-    $certPath = $env:MINEPORTAL_SIGNING_CERT_PATH
-    $exePath = Join-Path $outDir "MinePortal.exe"
-    if ([string]::IsNullOrWhiteSpace($certPath) -or -not (Test-Path $certPath)) {
-        Write-Warning "Sign requested but MINEPORTAL_SIGNING_CERT_PATH is missing; skipping Authenticode."
-    }
-    elseif (Test-Path $exePath) {
-        Write-Host "Signing $exePath..."
-        $signArgs = @("sign", "/fd", "SHA256", "/f", $certPath, "/tr", "http://timestamp.digicert.com", "/td", "SHA256", $exePath)
-        if (-not [string]::IsNullOrWhiteSpace($env:MINEPORTAL_SIGNING_CERT_PASSWORD)) {
-            $signArgs = @("sign", "/fd", "SHA256", "/f", $certPath, "/p", $env:MINEPORTAL_SIGNING_CERT_PASSWORD, "/tr", "http://timestamp.digicert.com", "/td", "SHA256", $exePath)
-        }
-        & signtool @signArgs
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
+    & (Join-Path $PSScriptRoot "sign-exe.ps1") -ExePath (Join-Path $outDir "MinePortal.exe")
 }
 
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
@@ -76,6 +69,7 @@ if (-not $SkipManifestUpdate) {
 Write-Host ""
 Write-Host "Package: $zipPath"
 Write-Host "SHA256:  $hash"
+Write-Host "Published files: $((Get-ChildItem $outDir -File).Count)"
 if (-not $SkipManifestUpdate) {
     Write-Host "Manifest updated: $manifestPath"
 }

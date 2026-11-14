@@ -42,7 +42,7 @@ Developers and CI can override the bundled key with `MINEPORTAL_CURSEFORGE_API_K
 
 1. Set `MinePortal/MinePortal.csproj` `Version` to the release number and commit on `main`.
 2. Tag and push: `git tag v0.1.2 && git push origin v0.1.2`
-3. The [Release workflow](.github/workflows/release.yml) (tags matching `v*`) publishes a self-contained **win-x64** zip (for in-app updates), builds **`MinePortal-<version>-win-x64-Setup.exe`** (Inno Setup installer), updates [`updates/latest.json`](updates/latest.json) with `version` and `sha256`, opens a GitHub Release with both artifacts, and pushes the manifest bump to `main`. See [installer/README.md](installer/README.md) to build the Setup.exe locally.
+3. The [Release workflow](.github/workflows/release.yml) (tags matching `v*`) publishes a self-contained **win-x64** zip (for in-app updates and portable use), builds **`MinePortal-<version>-win-x64-Setup.exe`** (Inno Setup installer, framework-dependent; requires the [.NET 9+ Runtime](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe)), updates [`updates/latest.json`](updates/latest.json) with `version` and `sha256`, opens a GitHub Release with both artifacts, and pushes the manifest bump to `main`. Locally: `powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1` (always publishes a fresh Release build first) — see [installer/README.md](installer/README.md).
 
 Optional Authenticode signing: add repository secrets `MINEPORTAL_SIGNING_CERT_PATH` (base64-encoded `.pfx` on GitHub-hosted runners) and `MINEPORTAL_SIGNING_CERT_PASSWORD` if needed. Without those secrets the release is published unsigned.
 

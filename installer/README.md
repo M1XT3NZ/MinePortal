@@ -1,33 +1,30 @@
 # MinePortal Windows installer
 
-Produces a classic **Setup.exe** via [Inno Setup 6](https://jrsoftware.org/isinfo.php) (not WiX).
+Produces a classic **Setup.exe** via [Inno Setup 6+](https://jrsoftware.org/isinfo.php) (not WiX).
+
+The published app is **framework-dependent** (single-file): it does not bundle the .NET runtime. Target PCs need the [.NET 9 Runtime (x64)](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe) or any newer major (the app uses `RollForward=LatestMajor`). Setup checks for it and can open the download page.
+
+The in-app update zip (`scripts/publish-update-package.ps1`) is deliberately **self-contained**: older self-contained installs extract it without a runtime check, so it must start without .NET installed. Both builds share `MinePortal/Properties/PublishProfiles/SingleFile.pubxml`.
 
 ## Build locally
 
 1. Install [Inno Setup](https://jrsoftware.org/isinfo.php) 6+ (includes `ISCC.exe`).
-2. From the repo root:
+2. From the repo root, run **one** command — it always publishes a fresh Release build first:
 
 ```powershell
-$version = "0.1.1"
-dotnet publish MinePortal\MinePortal.csproj `
-  -c Release -r win-x64 --self-contained true `
-  -o artifacts\publish\win-x64 `
-  -p:Version=$version -p:InformationalVersion=$version -warnaserror
-
-$iscc = @(
-  "${env:ProgramFiles}\Inno Setup 7\ISCC.exe",
-  "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-  "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
-
-& $iscc "/DAppVersion=$version" installer\MinePortal.iss
+powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
+# or pin a version:
+powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 0.1.1
 ```
 
 Output: `artifacts\MinePortal-<version>-win-x64-Setup.exe`
 
+Compiling `installer\MinePortal.iss` with `ISCC.exe` directly also clears `artifacts\publish\win-x64` and publishes Release unless you pass `/DSkipPublish=1`. Pass `-Sign` to `build-installer.ps1` to Authenticode-sign the exe before packaging. Prefer `build-installer.ps1` so version resolution and ISCC discovery stay consistent.
+
 ## What the installer does
 
-- Installs the self-contained win-x64 build under `Program Files\MinePortal`
+- Installs a compact win-x64 build under `Program Files\MinePortal` (typically just `MinePortal.exe`)
 - Creates a Start Menu shortcut (optional Desktop shortcut)
+- Requires the .NET 9+ runtime on the machine (checked at setup start)
 - Supports upgrade/uninstall through Apps & features
 - Leaves user data in `%AppData%\MinePortal` (unchanged on uninstall)

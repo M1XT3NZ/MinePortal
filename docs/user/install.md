@@ -2,16 +2,17 @@
 
 ## Windows (recommended)
 
-1. Open the [latest GitHub Release](https://github.com/M1XT3NZ/MinePortal/releases/latest).
-2. Download **`MinePortal-<version>-win-x64-Setup.exe`** and run it.
-3. Follow the wizard (installs under `Program Files\MinePortal`, Start Menu shortcut, optional Desktop shortcut).
-4. Launch MinePortal from the Start Menu.
+1. Install the [.NET 9 Runtime (x64)](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe) (or newer) if you do not already have it.
+2. Open the [latest GitHub Release](https://github.com/M1XT3NZ/MinePortal/releases/latest).
+3. Download **`MinePortal-<version>-win-x64-Setup.exe`** and run it.
+4. Follow the wizard (installs under `Program Files\MinePortal`, Start Menu shortcut, optional Desktop shortcut).
+5. Launch MinePortal from the Start Menu.
 
-The launcher stores data under `%AppData%\MinePortal` unless you set `MINEPORTAL_DATA_DIR`. Uninstalling removes the program files but keeps your library/settings in AppData.
+The Setup wizard detects a missing .NET runtime and can open the download page. The launcher stores data under `%AppData%\MinePortal` unless you set `MINEPORTAL_DATA_DIR`. Uninstalling removes the program files but keeps your library/settings in AppData.
 
 ### Portable zip (optional)
 
-If you prefer not to use the installer, download `MinePortal-<version>-win-x64.zip`, extract it, and run `MinePortal.exe`. Self-update still uses this zip format.
+If you prefer not to use the installer, download `MinePortal-<version>-win-x64.zip`, extract it, and run `MinePortal.exe`. The zip is self-contained (no .NET install needed); self-update uses the same zip.
 
 ## Build from source
 

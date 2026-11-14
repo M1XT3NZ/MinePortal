@@ -1,4 +1,4 @@
-# Publishes self-contained MinePortal builds for win-x64, linux-x64, and osx-x64.
+# Publishes framework-dependent MinePortal builds for win-x64, linux-x64, and osx-x64.
 # Usage: powershell -File scripts/publish-multi-rid.ps1 [-Version 0.1.1] [-Sign]
 # Signing requires MINEPORTAL_SIGNING_CERT_PATH (+ optional password) and only applies to win-x64 exe.
 
@@ -24,37 +24,26 @@ New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
 
 foreach ($rid in $rids) {
     $outDir = Join-Path $artifacts $rid
-    Write-Host "Publishing MinePortal $Version ($rid)..."
+    Write-Host "Publishing MinePortal $Version ($rid, framework-dependent single-file)..."
     if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
 
     dotnet publish $csproj `
+        -p:PublishProfile=SingleFile `
         -c Release `
         -r $rid `
-        --self-contained true `
         -o $outDir `
         -p:Version=$Version `
         -p:InformationalVersion=$Version `
         -warnaserror
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+    Get-ChildItem $outDir -Filter *.pdb -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
+
     if ($Sign -and $rid -eq "win-x64") {
-        $certPath = $env:MINEPORTAL_SIGNING_CERT_PATH
-        $exePath = Join-Path $outDir "MinePortal.exe"
-        if ([string]::IsNullOrWhiteSpace($certPath) -or -not (Test-Path $certPath)) {
-            Write-Warning "Sign requested but MINEPORTAL_SIGNING_CERT_PATH is missing; skipping Authenticode."
-        }
-        elseif (Test-Path $exePath) {
-            Write-Host "Signing $exePath..."
-            $signArgs = @("sign", "/fd", "SHA256", "/f", $certPath, "/tr", "http://timestamp.digicert.com", "/td", "SHA256", $exePath)
-            if (-not [string]::IsNullOrWhiteSpace($env:MINEPORTAL_SIGNING_CERT_PASSWORD)) {
-                $signArgs = @("sign", "/fd", "SHA256", "/f", $certPath, "/p", $env:MINEPORTAL_SIGNING_CERT_PASSWORD, "/tr", "http://timestamp.digicert.com", "/td", "SHA256", $exePath)
-            }
-            & signtool @signArgs
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        }
+        & (Join-Path $PSScriptRoot "sign-exe.ps1") -ExePath (Join-Path $outDir "MinePortal.exe")
     }
 
-    Write-Host "Published $rid -> $outDir"
+    Write-Host "Published $rid -> $outDir ($((Get-ChildItem $outDir -File).Count) files)"
 }
 
 Write-Host ""

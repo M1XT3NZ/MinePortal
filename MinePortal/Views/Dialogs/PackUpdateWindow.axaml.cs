@@ -26,7 +26,7 @@ public partial class PackUpdateWindow : Window
             : OverviewHtmlDocument.Wrap(preview.ChangelogHtml, "Patch notes");
 
         InitializeComponent();
-        WebViewEnvironmentConfigurator.Configure(ChangelogWebView);
+        WebViewEnvironmentConfigurator.Configure(ChangelogWebView, UsePlainFallback);
         DataContext = this;
         Opened += OnOpened;
         ChangelogWebView.AdapterCreated += (_, _) => TryNavigateChangelog();
@@ -50,10 +50,27 @@ public partial class PackUpdateWindow : Window
 
     private void OnOpened(object? sender, EventArgs e) => TryNavigateChangelog();
 
+    private void UsePlainFallback()
+    {
+        if (ShowEmptyChangelog || ShowPlainFallback)
+        {
+            return;
+        }
+
+        ShowPlainFallback = true;
+        RefreshBindings();
+    }
+
     private void TryNavigateChangelog()
     {
         if (ShowEmptyChangelog || string.IsNullOrWhiteSpace(_changelogHtmlDocument))
         {
+            return;
+        }
+
+        if (WebViewEnvironmentConfigurator.HasInitializationFailed(ChangelogWebView))
+        {
+            UsePlainFallback();
             return;
         }
 
@@ -68,8 +85,7 @@ public partial class PackUpdateWindow : Window
         }
         catch
         {
-            ShowPlainFallback = true;
-            RefreshBindings();
+            UsePlainFallback();
         }
     }
 

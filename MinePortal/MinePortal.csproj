@@ -11,6 +11,8 @@
         <!-- Faster cold start for published builds; Debug still JITs. -->
         <PublishReadyToRun>true</PublishReadyToRun>
         <TieredCompilation>true</TieredCompilation>
+        <!-- Framework-dependent installs: allow running on newer installed majors (e.g. .NET 10). -->
+        <RollForward>LatestMajor</RollForward>
     </PropertyGroup>
 
     <ItemGroup>

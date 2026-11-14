@@ -17,12 +17,19 @@ public partial class InstanceDetailView : InitializableUserControl
     public InstanceDetailView()
     {
         InitializeComponent();
-        WebViewEnvironmentConfigurator.Configure(OverviewWebView);
+        WebViewEnvironmentConfigurator.Configure(OverviewWebView, OnWebViewInitializationFailed);
         OverviewWebView.NavigationStarted += OverviewWebView_OnNavigationStarted;
         OverviewWebView.AdapterCreated += OverviewWebView_OnAdapterCreated;
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += (_, _) =>
         {
+            // The page is cached and re-attached without a new DataContext; re-subscribe here.
+            if (_subscribedViewModel is null && DataContext is InstanceDetailViewModel viewModel)
+            {
+                Subscribe(viewModel);
+                return;
+            }
+
             if (_pendingNavigate && _subscribedViewModel is not null)
             {
                 NavigateOverview(_subscribedViewModel.OverviewHtml);
@@ -31,15 +38,36 @@ public partial class InstanceDetailView : InitializableUserControl
         DetachedFromVisualTree += (_, _) => Unsubscribe();
     }
 
+    private void OnWebViewInitializationFailed() => UsePlainFallback(_subscribedViewModel?.OverviewHtml);
+
+    private void UsePlainFallback(string? html)
+    {
+        if (_subscribedViewModel is null)
+        {
+            return;
+        }
+
+        _subscribedViewModel.ShowOverviewPlainFallback = true;
+        if (string.IsNullOrWhiteSpace(_subscribedViewModel.OverviewPlainText) && !string.IsNullOrWhiteSpace(html))
+        {
+            _subscribedViewModel.OverviewPlainText = OverviewHtmlDocument.ToPlainText(html);
+        }
+    }
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         Unsubscribe();
         if (DataContext is InstanceDetailViewModel viewModel)
         {
-            _subscribedViewModel = viewModel;
-            viewModel.PropertyChanged += OnViewModelPropertyChanged;
-            NavigateOverview(viewModel.OverviewHtml);
+            Subscribe(viewModel);
         }
+    }
+
+    private void Subscribe(InstanceDetailViewModel viewModel)
+    {
+        _subscribedViewModel = viewModel;
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        NavigateOverview(viewModel.OverviewHtml);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -138,6 +166,13 @@ public partial class InstanceDetailView : InitializableUserControl
             return;
         }
 
+        // A WebView that failed initialization never renders, even though NavigateToString does not throw.
+        if (WebViewEnvironmentConfigurator.HasInitializationFailed(OverviewWebView))
+        {
+            UsePlainFallback(html);
+            return;
+        }
+
         try
         {
             OverviewWebView.NavigateToString(html);
@@ -150,14 +185,7 @@ public partial class InstanceDetailView : InitializableUserControl
         catch
         {
             _pendingNavigate = true;
-            if (_subscribedViewModel is not null)
-            {
-                _subscribedViewModel.ShowOverviewPlainFallback = true;
-                if (string.IsNullOrWhiteSpace(_subscribedViewModel.OverviewPlainText))
-                {
-                    _subscribedViewModel.OverviewPlainText = Helpers.OverviewHtmlDocument.ToPlainText(html);
-                }
-            }
+            UsePlainFallback(html);
         }
     }
 

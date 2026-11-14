@@ -34,7 +34,7 @@ public partial class PackOverviewWindow : Window
             : Summary + "\n\n" + OverviewHtmlDocument.ToPlainText(htmlDocument);
 
         InitializeComponent();
-        WebViewEnvironmentConfigurator.Configure(OverviewWebView);
+        WebViewEnvironmentConfigurator.Configure(OverviewWebView, UsePlainFallback);
         DataContext = this;
         Opened += OnOpened;
         OverviewWebView.AdapterCreated += (_, _) => NavigateOverview();
@@ -55,8 +55,26 @@ public partial class PackOverviewWindow : Window
 
     private void OnOpened(object? sender, EventArgs e) => NavigateOverview();
 
+    private void UsePlainFallback()
+    {
+        if (ShowPlainFallback)
+        {
+            return;
+        }
+
+        ShowPlainFallback = true;
+        DataContext = null;
+        DataContext = this;
+    }
+
     private void NavigateOverview()
     {
+        if (WebViewEnvironmentConfigurator.HasInitializationFailed(OverviewWebView))
+        {
+            UsePlainFallback();
+            return;
+        }
+
         try
         {
             OverviewWebView.NavigateToString(_html);
@@ -69,9 +87,7 @@ public partial class PackOverviewWindow : Window
         }
         catch
         {
-            ShowPlainFallback = true;
-            DataContext = null;
-            DataContext = this;
+            UsePlainFallback();
         }
     }
 
