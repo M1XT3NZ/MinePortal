@@ -20,9 +20,9 @@
   #define RepoRoot AddBackslash(SourcePath) + ".."
   #define PublishProject AddBackslash(RepoRoot) + "MinePortal\MinePortal.csproj"
   #define PublishOutDir AddBackslash(RepoRoot) + "artifacts\publish\win-x64"
-  #define PublishArgs 'publish "' + PublishProject + '" -p:PublishProfile=SingleFile -c Release -r win-x64 -o "' + PublishOutDir + '" -p:Version=' + AppVersion + ' -p:InformationalVersion=' + AppVersion + ' -warnaserror'
+  #define PublishArgs 'publish "' + PublishProject + '" -p:PublishProfile=FrameworkDependent -c Release -r win-x64 -o "' + PublishOutDir + '" -p:Version=' + AppVersion + ' -p:InformationalVersion=' + AppVersion + ' -warnaserror'
   ; Clear the output first: [Files] packages everything in this folder, so leftovers from an
-  ; earlier (e.g. self-contained) publish would otherwise ship next to the new exe.
+  ; earlier publish (e.g. old self-contained runtime DLLs) would otherwise ship next to the new exe.
   #if Exec(GetEnv("ComSpec"), '/c if exist "' + PublishOutDir + '" rmdir /s /q "' + PublishOutDir + '"', RepoRoot, 1, SW_HIDE) != 0
     #error Failed to clear the previous publish output at artifacts\publish\win-x64.
   #endif

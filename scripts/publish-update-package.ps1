@@ -1,7 +1,6 @@
-# Builds a SELF-CONTAINED single-file win-x64 zip for MinePortal self-update, bumps updates/latest.json, prints sha256.
-# Must stay self-contained: older clients (0.1.1 was self-contained) extract this zip over their install
-# without checking for a .NET runtime, so a framework-dependent zip would leave them unable to start.
-# The Setup.exe (scripts/build-installer.ps1) is framework-dependent and checks for the runtime itself.
+# Builds a framework-dependent win-x64 zip for MinePortal self-update, bumps updates/latest.json, prints sha256.
+# Requires the .NET 9+ runtime on the target machine. Note: 0.1.1 was self-contained, and its updater
+# does not check for .NET, so 0.1.1 users without a runtime must install .NET after updating.
 # Usage: pwsh scripts/publish-update-package.ps1 [-Version 0.1.1] [-Sign] [-SkipManifestUpdate]
 # Signing requires MINEPORTAL_SIGNING_CERT_PATH (+ optional password) and only applies to win-x64 exe.
 
@@ -22,19 +21,18 @@ if (-not $Version) {
     if (-not $Version) { $Version = "0.1.0" }
 }
 
-$outDir = Join-Path $root "artifacts\publish\win-x64-update"
+$outDir = Join-Path $root "artifacts\publish\win-x64"
 $zipName = "MinePortal-$Version-win-x64.zip"
 $zipPath = Join-Path $root "artifacts\$zipName"
 
-Write-Host "Publishing MinePortal $Version (win-x64, self-contained single-file)..."
+Write-Host "Publishing MinePortal $Version (win-x64, framework-dependent)..."
 if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Split-Path $zipPath) | Out-Null
 
 dotnet publish $csproj `
-    -p:PublishProfile=SingleFile `
+    -p:PublishProfile=FrameworkDependent `
     -c Release `
     -r win-x64 `
-    --self-contained true `
     -o $outDir `
     -p:Version=$Version `
     -p:InformationalVersion=$Version `
@@ -56,7 +54,7 @@ $downloadUrl = "https://github.com/M1XT3NZ/MinePortal/releases/download/v$Versio
 $manifest = [ordered]@{
     version      = $Version
     downloadUrl  = $downloadUrl
-    releaseNotes = "MinePortal $Version for Windows x64 (self-contained)."
+    releaseNotes = "MinePortal $Version for Windows x64 (requires the .NET 9+ runtime)."
     sha256       = $hash
 }
 

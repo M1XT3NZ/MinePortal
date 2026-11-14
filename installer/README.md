@@ -2,9 +2,9 @@
 
 Produces a classic **Setup.exe** via [Inno Setup 6+](https://jrsoftware.org/isinfo.php) (not WiX).
 
-The published app is **framework-dependent** (single-file): it does not bundle the .NET runtime. Target PCs need the [.NET 9 Runtime (x64)](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe) or any newer major (the app uses `RollForward=LatestMajor`). Setup checks for it and can open the download page.
+The published app is **framework-dependent** with loose DLLs (not single-file): it does not bundle the .NET runtime. Target PCs need the [.NET 9 Runtime (x64)](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe) or any newer major (the app uses `RollForward=LatestMajor`). Setup checks for it and can open the download page.
 
-The in-app update zip (`scripts/publish-update-package.ps1`) is deliberately **self-contained**: older self-contained installs extract it without a runtime check, so it must start without .NET installed. Both builds share `MinePortal/Properties/PublishProfiles/SingleFile.pubxml`.
+The in-app update zip (`scripts/publish-update-package.ps1`) uses the same layout; all builds share `MinePortal/Properties/PublishProfiles/FrameworkDependent.pubxml`. Upgrading from the self-contained 0.1.1 via self-update requires installing .NET afterwards if the PC has none.
 
 ## Build locally
 
@@ -23,7 +23,7 @@ Compiling `installer\MinePortal.iss` with `ISCC.exe` directly also clears `artif
 
 ## What the installer does
 
-- Installs a compact win-x64 build under `Program Files\MinePortal` (typically just `MinePortal.exe`)
+- Installs a compact win-x64 build under `Program Files\MinePortal` (`MinePortal.exe` plus its DLLs)
 - Creates a Start Menu shortcut (optional Desktop shortcut)
 - Requires the .NET 9+ runtime on the machine (checked at setup start)
 - Supports upgrade/uninstall through Apps & features

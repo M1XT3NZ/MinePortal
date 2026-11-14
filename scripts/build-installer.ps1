@@ -28,14 +28,14 @@ $outDir = Join-Path $root "artifacts\publish\win-x64"
 $iss = Join-Path $root "installer\MinePortal.iss"
 
 if (-not $SkipPublish) {
-    Write-Host "Publishing MinePortal $Version (win-x64 Release, framework-dependent single-file)..."
+    Write-Host "Publishing MinePortal $Version (win-x64 Release, framework-dependent)..."
     if (Test-Path $outDir) {
         Remove-Item $outDir -Recurse -Force
     }
 
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     dotnet publish $csproj `
-        -p:PublishProfile=SingleFile `
+        -p:PublishProfile=FrameworkDependent `
         -c Release `
         -r win-x64 `
         -o $outDir `

@@ -12,7 +12,7 @@ The Setup wizard detects a missing .NET runtime and can open the download page. 
 
 ### Portable zip (optional)
 
-If you prefer not to use the installer, download `MinePortal-<version>-win-x64.zip`, extract it, and run `MinePortal.exe`. The zip is self-contained (no .NET install needed); self-update uses the same zip.
+If you prefer not to use the installer, download `MinePortal-<version>-win-x64.zip`, extract it, and run `MinePortal.exe` (requires the same .NET 9+ runtime). Self-update uses the same zip.
 
 ## Build from source
 

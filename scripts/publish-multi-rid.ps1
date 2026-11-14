@@ -24,11 +24,11 @@ New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
 
 foreach ($rid in $rids) {
     $outDir = Join-Path $artifacts $rid
-    Write-Host "Publishing MinePortal $Version ($rid, framework-dependent single-file)..."
+    Write-Host "Publishing MinePortal $Version ($rid, framework-dependent)..."
     if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
 
     dotnet publish $csproj `
-        -p:PublishProfile=SingleFile `
+        -p:PublishProfile=FrameworkDependent `
         -c Release `
         -r $rid `
         -o $outDir `
