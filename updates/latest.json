@@ -1,6 +1,6 @@
-﻿{
-    "version":  "0.1.1",
-    "downloadUrl":  "https://github.com/M1XT3NZ/MinePortal/releases/download/v0.1.1/MinePortal-0.1.1-win-x64.zip",
-    "releaseNotes":  "MinePortal 0.1.1 for Windows x64 (self-contained).",
-    "sha256":  "28fba7f50c8fd0f97bd92e7914ec30d0b54fe764bbf00667f7472f8c2c68a6ed"
+{
+  "version": "0.1.2",
+  "downloadUrl": "https://github.com/M1XT3NZ/MinePortal/releases/download/v0.1.2/MinePortal-0.1.2-win-x64.zip",
+  "releaseNotes": "MinePortal 0.1.2 for Windows x64 (requires the .NET 9+ runtime).",
+  "sha256": "59bd1c0d774418750be685c72a7f5dfa33e7c689228680362d11c56ce42c6f8f"
 }
