@@ -2,7 +2,7 @@
 ; Preferred:  powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 [-Version 0.1.1]
 ; Direct ISCC always publishes a fresh framework-dependent Release build unless /DSkipPublish=1 is passed
 ; (used by build-installer.ps1 / CI after an explicit publish).
-; Target machines need the .NET 11+ runtime (installer checks and can open the download page).
+; Needs the .NET 11+ runtime; Setup downloads and installs it silently when it is missing.
 
 #ifndef AppVersion
   #define AppVersion "0.1.1"
@@ -141,21 +141,84 @@ begin
   Result := HasNetCoreAppAtLeast(ExpandConstant('{commonpf64}\dotnet'), {#MinDotNetMajor});
 end;
 
-function InitializeSetup: Boolean;
 var
-  ErrorCode: Integer;
+  DownloadPage: TDownloadWizardPage;
+  NeedsDotNet: Boolean;
+
+function InitializeSetup: Boolean;
+begin
+  NeedsDotNet := not IsSupportedDotNetInstalled;
+  Result := True;
+end;
+
+procedure InitializeWizard;
+begin
+  DownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), nil);
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := MemoDirInfo;
+  if MemoGroupInfo <> '' then
+    Result := Result + NewLine + NewLine + MemoGroupInfo;
+  if MemoTasksInfo <> '' then
+    Result := Result + NewLine + NewLine + MemoTasksInfo;
+  if NeedsDotNet then
+    Result := Result + NewLine + NewLine + 'Additional download:' + NewLine + Space +
+      '.NET {#MinDotNetMajor} Runtime (x64), about 35 MB';
+end;
+
+{ Downloads and silently installs the .NET runtime when it is missing, before any files are copied. }
+function InstallDotNet: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := False;
+  DownloadPage.Clear;
+  DownloadPage.Add('{#DotNetRuntimeUrl}', 'dotnet-runtime-win-x64.exe', '');
+  DownloadPage.Show;
+  try
+    try
+      DownloadPage.Download;
+    except
+      if DownloadPage.AbortedByUser then
+        Log('.NET runtime download cancelled by user.')
+      else
+        SuppressibleMsgBox('Could not download the .NET {#MinDotNetMajor} Runtime: ' + GetExceptionMessage + #13#10#13#10 +
+          'Check your internet connection and run Setup again.', mbCriticalError, MB_OK, IDOK);
+      Exit;
+    end;
+
+    DownloadPage.SetText('Installing the .NET {#MinDotNetMajor} Runtime...', 'This can take a minute.');
+    DownloadPage.ProgressBar.Style := npbstMarquee;
+    if not Exec(ExpandConstant('{tmp}\dotnet-runtime-win-x64.exe'), '/install /quiet /norestart', '',
+                SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+    begin
+      SuppressibleMsgBox('Could not start the .NET {#MinDotNetMajor} Runtime installer: ' + SysErrorMessage(ResultCode),
+        mbCriticalError, MB_OK, IDOK);
+      Exit;
+    end;
+
+    { 0 = installed, 3010/1641 = installed but a reboot is pending (the app still runs). }
+    if (ResultCode <> 0) and (ResultCode <> 3010) and (ResultCode <> 1641) then
+    begin
+      SuppressibleMsgBox('The .NET {#MinDotNetMajor} Runtime installer failed (exit code ' + IntToStr(ResultCode) + ').',
+        mbCriticalError, MB_OK, IDOK);
+      Exit;
+    end;
+
+    NeedsDotNet := False;
+    Result := True;
+  finally
+    DownloadPage.ProgressBar.Style := npbstNormal;
+    DownloadPage.Hide;
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if IsSupportedDotNetInstalled then
-    Exit;
-
-  if MsgBox(
-       'MinePortal requires the .NET {#MinDotNetMajor} Runtime (x64) or newer, which was not detected.'#13#10#13#10 +
-       'Open the download page now? After installing .NET, run this Setup again.',
-       mbConfirmation, MB_YESNO) = IDYES then
-  begin
-    ShellExec('open', '{#DotNetRuntimeUrl}', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
-  end;
-
-  Result := False;
+  if (CurPageID = wpReady) and NeedsDotNet then
+    Result := InstallDotNet;
 end;
