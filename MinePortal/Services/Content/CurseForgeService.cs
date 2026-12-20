@@ -693,6 +693,12 @@ public sealed class CurseForgeService(
             var requiredFiles = manifest.Files
                 .Where(file => file.Required)
                 .ToList();
+            previousManagedFiles ??= await RecoverManagedFilesFromFingerprintsAsync(
+                modsDirectory,
+                requiredFiles,
+                apiKey,
+                operationId,
+                cancellationToken);
 
             // Download the full next set first. Never delete old managed jars until the new
             // downloads succeed — otherwise a failed update leaves the pack missing mods.
@@ -795,6 +801,12 @@ public sealed class CurseForgeService(
             var requiredFiles = manifest.Files
                 .Where(file => file.Required)
                 .ToList();
+            previousManagedFiles ??= await RecoverManagedFilesFromFingerprintsAsync(
+                modsDirectory,
+                requiredFiles,
+                apiKey,
+                operationId,
+                cancellationToken);
 
             var managedFiles = await DownloadManifestFilesAsync(
                 requiredFiles,
@@ -1368,6 +1380,10 @@ public sealed class CurseForgeService(
         var failures = new List<string>();
         var managedFiles = new List<CurseForgeManagedFile>();
         var failuresGate = new object();
+        var metadataByFileId = await GetFilesMetadataAsync(
+            installPlan.Select(target => target.FileId),
+            apiKey,
+            cancellationToken);
 
         downloadReporter.ReportTaskProgress(
             operationId,
@@ -1387,10 +1403,12 @@ public sealed class CurseForgeService(
             {
                 try
                 {
+                    metadataByFileId.TryGetValue(target.FileId, out var metadata);
                     var managedFile = await DownloadCurseForgeFileAsync(
                         target.ProjectId,
                         target.FileId,
                         target.DestinationDirectory,
+                        metadata,
                         apiKey,
                         token);
                     if (target.TrackInManagedSnapshot)
@@ -1471,9 +1489,16 @@ public sealed class CurseForgeService(
         string modsDirectory,
         string apiKey,
         CancellationToken cancellationToken,
-        CurseForgeManagedFile? existingManagedFile)
+        CurseForgeManagedFile? existingManagedFile,
+        CurseForgeFile? metadata)
     {
-        if (TryReuseExistingManagedFile(modsDirectory, existingManagedFile, manifestFile.ProjectId, manifestFile.FileId) is { } reused)
+        if (await TryReuseExistingManagedFileAsync(
+                modsDirectory,
+                existingManagedFile,
+                manifestFile.ProjectId,
+                manifestFile.FileId,
+                metadata,
+                cancellationToken) is { } reused)
         {
             return (reused, true);
         }
@@ -1482,16 +1507,19 @@ public sealed class CurseForgeService(
             manifestFile.ProjectId,
             manifestFile.FileId,
             modsDirectory,
+            metadata,
             apiKey,
             cancellationToken);
         return (downloaded, false);
     }
 
-    private static CurseForgeManagedFile? TryReuseExistingManagedFile(
+    private static async Task<CurseForgeManagedFile?> TryReuseExistingManagedFileAsync(
         string modsDirectory,
         CurseForgeManagedFile? existingManagedFile,
         int projectId,
-        int fileId)
+        int fileId,
+        CurseForgeFile? metadata,
+        CancellationToken cancellationToken)
     {
         if (existingManagedFile is null
             || existingManagedFile.ProjectId != projectId
@@ -1502,51 +1530,305 @@ public sealed class CurseForgeService(
         }
 
         var destinationPath = Path.Combine(modsDirectory, existingManagedFile.FileName);
-        if (!File.Exists(destinationPath) || new FileInfo(destinationPath).Length <= 0)
+        if (!File.Exists(destinationPath))
         {
             return null;
         }
 
-        return existingManagedFile;
+        var actualLength = new FileInfo(destinationPath).Length;
+        if (actualLength <= 0)
+        {
+            return null;
+        }
+
+        // Prefer fresh metadata; fall back to what was recorded when the jar was downloaded.
+        var expectedLength = metadata?.FileLength > 0 ? metadata.FileLength : existingManagedFile.FileLength;
+        var expectedSha1 = GetSha1(metadata) ?? existingManagedFile.Sha1;
+        if (expectedLength > 0 && actualLength != expectedLength)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(expectedSha1))
+        {
+            var actualSha1 = await ComputeSha1Async(destinationPath, cancellationToken);
+            if (!actualSha1.Equals(expectedSha1, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+
+        return new CurseForgeManagedFile(projectId, fileId, existingManagedFile.FileName)
+        {
+            FileLength = actualLength,
+            Sha1 = expectedSha1
+        };
     }
 
     private async Task<CurseForgeManagedFile> DownloadCurseForgeFileAsync(
         int projectId,
         int fileId,
         string destinationDirectory,
+        CurseForgeFile? metadata,
         string apiKey,
         CancellationToken cancellationToken)
     {
-        var url = await GetDownloadUrlAsync(projectId, fileId, apiKey, cancellationToken);
+        Uri url;
+        if (!string.IsNullOrWhiteSpace(metadata?.DownloadUrl)
+            && Uri.TryCreate(metadata.DownloadUrl, UriKind.Absolute, out var metadataUrl))
+        {
+            url = metadataUrl;
+        }
+        else if (!string.IsNullOrWhiteSpace(metadata?.FileName))
+        {
+            // Third-party-distribution-blocked files report no downloadUrl, but the CDN path
+            // is derivable from the file id and name; this is the same fallback as below.
+            url = BuildForgeCdnUri(fileId, metadata.FileName);
+        }
+        else
+        {
+            url = await GetDownloadUrlAsync(projectId, fileId, apiKey, cancellationToken);
+        }
+
         var fileName = GetSafeFileNameFromUri(url);
         if (string.IsNullOrWhiteSpace(Path.GetExtension(fileName)))
         {
             fileName = $"{projectId}-{fileId}.jar";
         }
 
+        var expectedLength = metadata?.FileLength ?? 0;
+        var expectedSha1 = GetSha1(metadata);
         var destinationPath = Path.Combine(destinationDirectory, fileName);
-        var partialPath = $"{destinationPath}.mineportal-part-{Guid.NewGuid():N}";
+
+        const int maxAttempts = 2;
+        for (var attempt = 1; ; attempt++)
+        {
+            var partialPath = $"{destinationPath}.mineportal-part-{Guid.NewGuid():N}";
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response.EnsureSuccessStatusCode();
+
+                long actualLength;
+                string actualSha1;
+                using (var sha1 = System.Security.Cryptography.IncrementalHash.CreateHash(
+                           System.Security.Cryptography.HashAlgorithmName.SHA1))
+                {
+                    await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
+                    await using (var output = new FileStream(partialPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
+                    {
+                        var buffer = new byte[128 * 1024];
+                        int read;
+                        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                        {
+                            sha1.AppendData(buffer, 0, read);
+                            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                        }
+
+                        actualLength = output.Length;
+                    }
+
+                    actualSha1 = Convert.ToHexString(sha1.GetHashAndReset());
+                }
+
+                var lengthMismatch = expectedLength > 0 && actualLength != expectedLength;
+                var hashMismatch = !string.IsNullOrWhiteSpace(expectedSha1)
+                                   && !actualSha1.Equals(expectedSha1, StringComparison.OrdinalIgnoreCase);
+                if (lengthMismatch || hashMismatch)
+                {
+                    if (attempt < maxAttempts)
+                    {
+                        continue;
+                    }
+
+                    var check = hashMismatch ? "SHA-1" : "file size";
+                    throw new InvalidOperationException(
+                        $"Downloaded {fileName} did not match CurseForge's published {check} after {maxAttempts} attempts.");
+                }
+
+                File.Move(partialPath, destinationPath, overwrite: true);
+                return new CurseForgeManagedFile(projectId, fileId, fileName)
+                {
+                    FileLength = actualLength,
+                    Sha1 = actualSha1
+                };
+            }
+            finally
+            {
+                File.Delete(partialPath);
+            }
+        }
+    }
+
+    private static string? GetSha1(CurseForgeFile? metadata)
+    {
+        const int sha1Algo = 1;
+        var value = metadata?.Hashes?
+            .FirstOrDefault(hash => hash.Algo == sha1Algo && !string.IsNullOrWhiteSpace(hash.Value))?
+            .Value
+            .Trim();
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    private static async Task<string> ComputeSha1Async(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true);
+        return Convert.ToHexString(await System.Security.Cryptography.SHA1.HashDataAsync(stream, cancellationToken));
+    }
+
+    /// <summary>
+    /// Fetches metadata (download URL, file name, size, hashes) for many files in one request
+    /// instead of one <c>download-url</c> call per file. Best-effort: on any API failure the
+    /// missing files fall back to the per-file lookup.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, CurseForgeFile>> GetFilesMetadataAsync(
+        IEnumerable<int> fileIds,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        const int batchSize = 500;
+        var result = new Dictionary<int, CurseForgeFile>();
+        var distinctIds = fileIds.Where(id => id > 0).Distinct().ToList();
+
+        foreach (var batch in distinctIds.Chunk(batchSize))
+        {
+            try
+            {
+                using var request = CreateRequest(HttpMethod.Post, new Uri($"{BaseUrl}/v1/mods/files"), apiKey);
+                request.Content = JsonContent(new { fileIds = batch });
+                using var response = await SendMarketplaceAsync(request, cancellationToken);
+                var payload = await ReadApiResponseAsync<CurseForgeListResponse<CurseForgeFile>>(response, cancellationToken);
+                foreach (var file in payload.Data.Where(file => file.Id > 0))
+                {
+                    result[file.Id] = file;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Per-file fallback handles anything missing.
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Rebuilds a managed-files list for an instance whose snapshot is missing, by fingerprinting
+    /// the jars in mods/ and asking CurseForge which files they are. Only jars that belong to a
+    /// project in the pack's manifest are claimed, so mods the user added themselves are never
+    /// treated as managed (and so are never pruned). Best-effort: returns null on failure.
+    /// </summary>
+    private async Task<IReadOnlyList<CurseForgeManagedFile>?> RecoverManagedFilesFromFingerprintsAsync(
+        string modsDirectory,
+        IReadOnlyList<CurseForgeManifestFile> manifestFiles,
+        string apiKey,
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(modsDirectory))
+        {
+            return null;
+        }
+
+        var jarPaths = Directory.EnumerateFiles(modsDirectory, "*.jar").ToList();
+        if (jarPaths.Count == 0)
+        {
+            return null;
+        }
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
+            downloadReporter.ReportTaskProgress(
+                operationId,
+                "Identify mods",
+                0,
+                jarPaths.Count,
+                $"No mod list found; identifying {jarPaths.Count} existing jars with CurseForge fingerprints.");
 
-            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
-            await using (var output = new FileStream(partialPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
+            var pathsByFingerprint = new Dictionary<long, List<string>>();
+            var gate = new object();
+            await Parallel.ForEachAsync(
+                jarPaths,
+                new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = Environment.ProcessorCount,
+                    CancellationToken = cancellationToken
+                },
+                async (path, token) =>
+                {
+                    var fingerprint = await CurseForgeFingerprint.ComputeAsync(path, token);
+                    lock (gate)
+                    {
+                        if (!pathsByFingerprint.TryGetValue(fingerprint, out var paths))
+                        {
+                            pathsByFingerprint[fingerprint] = paths = [];
+                        }
+
+                        paths.Add(path);
+                    }
+                });
+
+            using var request = CreateRequest(
+                HttpMethod.Post,
+                new Uri($"{BaseUrl}/v1/fingerprints/{MinecraftGameId}"),
+                apiKey);
+            request.Content = JsonContent(new { fingerprints = pathsByFingerprint.Keys.ToArray() });
+            using var response = await SendMarketplaceAsync(request, cancellationToken);
+            var payload = await ReadApiResponseAsync<CurseForgeDataResponse<CurseForgeFingerprintMatches>>(
+                response,
+                cancellationToken);
+
+            var manifestProjects = manifestFiles.Select(file => file.ProjectId).ToHashSet();
+            var recovered = new List<CurseForgeManagedFile>();
+            foreach (var match in payload.Data?.ExactMatches ?? [])
             {
-                await input.CopyToAsync(output, cancellationToken);
+                if (match.File is not { Id: > 0 } file)
+                {
+                    continue;
+                }
+
+                var projectId = file.ModId > 0 ? file.ModId : match.Id;
+                if (!manifestProjects.Contains(projectId)
+                    || !pathsByFingerprint.TryGetValue(file.FileFingerprint, out var paths))
+                {
+                    continue;
+                }
+
+                foreach (var path in paths)
+                {
+                    recovered.Add(new CurseForgeManagedFile(projectId, file.Id, Path.GetFileName(path))
+                    {
+                        FileLength = file.FileLength,
+                        Sha1 = GetSha1(file)
+                    });
+                }
             }
 
-            File.Move(partialPath, destinationPath, overwrite: true);
-            return new CurseForgeManagedFile(projectId, fileId, fileName);
+            downloadReporter.ReportTaskProgress(
+                operationId,
+                "Identify mods",
+                jarPaths.Count,
+                jarPaths.Count,
+                $"Identified {recovered.Count}/{jarPaths.Count} existing jars as pack mods.");
+            return recovered;
         }
-        finally
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            File.Delete(partialPath);
+            throw;
+        }
+        catch
+        {
+            return null;
         }
     }
+
+    private static StringContent JsonContent<T>(T payload) =>
+        new(JsonSerializer.Serialize(payload, JsonOptions), System.Text.Encoding.UTF8, "application/json");
 
     private async Task<IReadOnlyList<CurseForgeManagedFile>> DownloadManifestFilesAsync(
         IReadOnlyList<CurseForgeManifestFile> files,
@@ -1564,6 +1846,10 @@ public sealed class CurseForgeService(
         var previousByKey = (previousManagedFiles ?? [])
             .GroupBy(file => (file.ProjectId, file.FileId))
             .ToDictionary(group => group.Key, group => group.Last());
+        var metadataByFileId = await GetFilesMetadataAsync(
+            files.Select(file => file.FileId),
+            apiKey,
+            cancellationToken);
 
         downloadReporter.ReportTaskProgress(
             operationId,
@@ -1584,12 +1870,14 @@ public sealed class CurseForgeService(
                 try
                 {
                     previousByKey.TryGetValue((file.ProjectId, file.FileId), out var existing);
+                    metadataByFileId.TryGetValue(file.FileId, out var metadata);
                     var (managedFile, skipped) = await DownloadManifestFileAsync(
                         file,
                         modsDirectory,
                         apiKey,
                         token,
-                        existing);
+                        existing,
+                        metadata);
                     lock (failuresGate)
                     {
                         managedFiles.Add(managedFile);
@@ -2321,6 +2609,31 @@ public sealed class CurseForgeService(
         public int FileId { get; set; }
 
         public string FileName { get; set; } = string.Empty;
+
+        // Expected size/hash from CurseForge metadata; 0/null in snapshots written before
+        // hashes were tracked, or when the API did not report them.
+        public long FileLength { get; set; }
+
+        public string? Sha1 { get; set; }
+    }
+
+    private sealed class CurseForgeFileHash
+    {
+        public string Value { get; set; } = string.Empty;
+
+        public int Algo { get; set; }
+    }
+
+    private sealed class CurseForgeFingerprintMatches
+    {
+        public List<CurseForgeFingerprintMatch> ExactMatches { get; set; } = [];
+    }
+
+    private sealed class CurseForgeFingerprintMatch
+    {
+        public int Id { get; set; }
+
+        public CurseForgeFile? File { get; set; }
     }
 
     private sealed record CurseForgeInstallTarget(
@@ -2362,11 +2675,19 @@ public sealed class CurseForgeService(
     {
         public int Id { get; set; }
 
+        public int ModId { get; set; }
+
         public string DisplayName { get; set; } = string.Empty;
 
         public string FileName { get; set; } = string.Empty;
 
         public string DownloadUrl { get; set; } = string.Empty;
+
+        public long FileLength { get; set; }
+
+        public long FileFingerprint { get; set; }
+
+        public List<CurseForgeFileHash>? Hashes { get; set; }
 
         public DateTimeOffset FileDate { get; set; }
 

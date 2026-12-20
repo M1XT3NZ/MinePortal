@@ -317,6 +317,272 @@ public sealed class CurseForgeUpdateServiceTests : IDisposable
         Assert.True(File.Exists(Path.Combine(modsDirectory, "new.jar")));
     }
 
+    [Fact]
+    public async Task InstallModpackFileAsync_UsesBatchedMetadataAndReplacesCorruptJar()
+    {
+        var gameDirectory = Path.Combine(_tempDirectory, "batched-metadata");
+        var modsDirectory = Path.Combine(gameDirectory, "mods");
+        Directory.CreateDirectory(modsDirectory);
+        await File.WriteAllTextAsync(Path.Combine(modsDirectory, "keep.jar"), "keep-bytes");
+        await File.WriteAllTextAsync(Path.Combine(modsDirectory, "broken.jar"), "truncated");
+        await File.WriteAllTextAsync(
+            Path.Combine(gameDirectory, "mineportal-curseforge-files.json"),
+            """
+            [
+              { "projectId": 200, "fileId": 300, "fileName": "keep.jar" },
+              { "projectId": 201, "fileId": 301, "fileName": "broken.jar" }
+            ]
+            """);
+        var instance = await CreatePackInstanceAsync(gameDirectory);
+        var packBytes = CreateModpackZipBytes("fresh=true", ManifestJson((200, 300), (201, 301)));
+
+        var perFileUrlLookups = 0;
+        var keepJarDownloads = 0;
+        string? batchBody = null;
+        var handler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/v1/mods/files", StringComparison.Ordinal) && request.Method == HttpMethod.Post)
+            {
+                batchBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return CfListResponse(
+                [
+                    CfFile(300, 200, "https://cdn.example/keep.jar", "keep-bytes"),
+                    CfFile(301, 201, "https://cdn.example/demo.jar", "jar-bytes")
+                ]);
+            }
+
+            if (path.Contains("/mods/200/", StringComparison.Ordinal)
+                || path.Contains("/mods/201/", StringComparison.Ordinal))
+            {
+                perFileUrlLookups++;
+            }
+
+            if (path.EndsWith("/keep.jar", StringComparison.Ordinal))
+            {
+                keepJarDownloads++;
+            }
+
+            return PackResponse(request, packBytes);
+        });
+
+        var service = CreateService(new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory)), handler);
+        await service.InstallModpackFileAsync(instance, 11);
+
+        Assert.NotNull(batchBody);
+        Assert.Contains("300", batchBody);
+        Assert.Contains("301", batchBody);
+        Assert.Equal(0, perFileUrlLookups);
+        Assert.Equal(0, keepJarDownloads);
+        Assert.Equal("keep-bytes", await File.ReadAllTextAsync(Path.Combine(modsDirectory, "keep.jar")));
+        Assert.False(File.Exists(Path.Combine(modsDirectory, "broken.jar")));
+        Assert.Equal("jar-bytes", await File.ReadAllTextAsync(Path.Combine(modsDirectory, "demo.jar")));
+
+        var snapshot = await File.ReadAllTextAsync(Path.Combine(gameDirectory, "mineportal-curseforge-files.json"));
+        Assert.Contains(Sha1Hex("jar-bytes"), snapshot, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Sha1Hex("keep-bytes"), snapshot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task InstallModpackFileAsync_FailsWhenDownloadDoesNotMatchPublishedHash()
+    {
+        var gameDirectory = Path.Combine(_tempDirectory, "hash-mismatch");
+        Directory.CreateDirectory(Path.Combine(gameDirectory, "mods"));
+        await File.WriteAllTextAsync(Path.Combine(gameDirectory, "mineportal-curseforge-files.json"), "[]");
+        var instance = await CreatePackInstanceAsync(gameDirectory);
+        var packBytes = CreateModpackZipBytes("fresh=true", ManifestJson((202, 302)));
+
+        var newJarDownloads = 0;
+        var handler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/v1/mods/files", StringComparison.Ordinal) && request.Method == HttpMethod.Post)
+            {
+                return CfListResponse([CfFile(302, 202, "https://cdn.example/new.jar", "something-else")]);
+            }
+
+            return PackResponse(request, packBytes);
+        }, onJarServed: name =>
+        {
+            if (name == "new.jar")
+            {
+                Interlocked.Increment(ref newJarDownloads);
+            }
+        });
+
+        var service = CreateService(new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory)), handler);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallModpackFileAsync(instance, 11));
+
+        Assert.Contains("SHA-1", exception.Message);
+        Assert.Equal(2, newJarDownloads);
+        Assert.False(File.Exists(Path.Combine(gameDirectory, "mods", "new.jar")));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(gameDirectory, "mods"), "*.mineportal-part-*"));
+    }
+
+    [Fact]
+    public async Task InstallModpackFileAsync_WithoutSnapshot_RecoversModsByFingerprint()
+    {
+        var gameDirectory = Path.Combine(_tempDirectory, "fingerprint-recovery");
+        var modsDirectory = Path.Combine(gameDirectory, "mods");
+        Directory.CreateDirectory(modsDirectory);
+        await File.WriteAllTextAsync(Path.Combine(modsDirectory, "current.jar"), "current-bytes");
+        await File.WriteAllTextAsync(Path.Combine(modsDirectory, "outdated.jar"), "outdated-bytes");
+        await File.WriteAllTextAsync(Path.Combine(modsDirectory, "user-added.jar"), "user-bytes");
+        var instance = await CreatePackInstanceAsync(gameDirectory);
+        var packBytes = CreateModpackZipBytes("fresh=true", ManifestJson((200, 300), (202, 302)));
+
+        var currentJarDownloads = 0;
+        string? fingerprintBody = null;
+        var handler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/v1/fingerprints/432", StringComparison.Ordinal) && request.Method == HttpMethod.Post)
+            {
+                fingerprintBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return JsonResponse(new
+                {
+                    data = new
+                    {
+                        exactMatches = new object[]
+                        {
+                            // Same file the new manifest pins: reuse it.
+                            new { id = 200, file = CfFile(300, 200, "https://cdn.example/current.jar", "current-bytes", Fingerprint("current-bytes")) },
+                            // Older file of a project the manifest now pins at 302: prune it.
+                            new { id = 202, file = CfFile(290, 202, "https://cdn.example/old.jar", "outdated-bytes", Fingerprint("outdated-bytes")) },
+                            // A CurseForge mod the user added that is not part of the pack: leave it.
+                            new { id = 999, file = CfFile(5, 999, "https://cdn.example/user.jar", "user-bytes", Fingerprint("user-bytes")) }
+                        }
+                    }
+                });
+            }
+
+            if (path.EndsWith("/v1/mods/files", StringComparison.Ordinal) && request.Method == HttpMethod.Post)
+            {
+                return CfListResponse(
+                [
+                    CfFile(300, 200, "https://cdn.example/current.jar", "current-bytes"),
+                    CfFile(302, 202, "https://cdn.example/new.jar", "new-jar-bytes")
+                ]);
+            }
+
+            if (path.EndsWith("/current.jar", StringComparison.Ordinal))
+            {
+                currentJarDownloads++;
+            }
+
+            return PackResponse(request, packBytes);
+        });
+
+        var service = CreateService(new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory)), handler);
+        await service.InstallModpackFileAsync(instance, 11);
+
+        Assert.NotNull(fingerprintBody);
+        Assert.Contains(Fingerprint("current-bytes").ToString(), fingerprintBody);
+        Assert.Equal(0, currentJarDownloads);
+        Assert.Equal("current-bytes", await File.ReadAllTextAsync(Path.Combine(modsDirectory, "current.jar")));
+        Assert.False(File.Exists(Path.Combine(modsDirectory, "outdated.jar")));
+        Assert.True(File.Exists(Path.Combine(modsDirectory, "user-added.jar")));
+        Assert.Equal("new-jar-bytes", await File.ReadAllTextAsync(Path.Combine(modsDirectory, "new.jar")));
+
+        var snapshot = await File.ReadAllTextAsync(Path.Combine(gameDirectory, "mineportal-curseforge-files.json"));
+        Assert.Contains("current.jar", snapshot);
+        Assert.DoesNotContain("user-added.jar", snapshot);
+    }
+
+    private async Task<MinecraftInstance> CreatePackInstanceAsync(string gameDirectory)
+    {
+        var instanceService = new InstanceService(new JsonFileStore(), new TestAppDataPaths(_tempDirectory));
+        return await instanceService.CreateCurseForgeInstanceAsync(
+            new MinecraftInstanceConfiguration
+            {
+                Name = "Pack",
+                MinecraftVersion = "1.21.1",
+                GameDirectory = gameDirectory
+            },
+            "neoforge-21.1.0",
+            100,
+            10,
+            "pack",
+            "Pack",
+            2);
+    }
+
+    // Serves the pack archive (project 100, file 11) and its version list; 404 for anything else.
+    private static HttpResponseMessage PackResponse(HttpRequestMessage request, byte[] packBytes)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        if (path.Contains("/mods/100/files/11/download-url", StringComparison.Ordinal))
+        {
+            return CfDataResponse("https://cdn.example/pack.zip");
+        }
+
+        if (path.EndsWith("/mods/100/files", StringComparison.Ordinal) && request.Method == HttpMethod.Get)
+        {
+            return CfListResponse(
+            [
+                new
+                {
+                    id = 11,
+                    displayName = "Updated pack",
+                    fileName = "pack-11.zip",
+                    fileDate = DateTimeOffset.UtcNow,
+                    releaseType = 1,
+                    gameVersions = new[] { "1.21.1", "NeoForge" }
+                }
+            ]);
+        }
+
+        if (path.EndsWith("/pack.zip", StringComparison.Ordinal))
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(packBytes) };
+        }
+
+        if (path.EndsWith(".jar", StringComparison.Ordinal) && path.StartsWith("/", StringComparison.Ordinal)
+            && request.RequestUri.Host == "cdn.example")
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(Encoding.UTF8.GetBytes($"{name}-bytes"))
+            };
+        }
+
+        return new HttpResponseMessage(HttpStatusCode.NotFound);
+    }
+
+    private static string ManifestJson(params (int ProjectId, int FileId)[] files)
+    {
+        return JsonSerializer.Serialize(new
+        {
+            name = "Pack",
+            minecraft = new
+            {
+                version = "1.21.1",
+                modLoaders = new[] { new { id = "neoforge-21.1.0", primary = true } }
+            },
+            files = files.Select(file => new { projectId = file.ProjectId, fileId = file.FileId, required = true })
+        });
+    }
+
+    private static object CfFile(int id, int modId, string downloadUrl, string content, uint fingerprint = 0)
+    {
+        return new
+        {
+            id,
+            modId,
+            fileName = Path.GetFileName(new Uri(downloadUrl).LocalPath),
+            downloadUrl,
+            fileLength = (long)Encoding.UTF8.GetByteCount(content),
+            fileFingerprint = (long)fingerprint,
+            hashes = new[] { new { value = Sha1Hex(content), algo = 1 } }
+        };
+    }
+
+    private static string Sha1Hex(string content) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
+
+    private static uint Fingerprint(string content) => CurseForgeFingerprint.Compute(Encoding.UTF8.GetBytes(content));
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDirectory))
@@ -390,7 +656,9 @@ public sealed class CurseForgeUpdateServiceTests : IDisposable
         return stream.ToArray();
     }
 
-    private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> handler)
+    private sealed class StubHandler(
+        Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> handler,
+        Action<string>? onJarServed = null)
         : HttpMessageHandler
     {
         private readonly byte[] _demoJar = Encoding.UTF8.GetBytes("jar-bytes");
@@ -403,6 +671,7 @@ public sealed class CurseForgeUpdateServiceTests : IDisposable
             var path = request.RequestUri!.AbsolutePath;
             if (path.EndsWith("/demo.jar", StringComparison.Ordinal))
             {
+                onJarServed?.Invoke("demo.jar");
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new ByteArrayContent(_demoJar)
@@ -411,6 +680,7 @@ public sealed class CurseForgeUpdateServiceTests : IDisposable
 
             if (path.EndsWith("/new.jar", StringComparison.Ordinal))
             {
+                onJarServed?.Invoke("new.jar");
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new ByteArrayContent(_newJar)
