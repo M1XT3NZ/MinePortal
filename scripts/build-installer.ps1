@@ -1,5 +1,5 @@
 # Publishes a fresh framework-dependent Release win-x64 build, then compiles the Inno Setup installer.
-# Requires .NET 9 runtime on target machines (installer checks and links to the download).
+# Requires .NET 11 runtime on target machines (installer checks and links to the download).
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1 -Version 0.1.1

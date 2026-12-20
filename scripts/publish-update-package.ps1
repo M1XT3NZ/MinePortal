@@ -1,5 +1,5 @@
 # Builds a framework-dependent win-x64 zip for MinePortal self-update, bumps updates/latest.json, prints sha256.
-# Requires the .NET 9+ runtime on the target machine. Note: 0.1.1 was self-contained, and its updater
+# Requires the .NET 11+ runtime on the target machine. Note: 0.1.1 was self-contained, and its updater
 # does not check for .NET, so 0.1.1 users without a runtime must install .NET after updating.
 # Usage: pwsh scripts/publish-update-package.ps1 [-Version 0.1.1] [-Sign] [-SkipManifestUpdate]
 # Signing requires MINEPORTAL_SIGNING_CERT_PATH (+ optional password) and only applies to win-x64 exe.
@@ -54,7 +54,7 @@ $downloadUrl = "https://github.com/M1XT3NZ/MinePortal/releases/download/v$Versio
 $manifest = [ordered]@{
     version      = $Version
     downloadUrl  = $downloadUrl
-    releaseNotes = "MinePortal $Version for Windows x64 (requires the .NET 9+ runtime)."
+    releaseNotes = "MinePortal $Version for Windows x64 (requires the .NET 11+ runtime)."
     sha256       = $hash
 }
 

@@ -13,7 +13,7 @@ A Minecraft launcher for modpacks. Browse and install packs from CurseForge and 
 
 ## Install (Windows)
 
-1. Install the [.NET 9 Runtime (x64)](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe) if you don't have it. The installer checks and points you to it.
+1. Install the [.NET 11 Runtime (x64)](https://aka.ms/dotnet/11.0/dotnet-runtime-win-x64.exe) if you don't have it. The installer checks and points you to it.
 2. Download **`MinePortal-<version>-win-x64-Setup.exe`** from the [latest release](https://github.com/M1XT3NZ/MinePortal/releases/latest) and run it.
 3. Start MinePortal from the Start Menu.
 
@@ -41,13 +41,13 @@ No CurseForge account or API key is needed.
 | Microsoft login window is blank or stuck | Check your connection and try again. Some work or school networks block Microsoft's login pages. |
 | "Login failed" after signing in | Make sure the account owns Minecraft **Java** Edition, then sign out and back in. |
 | A pack crashes after you added or removed mods | Open the pack and choose *Repair*. |
-| MinePortal won't start | Install or reinstall the [.NET 9 Runtime (x64)](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe). |
+| MinePortal won't start | Install or reinstall the [.NET 11 Runtime (x64)](https://aka.ms/dotnet/11.0/dotnet-runtime-win-x64.exe). |
 
 Questions or bugs: [GitHub Discussions](https://github.com/M1XT3NZ/MinePortal/discussions).
 
 ## For developers
 
-Needs the [.NET 9 SDK](https://dotnet.microsoft.com/download).
+Needs the [.NET 11 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
 dotnet build MinePortal.sln -warnaserror

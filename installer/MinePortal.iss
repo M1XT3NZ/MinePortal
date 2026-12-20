@@ -2,7 +2,7 @@
 ; Preferred:  powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 [-Version 0.1.1]
 ; Direct ISCC always publishes a fresh framework-dependent Release build unless /DSkipPublish=1 is passed
 ; (used by build-installer.ps1 / CI after an explicit publish).
-; Target machines need the .NET 9+ runtime (installer checks and can open the download page).
+; Target machines need the .NET 11+ runtime (installer checks and can open the download page).
 
 #ifndef AppVersion
   #define AppVersion "0.1.1"
@@ -36,8 +36,8 @@
 #define AppURL "https://github.com/M1XT3NZ/MinePortal"
 #define AppExeName "MinePortal.exe"
 #define AppId "{{A3F8C2E1-7B4D-4A9E-9C1F-2E8D6B5A4C30}"
-#define DotNetRuntimeUrl "https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe"
-#define MinDotNetMajor 9
+#define DotNetRuntimeUrl "https://aka.ms/dotnet/11.0/dotnet-runtime-win-x64.exe"
+#define MinDotNetMajor 11
 
 [Setup]
 AppId={#AppId}
@@ -103,7 +103,7 @@ begin
   if not DirExists(SharedDir) then
     Exit;
 
-  if FindFirst(SharedDir + '*', FindRec) then
+  if FindFirst(AddBackslash(SharedDir) + '*', FindRec) then
   try
     repeat
       Name := FindRec.Name;
@@ -131,7 +131,7 @@ begin
   { InstalledVersions\sharedfx is often empty when the runtime came with Visual Studio or newer
     installers, so look at the host Path first. That value can be stale (folder deleted), so
     always fall back to the default Program Files location as well. }
-  if RegQueryStringValue(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersionsd\sharedhost', 'Path', HostPath)
+  if RegQueryStringValue(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedhost', 'Path', HostPath)
      and HasNetCoreAppAtLeast(HostPath, {#MinDotNetMajor}) then
   begin
     Result := True;

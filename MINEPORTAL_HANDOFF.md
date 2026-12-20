@@ -6,7 +6,7 @@ This file describes the current project state and the next useful work. Keep it 
 
 MinePortal is a cross-platform Minecraft launcher built with:
 
-- C# and .NET 9
+- C# and .NET 11
 - Avalonia UI
 - CommunityToolkit.Mvvm
 - MVVM and dependency injection
