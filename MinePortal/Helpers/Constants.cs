@@ -21,6 +21,9 @@ public static class Constants
     /// <summary>Release asset the Windows self-updater installs, e.g. MinePortal-0.1.2-win-x64.zip.</summary>
     public const string UpdatePackageAssetSuffix = "-win-x64.zip";
 
+    /// <summary>Release asset installed copies update with, e.g. MinePortal-0.1.6-win-x64-Setup.exe.</summary>
+    public const string UpdateInstallerAssetSuffix = "-win-x64-Setup.exe";
+
     /// <summary>
     /// Production Azure AD public client id for Minecraft Microsoft login (Xbox Live / Minecraft services).
     /// This is a public native-client id, not a secret.

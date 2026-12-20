@@ -83,6 +83,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; In-app updates run Setup with /SILENT: relaunch MinePortal (as the signed-in user, not elevated) when done.
+Filename: "{app}\{#AppExeName}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [Code]
 { MinePortal is an Avalonia app: it only needs Microsoft.NETCore.App (no WPF/WinForms), and

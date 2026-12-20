@@ -92,6 +92,8 @@ public sealed class LauncherUpdateServiceTests
         Assert.Equal("0.2.0", manifest.Version);
         Assert.Equal("https://github.com/M1XT3NZ/MinePortal/releases/download/v0.2.0/MinePortal-0.2.0-win-x64.zip", manifest.DownloadUrl);
         Assert.Equal("abcdef0123", manifest.Sha256);
+        Assert.Equal("https://github.com/M1XT3NZ/MinePortal/releases/download/v0.2.0/MinePortal-0.2.0-win-x64-Setup.exe", manifest.InstallerUrl);
+        Assert.Equal("1111", manifest.InstallerSha256);
         Assert.Equal("Faster CurseForge syncing.", manifest.ReleaseNotes);
         Assert.Equal(new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero), manifest.PublishedAt);
     }
@@ -131,6 +133,25 @@ public sealed class LauncherUpdateServiceTests
         Assert.EndsWith("MinePortal-0.1.1-win-x64.zip", manifest.DownloadUrl);
         Assert.Equal("28fb", manifest.Sha256);
         Assert.Equal("Legacy feed.", manifest.ReleaseNotes);
+    }
+
+    [Fact]
+    public void RequiresInstallerUpdate_TrueForSetupInstallsFalseForWritablePortableFolder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "MinePortal.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            Assert.False(LauncherUpdateService.RequiresInstallerUpdate(root));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(root));
+
+            File.WriteAllText(Path.Combine(root, "unins000.exe"), "uninstaller");
+            Assert.True(LauncherUpdateService.RequiresInstallerUpdate(root));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]

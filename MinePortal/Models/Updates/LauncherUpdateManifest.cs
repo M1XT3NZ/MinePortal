@@ -10,6 +10,11 @@ public sealed class LauncherUpdateManifest
 
     public string? Sha256 { get; set; }
 
+    /// <summary>Setup.exe for installs the zip can't be unpacked over (Program Files).</summary>
+    public string? InstallerUrl { get; set; }
+
+    public string? InstallerSha256 { get; set; }
+
     public DateTimeOffset? PublishedAt { get; set; }
 }
 
@@ -20,4 +25,6 @@ public sealed record LauncherUpdateCheckResult(
     string? DownloadUrl,
     string? ReleaseNotes,
     string Message,
-    string? Sha256 = null);
+    string? Sha256 = null,
+    string? InstallerUrl = null,
+    string? InstallerSha256 = null);

@@ -82,7 +82,9 @@ public sealed class LauncherUpdateService(
                 available
                     ? $"MinePortal {manifest.Version} is available (you have {Constants.ApplicationVersion})."
                     : $"MinePortal is up to date ({Constants.ApplicationVersion}).",
-                string.IsNullOrWhiteSpace(manifest.Sha256) ? null : manifest.Sha256.Trim());
+                string.IsNullOrWhiteSpace(manifest.Sha256) ? null : manifest.Sha256.Trim(),
+                string.IsNullOrWhiteSpace(manifest.InstallerUrl) ? null : manifest.InstallerUrl.Trim(),
+                string.IsNullOrWhiteSpace(manifest.InstallerSha256) ? null : manifest.InstallerSha256.Trim());
         }
         catch (Exception exception)
         {
@@ -132,22 +134,27 @@ public sealed class LauncherUpdateService(
             {
                 var name = GetString(asset, "name");
                 var downloadUrl = GetString(asset, "browser_download_url");
-                if (name is null
-                    || downloadUrl is null
-                    || !name.EndsWith(Constants.UpdatePackageAssetSuffix, StringComparison.OrdinalIgnoreCase))
+                if (name is null || downloadUrl is null)
                 {
                     continue;
                 }
 
-                manifest.DownloadUrl = downloadUrl;
                 // GitHub publishes "sha256:<hex>" for every uploaded asset.
                 var digest = GetString(asset, "digest");
-                if (digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-                {
-                    manifest.Sha256 = digest["sha256:".Length..];
-                }
+                var sha256 = digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+                    ? digest["sha256:".Length..]
+                    : null;
 
-                break;
+                if (name.EndsWith(Constants.UpdatePackageAssetSuffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    manifest.DownloadUrl = downloadUrl;
+                    manifest.Sha256 = sha256;
+                }
+                else if (name.EndsWith(Constants.UpdateInstallerAssetSuffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    manifest.InstallerUrl = downloadUrl;
+                    manifest.InstallerSha256 = sha256;
+                }
             }
         }
 
@@ -184,6 +191,21 @@ public sealed class LauncherUpdateService(
 
     public async Task DownloadUpdateAsync(LauncherUpdateCheckResult result, CancellationToken cancellationToken = default)
     {
+        var installDirectory = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+        if (OperatingSystem.IsWindows()
+            && RequiresInstallerUpdate(installDirectory)
+            && !string.IsNullOrWhiteSpace(result.InstallerUrl)
+            && !string.IsNullOrWhiteSpace(result.AvailableVersion))
+        {
+            await DownloadUpdateFileAsync(
+                result.AvailableVersion,
+                result.InstallerUrl,
+                result.InstallerSha256,
+                $"MinePortal-{result.AvailableVersion}-Setup.exe",
+                cancellationToken);
+            return;
+        }
+
         var destination = await DownloadPackageCoreAsync(result, cancellationToken);
         WriteApplyScripts(destination, result.AvailableVersion!);
     }
@@ -195,17 +217,82 @@ public sealed class LauncherUpdateService(
             throw new InvalidOperationException("No update version is available to apply.");
         }
 
+        var installDirectory = Path.GetDirectoryName(Environment.ProcessPath)
+                               ?? AppContext.BaseDirectory;
+
+        // Setup installs into Program Files, which this (non-elevated) process cannot write to, so
+        // unpacking the zip over it fails. Installed copies update by running the release's Setup.exe
+        // silently instead: it asks for elevation once, replaces the files and relaunches MinePortal.
+        if (OperatingSystem.IsWindows() && RequiresInstallerUpdate(installDirectory))
+        {
+            if (string.IsNullOrWhiteSpace(result.InstallerUrl))
+            {
+                throw new InvalidOperationException(
+                    $"MinePortal {result.AvailableVersion} has no installer attached, and this installation can't be updated in place. Download it from the releases page instead.");
+            }
+
+            var setupPath = Path.Combine(
+                appDataPaths.RootDirectory,
+                "updates",
+                $"MinePortal-{result.AvailableVersion}-Setup.exe");
+            if (!File.Exists(setupPath)
+                || (!string.IsNullOrWhiteSpace(result.InstallerSha256)
+                    && !(await ComputeSha256HexAsync(setupPath, cancellationToken))
+                        .Equals(result.InstallerSha256.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                setupPath = await DownloadUpdateFileAsync(
+                    result.AvailableVersion,
+                    result.InstallerUrl,
+                    result.InstallerSha256,
+                    $"MinePortal-{result.AvailableVersion}-Setup.exe",
+                    cancellationToken);
+            }
+
+            Process.Start(new ProcessStartInfo(setupPath)
+            {
+                // Shell execute so Windows shows the UAC prompt Setup's manifest asks for.
+                UseShellExecute = true,
+                Arguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS"
+            });
+            ShutdownRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         var packagePath = ResolveExistingPackagePath(result.AvailableVersion)
                           ?? await DownloadPackageCoreAsync(result, cancellationToken);
 
         var scripts = WriteApplyScripts(packagePath, result.AvailableVersion);
         var pid = Environment.ProcessId;
-        var installDirectory = Path.GetDirectoryName(Environment.ProcessPath)
-                               ?? AppContext.BaseDirectory;
         var relaunchPath = Environment.ProcessPath ?? Path.Combine(installDirectory, "MinePortal");
 
         StartDetachedApply(scripts, packagePath, installDirectory, relaunchPath, pid);
         ShutdownRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// True when the app was installed by Setup (its uninstaller sits next to the exe) or its folder
+    /// is not writable, i.e. the zip cannot be unpacked over it.
+    /// </summary>
+    public static bool RequiresInstallerUpdate(string installDirectory)
+    {
+        if (File.Exists(Path.Combine(installDirectory, "unins000.exe")))
+        {
+            return true;
+        }
+
+        try
+        {
+            var probe = Path.Combine(installDirectory, $".mineportal-write-test-{Guid.NewGuid():N}");
+            using (File.Create(probe, 1, FileOptions.DeleteOnClose))
+            {
+            }
+
+            return false;
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            return true;
+        }
     }
 
     public string? ResolveExistingPackagePath(string version)
@@ -230,7 +317,7 @@ public sealed class LauncherUpdateService(
                                     && !path.Contains("apply-", StringComparison.OrdinalIgnoreCase));
     }
 
-    private async Task<string> DownloadPackageCoreAsync(
+    private Task<string> DownloadPackageCoreAsync(
         LauncherUpdateCheckResult result,
         CancellationToken cancellationToken)
     {
@@ -245,8 +332,29 @@ public sealed class LauncherUpdateService(
                 $"MinePortal {result.AvailableVersion} has no Windows update package attached. Open the download page instead.");
         }
 
+        var extension = Path.GetExtension(new Uri(result.DownloadUrl).AbsolutePath);
+        if (string.IsNullOrWhiteSpace(extension))
+        {
+            extension = ".zip";
+        }
+
+        return DownloadUpdateFileAsync(
+            result.AvailableVersion,
+            result.DownloadUrl,
+            result.Sha256,
+            $"MinePortal-{result.AvailableVersion}{extension}",
+            cancellationToken);
+    }
+
+    private async Task<string> DownloadUpdateFileAsync(
+        string version,
+        string url,
+        string? sha256,
+        string fileName,
+        CancellationToken cancellationToken)
+    {
         var operation = downloadReporter.StartOperation(
-            $"Update MinePortal {result.AvailableVersion}",
+            $"Update MinePortal {version}",
             "Downloading launcher update.",
             cancellationToken,
             persistToHistory: true);
@@ -258,17 +366,9 @@ public sealed class LauncherUpdateService(
         {
             var updatesDirectory = Path.Combine(appDataPaths.RootDirectory, "updates");
             Directory.CreateDirectory(updatesDirectory);
-            var extension = Path.GetExtension(new Uri(result.DownloadUrl).AbsolutePath);
-            if (string.IsNullOrWhiteSpace(extension))
-            {
-                extension = ".zip";
-            }
+            var destination = Path.Combine(updatesDirectory, fileName);
 
-            var destination = Path.Combine(
-                updatesDirectory,
-                $"MinePortal-{result.AvailableVersion}{extension}");
-
-            using var request = new HttpRequestMessage(HttpMethod.Get, result.DownloadUrl);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             using var response = await httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
@@ -294,10 +394,10 @@ public sealed class LauncherUpdateService(
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(result.Sha256))
+            if (!string.IsNullOrWhiteSpace(sha256))
             {
                 var actualHash = await ComputeSha256HexAsync(partialPath, cancellationToken);
-                if (!actualHash.Equals(result.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                if (!actualHash.Equals(sha256.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidDataException(
                         "Downloaded update failed SHA-256 verification. The file was discarded.");
@@ -372,15 +472,24 @@ public sealed class LauncherUpdateService(
           [Parameter(Mandatory=$true)][string]$Relaunch,
           [Parameter(Mandatory=$true)][int]$ProcessId
         )
-        while (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) {
-          Start-Sleep -Seconds 1
+        $log = [IO.Path]::ChangeExtension($PSCommandPath, '.log')
+        Start-Transcript -LiteralPath $log -Force | Out-Null
+        try {
+          while (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) {
+            Start-Sleep -Seconds 1
+          }
+          if ($Package.ToLowerInvariant().EndsWith('.zip')) {
+            Expand-Archive -LiteralPath $Package -DestinationPath $InstallDir -Force -ErrorAction Stop
+          } else {
+            Copy-Item -LiteralPath $Package -Destination $InstallDir -Force -ErrorAction Stop
+          }
+        } catch {
+          Write-Output "Update failed: $_"
+        } finally {
+          # Relaunch whatever is installed now, so a failed update never leaves the user with no launcher.
+          Start-Process -FilePath $Relaunch
+          Stop-Transcript | Out-Null
         }
-        if ($Package.ToLowerInvariant().EndsWith('.zip')) {
-          Expand-Archive -LiteralPath $Package -DestinationPath $InstallDir -Force
-        } else {
-          Copy-Item -LiteralPath $Package -Destination $InstallDir -Force
-        }
-        Start-Process -FilePath $Relaunch
         """;
 
     public static string BuildShellScript() =>
