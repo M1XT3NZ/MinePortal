@@ -291,10 +291,9 @@
                             IsVisible="{Binding ShowStatusMessage}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                             <Panel Width="16" Height="16" VerticalAlignment="Center">
-                                <ProgressBar Classes="thin"
-                                             Width="16"
-                                             IsIndeterminate="True"
-                                             IsVisible="{Binding IsBusy}" />
+                                <PathIcon Data="{StaticResource Icon.Refresh}"
+                                          Classes="small accent spin"
+                                          IsVisible="{Binding IsBusy}" />
                                 <PathIcon Data="{StaticResource Icon.Sparkles}"
                                           Classes="small accent"
                                           IsVisible="{Binding !IsBusy}" />

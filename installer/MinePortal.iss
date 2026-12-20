@@ -59,7 +59,9 @@ UninstallDisplayIcon={app}\{#AppExeName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-PrivilegesRequired=admin
+; Per-user install (%LocalAppData%\Programs\MinePortal): no admin needed to install or to update
+; in place. Only installing a missing .NET runtime asks for elevation (it is a machine-wide install).
+PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -194,8 +196,9 @@ begin
 
     DownloadPage.SetText('Installing the .NET {#MinDotNetMajor} Runtime...', 'This can take a minute.');
     DownloadPage.ProgressBar.Style := npbstMarquee;
-    if not Exec(ExpandConstant('{tmp}\dotnet-runtime-win-x64.exe'), '/install /quiet /norestart', '',
-                SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+    { ShellExec (not Exec) so Windows can show the UAC prompt the .NET installer needs. }
+    if not ShellExec('', ExpandConstant('{tmp}\dotnet-runtime-win-x64.exe'), '/install /quiet /norestart', '',
+                     SW_SHOW, ewWaitUntilTerminated, ResultCode) then
     begin
       SuppressibleMsgBox('Could not start the .NET {#MinDotNetMajor} Runtime installer: ' + SysErrorMessage(ResultCode),
         mbCriticalError, MB_OK, IDOK);
@@ -218,9 +221,49 @@ begin
   end;
 end;
 
+const
+  { Versions up to 0.1.6 installed machine-wide (Program Files) under the same AppId. }
+  LegacyUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A3F8C2E1-7B4D-4A9E-9C1F-2E8D6B5A4C30}_is1';
+
+{ Removes an old machine-wide install so the per-user copy doesn't sit next to it (two Start menu
+  entries, two exes). The uninstaller asks for elevation once; user data in AppData is kept. }
+procedure RemoveLegacyMachineInstall;
+var
+  UninstallString: string;
+  ResultCode: Integer;
+  Waited: Integer;
+begin
+  if not RegQueryStringValue(HKLM64, LegacyUninstallKey, 'UninstallString', UninstallString) then
+    Exit;
+
+  UninstallString := RemoveQuotes(UninstallString);
+  if not FileExists(UninstallString) then
+    Exit;
+
+  Log('Removing the previous machine-wide install: ' + UninstallString);
+  if not ShellExec('', UninstallString, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '',
+                   SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+  begin
+    Log('Could not start the previous uninstaller (declined elevation?): ' + SysErrorMessage(ResultCode));
+    Exit;
+  end;
+
+  { The uninstaller relaunches itself from a temp copy and returns right away; wait for it to finish. }
+  Waited := 0;
+  while RegKeyExists(HKLM64, LegacyUninstallKey) and (Waited < 120) do
+  begin
+    Sleep(500);
+    Waited := Waited + 1;
+  end;
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (CurPageID = wpReady) and NeedsDotNet then
+  if CurPageID <> wpReady then
+    Exit;
+
+  RemoveLegacyMachineInstall;
+  if NeedsDotNet then
     Result := InstallDotNet;
 end;
