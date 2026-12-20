@@ -47,9 +47,10 @@ jobs:
           MINEPORTAL_SIGNING_CERT_PATH: ${{ env.MINEPORTAL_SIGNING_CERT_PATH }}
           MINEPORTAL_SIGNING_CERT_PASSWORD: ${{ secrets.MINEPORTAL_SIGNING_CERT_PASSWORD }}
         run: |
-          $publishArgs = @('-Version', $env:VERSION)
+          # Hashtable splatting: array splatting passes '-Version' through as a positional value.
+          $publishArgs = @{ Version = $env:VERSION }
           if (-not [string]::IsNullOrWhiteSpace($env:MINEPORTAL_SIGNING_CERT_PATH) -and (Test-Path $env:MINEPORTAL_SIGNING_CERT_PATH)) {
-            $publishArgs += '-Sign'
+            $publishArgs.Sign = $true
           }
           & "${{ github.workspace }}\scripts\publish-update-package.ps1" @publishArgs
 
