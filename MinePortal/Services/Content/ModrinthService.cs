@@ -998,7 +998,7 @@ public sealed class ModrinthService(
             var overridesPath = Path.Combine(extractRoot, "overrides");
             if (Directory.Exists(overridesPath))
             {
-                CopyDirectory(overridesPath, installRoot, cancellationToken);
+                await Task.Run(() => CopyDirectory(overridesPath, installRoot, cancellationToken), cancellationToken);
             }
 
             var modsDirectory = Path.Combine(installRoot, "mods");
@@ -1080,10 +1080,12 @@ public sealed class ModrinthService(
             var nextManagedPaths = managedPaths
                 .Select(InstanceManagedFilesPruner.NormalizeRelativePath)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            InstanceManagedFilesPruner.PruneRemovedSnapshotFiles(
-                installRoot,
-                previousManagedPaths,
-                nextManagedPaths,
+            await Task.Run(
+                () => InstanceManagedFilesPruner.PruneRemovedSnapshotFiles(
+                    installRoot,
+                    previousManagedPaths,
+                    nextManagedPaths,
+                    cancellationToken),
                 cancellationToken);
             return index;
         }

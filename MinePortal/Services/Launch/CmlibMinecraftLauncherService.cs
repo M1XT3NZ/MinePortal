@@ -1412,7 +1412,7 @@ public sealed class CmlibMinecraftLauncherService(
 
     private IProgress<InstallerProgressChangedEventArgs> CreateFileProgress(string operationId)
     {
-        return new Progress<InstallerProgressChangedEventArgs>(args =>
+        return new InlineProgress<InstallerProgressChangedEventArgs>(args =>
             downloadReporter.ReportTaskProgress(
                 operationId,
                 string.IsNullOrWhiteSpace(args.Name) ? "Minecraft files" : args.Name,
@@ -1423,11 +1423,19 @@ public sealed class CmlibMinecraftLauncherService(
 
     private IProgress<ByteProgress> CreateByteProgress(string operationId)
     {
-        return new Progress<ByteProgress>(progress =>
+        return new InlineProgress<ByteProgress>(progress =>
             downloadReporter.ReportByteProgress(
                 operationId,
                 progress.ProgressedBytes,
                 progress.TotalBytes));
+    }
+
+    // Progress<T> posts every report to the SynchronizationContext it was created on (the UI thread),
+    // and CmlLib reports thousands of file/byte events per install. The download reporter is
+    // thread-safe, so report inline on the calling thread instead.
+    private sealed class InlineProgress<T>(Action<T> handler) : IProgress<T>
+    {
+        public void Report(T value) => handler(value);
     }
 
     private enum ModLoaderKind

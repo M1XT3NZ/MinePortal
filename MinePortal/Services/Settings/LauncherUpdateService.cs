@@ -8,7 +8,6 @@ namespace MinePortal.Services.Settings;
 
 public sealed class LauncherUpdateService(
     HttpClient httpClient,
-    ISettingsService settingsService,
     ILauncherDownloadReporter downloadReporter,
     IAppDataPaths appDataPaths) : ILauncherUpdateService
 {
@@ -21,10 +20,7 @@ public sealed class LauncherUpdateService(
 
     public async Task<LauncherUpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
-        var settings = await settingsService.LoadAsync(cancellationToken);
-        var manifestUrl = string.IsNullOrWhiteSpace(settings.UpdateManifestUrl)
-            ? Constants.DefaultUpdateManifestUrl
-            : settings.UpdateManifestUrl.Trim();
+        var manifestUrl = Constants.DefaultUpdateManifestUrl;
 
         try
         {

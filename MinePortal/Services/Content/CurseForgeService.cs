@@ -710,10 +710,12 @@ public sealed class CurseForgeService(
                 cancellationToken,
                 previousManagedFiles);
             await WriteManagedFilesSnapshotAsync(instance.GameDirectory, managedFiles, cancellationToken);
-            PruneManagedModFiles(
-                instance.GameDirectory,
-                previousManagedFiles,
-                managedFiles,
+            await Task.Run(
+                () => PruneManagedModFiles(
+                    instance.GameDirectory,
+                    previousManagedFiles,
+                    managedFiles,
+                    cancellationToken),
                 cancellationToken);
 
             var minecraftVersion = string.IsNullOrWhiteSpace(manifest.Minecraft.Version)
@@ -816,10 +818,12 @@ public sealed class CurseForgeService(
                 cancellationToken,
                 previousManagedFiles);
             await WriteManagedFilesSnapshotAsync(instance.GameDirectory, managedFiles, cancellationToken);
-            PruneManagedModFiles(
-                instance.GameDirectory,
-                previousManagedFiles,
-                managedFiles,
+            await Task.Run(
+                () => PruneManagedModFiles(
+                    instance.GameDirectory,
+                    previousManagedFiles,
+                    managedFiles,
+                    cancellationToken),
                 cancellationToken);
 
             downloadReporter.CompleteOperation(operationId, $"{instance.Name} repaired.");
@@ -2057,7 +2061,14 @@ public sealed class CurseForgeService(
         }
     }
 
-    private static async Task<CurseForgeManifest> ExtractOverridesAndReadManifestAsync(
+    // Zip extraction is synchronous: run it off the caller's (often the UI) thread.
+    private static Task<CurseForgeManifest> ExtractOverridesAndReadManifestAsync(
+        string archivePath,
+        string installRoot,
+        CancellationToken cancellationToken) =>
+        Task.Run(() => ExtractOverridesAndReadManifestCoreAsync(archivePath, installRoot, cancellationToken), cancellationToken);
+
+    private static async Task<CurseForgeManifest> ExtractOverridesAndReadManifestCoreAsync(
         string archivePath,
         string installRoot,
         CancellationToken cancellationToken)
@@ -2193,7 +2204,13 @@ public sealed class CurseForgeService(
             cancellationToken);
     }
 
+    // Copies the whole mods/config tree: run it off the caller's (often the UI) thread.
     private static Task<string> CreateUpdateBackupAsync(
+        string instanceDirectory,
+        CancellationToken cancellationToken) =>
+        Task.Run(() => CreateUpdateBackup(instanceDirectory, cancellationToken), cancellationToken);
+
+    private static string CreateUpdateBackup(
         string instanceDirectory,
         CancellationToken cancellationToken)
     {
@@ -2225,7 +2242,7 @@ public sealed class CurseForgeService(
             }
         }
 
-        return Task.FromResult(backupDirectory);
+        return backupDirectory;
     }
 
     private static void CopyDirectory(

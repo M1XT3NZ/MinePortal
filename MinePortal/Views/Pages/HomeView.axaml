@@ -55,7 +55,7 @@
                 </Grid>
 
                 <!-- ═══════════ Hero: the selected pack ═══════════ -->
-                <Border Height="320"
+                <Border MinHeight="320"
                         CornerRadius="{StaticResource RadiusHero}"
                         ClipToBounds="True"
                         BorderBrush="{DynamicResource HairlineBrush}"
@@ -63,18 +63,19 @@
                         Background="{DynamicResource PanelBackgroundBrush}"
                         IsVisible="{Binding SelectedTile, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <Panel>
-                        <!-- Blurred artwork backdrop -->
-                        <controls:Artwork Source="{Binding SelectedTile.Artwork}"
-                                          Initials="{Binding SelectedTile.Initials}"
-                                          InitialsFontSize="160"
-                                          Stretch="UniformToFill"
-                                          Opacity="0.75"
-                                          RenderTransform="scale(1.35)"
-                                          IsHitTestVisible="False">
-                            <controls:Artwork.Effect>
-                                <BlurEffect Radius="56" />
-                            </controls:Artwork.Effect>
-                        </controls:Artwork>
+                        <!-- Blurred artwork backdrop (doesn't size the hero; the content does) -->
+                        <controls:BackdropPanel IsHitTestVisible="False">
+                            <controls:Artwork Source="{Binding SelectedTile.Artwork}"
+                                              Initials="{Binding SelectedTile.Initials}"
+                                              InitialsFontSize="160"
+                                              Stretch="UniformToFill"
+                                              Opacity="0.75"
+                                              RenderTransform="scale(1.35)">
+                                <controls:Artwork.Effect>
+                                    <BlurEffect Radius="56" />
+                                </controls:Artwork.Effect>
+                            </controls:Artwork>
+                        </controls:BackdropPanel>
                         <Border Background="{DynamicResource HeroScrimHorizontalBrush}" IsHitTestVisible="False" />
                         <Border Background="{DynamicResource HeroScrimVerticalBrush}" Opacity="0.55" IsHitTestVisible="False" />
 

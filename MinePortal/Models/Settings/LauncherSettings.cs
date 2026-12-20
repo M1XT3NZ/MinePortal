@@ -34,9 +34,6 @@ public sealed partial class LauncherSettings : ObservableObject
     private bool _autoApplyUpdates;
 
     [ObservableProperty]
-    private string _updateManifestUrl = Helpers.Constants.DefaultUpdateManifestUrl;
-
-    [ObservableProperty]
     private bool _closeLauncherAfterGameStarts;
 
     [ObservableProperty]

@@ -383,10 +383,6 @@
                                         </ListBox.ItemsPanel>
                                     </ListBox>
                                 </controls:SettingRow>
-                                <Border Classes="divider" />
-                                <controls:SettingRow Title="{DynamicResource Settings.UpdateFeedUrl}" Stacked="True">
-                                    <TextBox Text="{Binding Settings.UpdateManifestUrl}" Classes="mono" />
-                                </controls:SettingRow>
                             </StackPanel>
                         </Border>
                     </StackPanel>

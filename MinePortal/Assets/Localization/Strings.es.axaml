@@ -81,7 +81,6 @@
     <system:String x:Key="Settings.AutoApplyUpdates">Aplicar actualizaciones descargadas automáticamente (reinicia MinePortal)</system:String>
     <system:String x:Key="Settings.PackChannel">Canal de actualización de packs</system:String>
     <system:String x:Key="Settings.PackChannelTip">Release, Beta o Alpha al comprobar packs y contenido</system:String>
-    <system:String x:Key="Settings.UpdateFeedUrl">URL del feed de actualizaciones</system:String>
     <system:String x:Key="Settings.CheckNow">Comprobar ahora</system:String>
     <system:String x:Key="Settings.OpenDownload">Abrir descarga</system:String>
     <system:String x:Key="Settings.Download">Descargar</system:String>

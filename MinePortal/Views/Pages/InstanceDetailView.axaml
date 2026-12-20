@@ -11,18 +11,20 @@
         <Grid RowDefinitions="Auto,Auto,Auto,*">
 
             <!-- ═══════════ Hero ═══════════ -->
-            <Panel Height="300" ClipToBounds="True">
-                <controls:Artwork Source="{Binding Artwork}"
-                                  Initials="{Binding Instance.Name, Converter={StaticResource InitialsConverter}}"
-                                  InitialsFontSize="180"
-                                  Stretch="UniformToFill"
-                                  Opacity="0.7"
-                                  RenderTransform="scale(1.3)"
-                                  IsHitTestVisible="False">
-                    <controls:Artwork.Effect>
-                        <BlurEffect Radius="64" />
-                    </controls:Artwork.Effect>
-                </controls:Artwork>
+            <Panel MinHeight="300" ClipToBounds="True">
+                <!-- Blurred artwork backdrop (doesn't size the hero; the content does) -->
+                <controls:BackdropPanel IsHitTestVisible="False">
+                    <controls:Artwork Source="{Binding Artwork}"
+                                      Initials="{Binding Instance.Name, Converter={StaticResource InitialsConverter}}"
+                                      InitialsFontSize="180"
+                                      Stretch="UniformToFill"
+                                      Opacity="0.7"
+                                      RenderTransform="scale(1.3)">
+                        <controls:Artwork.Effect>
+                            <BlurEffect Radius="64" />
+                        </controls:Artwork.Effect>
+                    </controls:Artwork>
+                </controls:BackdropPanel>
                 <Border Background="{DynamicResource HeroScrimHorizontalBrush}" IsHitTestVisible="False" />
                 <Border Background="{DynamicResource HeroScrimVerticalBrush}" IsHitTestVisible="False" />
 
