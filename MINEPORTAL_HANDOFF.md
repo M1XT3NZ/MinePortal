@@ -84,7 +84,7 @@ dotnet test MinePortal.sln -warnaserror
 
 ### Screenshots, servers, self-update
 
-Instance screenshots (thumbnail gallery on Detail) and `servers.dat`; launcher self-update reads GitHub-hosted [`updates/latest.json`](updates/latest.json) by default (`Constants.DefaultUpdateManifestUrl`); Support opens GitHub Discussions.
+Instance screenshots (thumbnail gallery on Detail) and `servers.dat`; launcher self-update reads the latest GitHub Release (`Constants.DefaultUpdateManifestUrl`, picks the `-win-x64.zip` asset and its sha256 digest); `updates/latest.json` is only kept current for 0.1.1 clients; Support opens GitHub Discussions.
 Home supports pin / sort, bulk pack update check/install; instance editor content updates for managed mods; Discover debounce + live CF/MR categories; pack update channel (Release/Beta/Alpha).
 
 ### Cancellation / navigation
@@ -102,4 +102,4 @@ Close running MinePortal.exe if outputs are locked.
 
 ## Next priorities
 
-Backlog inventory cleared — see [MINEPORTAL_BACKLOG.md](MINEPORTAL_BACKLOG.md) (maintenance only; plugins remain abandoned). User guides: [docs/user/](docs/user/).
+Maintenance only (bugs, dependency bumps, releases). The plugin host was abandoned and removed.

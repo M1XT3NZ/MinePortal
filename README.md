@@ -1,102 +1,64 @@
 # MinePortal
 
-Cross-platform Minecraft launcher built with .NET 9 and Avalonia. Home-centric library, CurseForge/Modrinth Discover, downloads queue, Microsoft multi-account auth, pack update/repair, and Prism import/export.
+A Minecraft launcher for modpacks. Browse and install packs from CurseForge and Modrinth, keep them up to date, and play with your Microsoft account.
 
-Licensed under the [MIT License](LICENSE).
+## Features
 
-## Build and run
+- **Modpacks from CurseForge and Modrinth.** Search, install, and add single mods, resource packs, and shaders to any instance.
+- **Fast updates.** Only mods that actually changed are downloaded, and every file is checked against the publisher's hash.
+- **Repair.** Puts a broken pack back to exactly what the publisher shipped.
+- **Multiple Microsoft accounts.** Sign in once, switch accounts in a click.
+- **Prism Launcher / MultiMC import and export.**
+- **Updates itself.** MinePortal tells you when a new version is out and installs it for you.
+
+## Install (Windows)
+
+1. Install the [.NET 9 Runtime (x64)](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe) if you don't have it. The installer checks and points you to it.
+2. Download **`MinePortal-<version>-win-x64-Setup.exe`** from the [latest release](https://github.com/M1XT3NZ/MinePortal/releases/latest) and run it.
+3. Start MinePortal from the Start Menu.
+
+Prefer no installer? Download `MinePortal-<version>-win-x64.zip` from the same page, extract it anywhere, and run `MinePortal.exe`.
+
+Your instances and settings live in `%AppData%\MinePortal` and are kept when you uninstall.
+
+## Getting started
+
+1. **Sign in.** Click *Sign in with Microsoft* and log in with the account that owns Minecraft Java Edition.
+2. **Find a pack.** Open *Modpacks*, search CurseForge or Modrinth, and click *Install*.
+3. **Play.** Pick the pack on *Home* and hit *Play*.
+
+No CurseForge account or API key is needed.
+
+## Updating
+
+- **MinePortal:** you'll see a banner when a new version is released. Click it, or go to *Settings → Updates*. Updates come straight from [GitHub Releases](https://github.com/M1XT3NZ/MinePortal/releases).
+- **Modpacks:** packs with a new version show an update badge. Open the pack and choose *Update*. A backup of your mods and configs is saved first in the pack's `backups` folder.
+
+## Troubleshooting
+
+| Problem | Try this |
+|---|---|
+| Microsoft login window is blank or stuck | Check your connection and try again. Some work or school networks block Microsoft's login pages. |
+| "Login failed" after signing in | Make sure the account owns Minecraft **Java** Edition, then sign out and back in. |
+| A pack crashes after you added or removed mods | Open the pack and choose *Repair*. |
+| MinePortal won't start | Install or reinstall the [.NET 9 Runtime (x64)](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe). |
+
+Questions or bugs: [GitHub Discussions](https://github.com/M1XT3NZ/MinePortal/discussions).
+
+## For developers
+
+Needs the [.NET 9 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
 dotnet build MinePortal.sln -warnaserror
 dotnet run --project MinePortal/MinePortal.csproj
+dotnet test MinePortal.sln
 ```
 
-```bash
-dotnet test MinePortal.sln -warnaserror
-```
+**Releasing:** set `<Version>` in `MinePortal/MinePortal.csproj`, commit, then tag and push (`git tag v0.1.3 && git push origin v0.1.3`). The [Release workflow](.github/workflows/release.yml) builds the update zip and the Inno Setup installer and publishes both to a GitHub Release, which the in-app updater picks up. To build the installer locally, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run `scripts\build-installer.ps1`.
 
-Close a running `MinePortal.exe` if build outputs are locked.
+Optional environment overrides: `MINEPORTAL_CURSEFORGE_API_KEY` (CurseForge key), `MINEPORTAL_MSAL_CLIENT_ID` (Microsoft OAuth client id), `MINEPORTAL_DATA_DIR` (data folder), `MINEPORTAL_SIGNING_CERT_PATH` / `MINEPORTAL_SIGNING_CERT_PASSWORD` (Authenticode signing; the matching repository secrets enable signing in CI).
 
-## CurseForge
+## License
 
-End users do **not** need a CurseForge API key. MinePortal ships with an application key from the Overwolf/CurseForge developer console; Discover, install, update, and repair use that automatically. There is no Settings field for a key.
-
-Developers and CI can override the bundled key with `MINEPORTAL_CURSEFORGE_API_KEY` (for example when rotating keys). Create or rotate the app key at the [CurseForge Core API console](https://console.curseforge.com/) — that console is for the MinePortal project owner, not for launcher users.
-
-## Environment variables
-
-| Variable | Purpose |
-|----------|---------|
-| `MINEPORTAL_CURSEFORGE_API_KEY` | Optional override of the bundled CurseForge app key (developers/CI) |
-| `MINEPORTAL_MSAL_CLIENT_ID` | Optional override of the production Microsoft OAuth client id (local dev / CI) |
-| `MINEPORTAL_MICROSOFT_CLIENT_ID` | Legacy alias for `MINEPORTAL_MSAL_CLIENT_ID` |
-| `MINEPORTAL_FORCE_PORTABLE_TOKEN_STORE` | Set to `1` to store MSAL/account secrets with portable AES-GCM instead of Windows DPAPI (CI, portable installs, non-Windows) |
-| `MINEPORTAL_LIVE_MSAL` | Set to `1` to run live-gated MSAL WebView tests (Windows manual OAuth); default CI leaves this unset |
-| `MINEPORTAL_DATA_DIR` | Override app data root (default `%AppData%\MinePortal`) |
-| `MINEPORTAL_DEVTOOLS` | Enable Avalonia DevTools when set |
-| `MINEPORTAL_STARTUP_TRACE` | Write cold-start timing trace |
-| `MINEPORTAL_SIGNING_CERT_PATH` | Path to a `.pfx` for Authenticode signing (win-x64 publish scripts) |
-| `MINEPORTAL_SIGNING_CERT_PASSWORD` | Optional password for the signing certificate |
-
-## Cutting a release
-
-1. Set `MinePortal/MinePortal.csproj` `Version` to the release number and commit on `main`.
-2. Tag and push: `git tag v0.1.2 && git push origin v0.1.2`
-3. The [Release workflow](.github/workflows/release.yml) (tags matching `v*`) publishes a framework-dependent **win-x64** zip (for in-app updates and portable use), builds **`MinePortal-<version>-win-x64-Setup.exe`** (Inno Setup installer) from the same files — both require the [.NET 9+ Runtime](https://aka.ms/dotnet/9.0/dotnet-runtime-win-x64.exe), updates [`updates/latest.json`](updates/latest.json) with `version` and `sha256`, opens a GitHub Release with both artifacts, and pushes the manifest bump to `main`. Locally: `powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1` (always publishes a fresh Release build first) — see [installer/README.md](installer/README.md).
-
-Optional Authenticode signing: add repository secrets `MINEPORTAL_SIGNING_CERT_PATH` (base64-encoded `.pfx` on GitHub-hosted runners) and `MINEPORTAL_SIGNING_CERT_PASSWORD` if needed. Without those secrets the release is published unsigned.
-
-Local package (same output as CI):
-
-```powershell
-$env:MINEPORTAL_SIGNING_CERT_PATH = 'C:\path\to\cert.pfx'  # optional
-$env:MINEPORTAL_SIGNING_CERT_PASSWORD = '...'                # optional
-pwsh scripts/publish-update-package.ps1 -Version 0.1.2 -Sign # omit -Sign if unsigned
-gh release create v0.1.2 artifacts/MinePortal-0.1.2-win-x64.zip --title "MinePortal 0.1.2"
-git add updates/latest.json && git commit -m "chore: bump updates/latest.json for v0.1.2"
-```
-
-Multi-RID artifacts (win/linux/mac, optional signing on Windows):
-
-```powershell
-pwsh scripts/publish-multi-rid.ps1 -Version 0.1.2 -Sign
-```
-
-## Update feed
-
-Launcher self-update reads a JSON manifest (`UpdateManifestUrl` in Settings). The default points at the in-repo sample on GitHub:
-
-`https://raw.githubusercontent.com/M1XT3NZ/MinePortal/main/updates/latest.json`
-
-Edit [`updates/latest.json`](updates/latest.json) when publishing (bump `version`, set a zip `downloadUrl`, optional `sha256`). Shape:
-
-```json
-{
-  "version": "0.2.0",
-  "downloadUrl": "https://github.com/M1XT3NZ/MinePortal/releases/download/v0.2.0/MinePortal-0.2.0.zip",
-  "releaseNotes": "Optional notes shown in Settings.",
-  "sha256": "OPTIONAL_HEX_SHA256_OF_THE_PACKAGE"
-}
-```
-
-Override the feed URL in Settings if you host elsewhere (GitHub Pages raw URL works the same way).
-
-## Support
-
-Bug reports and questions: [GitHub Discussions](https://github.com/M1XT3NZ/MinePortal/discussions).
-
-## Docs
-
-### User guides
-
-- [Install](docs/user/install.md)
-- [Microsoft sign-in](docs/user/microsoft-login.md)
-- [Prism / MultiMC import & export](docs/user/prism-import-export.md)
-- [Launcher self-update](docs/user/self-update.md)
-
-### Engineering
-
-- Engineering handoff: [MINEPORTAL_HANDOFF.md](MINEPORTAL_HANDOFF.md)
-- Full deferred backlog: [MINEPORTAL_BACKLOG.md](MINEPORTAL_BACKLOG.md)
-
-CI runs full build, coverage-gated tests, and an unsigned publish dry-run on **windows-latest**; **ubuntu-latest** and **macos-latest** compile and run headless tests (WinExe/WebView UI is not exercised there).
+[MIT](LICENSE)

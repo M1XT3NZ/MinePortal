@@ -62,6 +62,78 @@ public sealed class LauncherUpdateServiceTests
     }
 
     [Fact]
+    public void ParseUpdateFeed_ReadsGitHubReleaseAndPicksWindowsZip()
+    {
+        const string json =
+            """
+            {
+              "tag_name": "v0.2.0",
+              "html_url": "https://github.com/M1XT3NZ/MinePortal/releases/tag/v0.2.0",
+              "body": "Faster CurseForge syncing.",
+              "published_at": "2026-12-20T10:00:00Z",
+              "assets": [
+                {
+                  "name": "MinePortal-0.2.0-win-x64-Setup.exe",
+                  "browser_download_url": "https://github.com/M1XT3NZ/MinePortal/releases/download/v0.2.0/MinePortal-0.2.0-win-x64-Setup.exe",
+                  "digest": "sha256:1111"
+                },
+                {
+                  "name": "MinePortal-0.2.0-win-x64.zip",
+                  "browser_download_url": "https://github.com/M1XT3NZ/MinePortal/releases/download/v0.2.0/MinePortal-0.2.0-win-x64.zip",
+                  "digest": "sha256:abcdef0123"
+                }
+              ]
+            }
+            """;
+
+        var manifest = LauncherUpdateService.ParseUpdateFeed(json);
+
+        Assert.NotNull(manifest);
+        Assert.Equal("0.2.0", manifest.Version);
+        Assert.Equal("https://github.com/M1XT3NZ/MinePortal/releases/download/v0.2.0/MinePortal-0.2.0-win-x64.zip", manifest.DownloadUrl);
+        Assert.Equal("abcdef0123", manifest.Sha256);
+        Assert.Equal("Faster CurseForge syncing.", manifest.ReleaseNotes);
+        Assert.Equal(new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero), manifest.PublishedAt);
+    }
+
+    [Fact]
+    public void ParseUpdateFeed_GitHubReleaseWithoutPackage_FallsBackToReleasePage()
+    {
+        const string json =
+            """
+            { "tag_name": "v0.2.0", "html_url": "https://github.com/M1XT3NZ/MinePortal/releases/tag/v0.2.0", "assets": [] }
+            """;
+
+        var manifest = LauncherUpdateService.ParseUpdateFeed(json);
+
+        Assert.NotNull(manifest);
+        Assert.Equal("https://github.com/M1XT3NZ/MinePortal/releases/tag/v0.2.0", manifest.DownloadUrl);
+        Assert.Null(manifest.Sha256);
+    }
+
+    [Fact]
+    public void ParseUpdateFeed_ReadsLegacyManifest()
+    {
+        const string json =
+            """
+            {
+              "version": "0.1.1",
+              "downloadUrl": "https://github.com/M1XT3NZ/MinePortal/releases/download/v0.1.1/MinePortal-0.1.1-win-x64.zip",
+              "releaseNotes": "Legacy feed.",
+              "sha256": "28fb"
+            }
+            """;
+
+        var manifest = LauncherUpdateService.ParseUpdateFeed(json);
+
+        Assert.NotNull(manifest);
+        Assert.Equal("0.1.1", manifest.Version);
+        Assert.EndsWith("MinePortal-0.1.1-win-x64.zip", manifest.DownloadUrl);
+        Assert.Equal("28fb", manifest.Sha256);
+        Assert.Equal("Legacy feed.", manifest.ReleaseNotes);
+    }
+
+    [Fact]
     public void BuildScripts_ContainWaitAndRelaunchSteps()
     {
         Assert.Contains("timeout", LauncherUpdateService.BuildCmdScript(), StringComparison.OrdinalIgnoreCase);

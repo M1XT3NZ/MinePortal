@@ -120,6 +120,9 @@ public sealed class SettingsService(
         settings.Language = LocalizationLoader.Normalize(settings.Language);
         settings.DefaultJvmArguments ??= string.Empty;
         settings.UpdateManifestUrl = string.IsNullOrWhiteSpace(settings.UpdateManifestUrl)
+                                     || settings.UpdateManifestUrl.Trim().Equals(
+                                         Constants.LegacyUpdateManifestUrl,
+                                         StringComparison.OrdinalIgnoreCase)
             ? Constants.DefaultUpdateManifestUrl
             : settings.UpdateManifestUrl.Trim();
 

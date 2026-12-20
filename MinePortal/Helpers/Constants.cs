@@ -12,9 +12,20 @@ public static class Constants
 
     public const string SupportUrl = "https://github.com/M1XT3NZ/MinePortal/discussions";
 
-    // GitHub-hosted feed from updates/latest.json on main. Override via Settings.UpdateManifestUrl.
+    public const string GitHubRepository = "M1XT3NZ/MinePortal";
+
+    // Default update feed: the latest published (non-draft, non-prerelease) GitHub Release.
+    // Settings.UpdateManifestUrl can point at another GitHub release endpoint or a JSON manifest.
     public const string DefaultUpdateManifestUrl =
-        "https://raw.githubusercontent.com/M1XT3NZ/MinePortal/main/updates/latest.json";
+        $"https://api.github.com/repos/{GitHubRepository}/releases/latest";
+
+    // Pre-GitHub-Releases feed. Kept up to date by the release workflow for clients that still read it
+    // (0.1.1); saved settings pointing at it are migrated to DefaultUpdateManifestUrl.
+    public const string LegacyUpdateManifestUrl =
+        $"https://raw.githubusercontent.com/{GitHubRepository}/main/updates/latest.json";
+
+    /// <summary>Release asset the Windows self-updater installs, e.g. MinePortal-0.1.2-win-x64.zip.</summary>
+    public const string UpdatePackageAssetSuffix = "-win-x64.zip";
 
     /// <summary>
     /// Production Azure AD public client id for Minecraft Microsoft login (Xbox Live / Minecraft services).

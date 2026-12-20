@@ -11,6 +11,9 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      # `secrets` cannot be referenced in a step `if:`; expose it as env and test that instead.
+      SIGNING_CERT_B64: ${{ secrets.MINEPORTAL_SIGNING_CERT_PATH }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,13 +34,11 @@ jobs:
           "VERSION=$($Matches[1])" >> $env:GITHUB_ENV
 
       - name: Prepare code signing certificate
-        if: ${{ secrets.MINEPORTAL_SIGNING_CERT_PATH != '' }}
+        if: ${{ env.SIGNING_CERT_B64 != '' }}
         shell: pwsh
-        env:
-          MINEPORTAL_SIGNING_CERT_B64: ${{ secrets.MINEPORTAL_SIGNING_CERT_PATH }}
         run: |
           $path = Join-Path $env:RUNNER_TEMP 'mineportal-sign.pfx'
-          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:MINEPORTAL_SIGNING_CERT_B64))
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:SIGNING_CERT_B64))
           "MINEPORTAL_SIGNING_CERT_PATH=$path" >> $env:GITHUB_ENV
 
       - name: Build win-x64 update package
@@ -68,9 +69,11 @@ jobs:
           files: |
             artifacts/MinePortal-${{ env.VERSION }}-win-x64.zip
             artifacts/MinePortal-${{ env.VERSION }}-win-x64-Setup.exe
+          name: MinePortal ${{ env.VERSION }}
           generate_release_notes: true
 
-      - name: Bump updates/latest.json on main
+      # The app reads GitHub Releases directly; this legacy feed is only for 0.1.1 clients.
+      - name: Bump legacy updates/latest.json on main
         shell: pwsh
         run: |
           git config user.name "github-actions[bot]"
@@ -81,4 +84,6 @@ jobs:
             exit 0
           }
           git commit -m "chore: bump updates/latest.json for v$env:VERSION"
+          git fetch origin main
+          git rebase origin/main
           git push origin HEAD:main

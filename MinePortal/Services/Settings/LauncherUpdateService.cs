@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -32,7 +31,27 @@ public sealed class LauncherUpdateService(
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(HttpRequestTimeouts.UpdateCheck);
             using var request = new HttpRequestMessage(HttpMethod.Get, manifestUrl);
+            // The GitHub API rejects requests without a User-Agent and versions its media type.
+            if (httpClient.DefaultRequestHeaders.UserAgent.Count == 0)
+            {
+                request.Headers.UserAgent.ParseAdd($"MinePortal/{Constants.ApplicationVersion}");
+            }
+
+            request.Headers.Accept.ParseAdd("application/vnd.github+json");
+            request.Headers.Accept.ParseAdd("application/json");
             using var response = await httpClient.SendAsync(request, timeout.Token);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound
+                && IsGitHubReleasesUrl(manifestUrl))
+            {
+                return new LauncherUpdateCheckResult(
+                    false,
+                    Constants.ApplicationVersion,
+                    null,
+                    null,
+                    null,
+                    "No published MinePortal release was found on GitHub.");
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 return new LauncherUpdateCheckResult(
@@ -44,7 +63,8 @@ public sealed class LauncherUpdateService(
                     $"Update check failed ({(int)response.StatusCode}). The feed may be unavailable.");
             }
 
-            var manifest = await response.Content.ReadFromJsonAsync<LauncherUpdateManifest>(JsonOptions, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(timeout.Token);
+            var manifest = ParseUpdateFeed(body);
             if (manifest is null || string.IsNullOrWhiteSpace(manifest.Version))
             {
                 return new LauncherUpdateCheckResult(
@@ -79,6 +99,80 @@ public sealed class LauncherUpdateService(
                 $"Could not check for updates: {exception.Message}");
         }
     }
+
+    /// <summary>
+    /// Reads either a GitHub release (<c>/repos/{owner}/{repo}/releases/latest</c>) or the
+    /// legacy flat manifest (<c>version</c>, <c>downloadUrl</c>, <c>releaseNotes</c>, <c>sha256</c>).
+    /// </summary>
+    public static LauncherUpdateManifest? ParseUpdateFeed(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (!root.TryGetProperty("tag_name", out var tagName) || tagName.ValueKind != JsonValueKind.String)
+        {
+            return root.Deserialize<LauncherUpdateManifest>(JsonOptions);
+        }
+
+        var manifest = new LauncherUpdateManifest
+        {
+            Version = (tagName.GetString() ?? string.Empty).Trim().TrimStart('v', 'V'),
+            ReleaseNotes = GetString(root, "body") ?? string.Empty,
+            DownloadUrl = GetString(root, "html_url") ?? string.Empty,
+            PublishedAt = root.TryGetProperty("published_at", out var publishedAt)
+                          && publishedAt.ValueKind == JsonValueKind.String
+                          && publishedAt.TryGetDateTimeOffset(out var published)
+                ? published
+                : null
+        };
+
+        if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var asset in assets.EnumerateArray())
+            {
+                var name = GetString(asset, "name");
+                var downloadUrl = GetString(asset, "browser_download_url");
+                if (name is null
+                    || downloadUrl is null
+                    || !name.EndsWith(Constants.UpdatePackageAssetSuffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                manifest.DownloadUrl = downloadUrl;
+                // GitHub publishes "sha256:<hex>" for every uploaded asset.
+                var digest = GetString(asset, "digest");
+                if (digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                {
+                    manifest.Sha256 = digest["sha256:".Length..];
+                }
+
+                break;
+            }
+        }
+
+        return manifest;
+    }
+
+    private static string? GetString(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    // A release's HTML page (used when no package asset is attached) — not a downloadable package.
+    private static bool IsReleasePageUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+        && uri.AbsolutePath.Contains("/releases/tag/", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsGitHubReleasesUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase)
+        && uri.AbsolutePath.Contains("/releases", StringComparison.OrdinalIgnoreCase);
 
     public Task OpenDownloadPageAsync(LauncherUpdateCheckResult result, CancellationToken cancellationToken = default)
     {
@@ -147,6 +241,12 @@ public sealed class LauncherUpdateService(
         if (string.IsNullOrWhiteSpace(result.DownloadUrl) || string.IsNullOrWhiteSpace(result.AvailableVersion))
         {
             throw new InvalidOperationException("No downloadable update is available.");
+        }
+
+        if (IsReleasePageUrl(result.DownloadUrl))
+        {
+            throw new InvalidOperationException(
+                $"MinePortal {result.AvailableVersion} has no Windows update package attached. Open the download page instead.");
         }
 
         var operation = downloadReporter.StartOperation(
